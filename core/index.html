@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 44</title>
+<title>Intent · MG75 V2 · build 45</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -408,7 +408,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 44</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 45</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -2991,18 +2991,26 @@ function intRightShow() {
   const el = $("intright"); if (!el || !cfg) return;
   if (!(status & ST_FILTER) || !olState) { el.className = "intright"; el.textContent = ""; return; }
   if (cfg.light & 2) { el.className = "intright warn"; el.innerHTML = `<b>Intent is off on the right half</b> (${RIGHT_KEYS}): "Right half live stream" is switched off on the Calibration tab, so those keys fire like a stock keyboard.`; return; }
-  if (olState.on) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): Intent active · ${olState.rate.toLocaleString()} readings/s · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
+  if (olState.on === 2) {                        // coarse mode (build 45): slow presses seen on their way are held
+    const sp = keys.find(k => keyName(k) === "Space"), act = sp && sp.act ? sp.act : 300, gap = Math.max(1, olState.gap || 36);
+    const catchBelow = Math.max(0, Math.round((act - cfg.arm) / gap));
+    el.className = "intright ok";
+    el.innerHTML = `Right half (${RIGHT_KEYS}): <b>Intent active, coarse mode</b>. The second chip sends ${olState.rate} readings/s (one every ~${Math.round(gap)} ms), so there Intent holds the slow presses it sees on their way down and lets quick ones go at once. With Space's actuation at ${(act / 1000).toFixed(2)} mm, ${catchBelow >= cfg.speed ? `every slow press (below your ${cfg.speed} mm/s) is held, just like on the left half` : `every press slower than about ${catchBelow} mm/s is held (the left half: below ${cfg.speed} mm/s)${catchBelow < 12 ? `; a deeper actuation on Space (0.6 to 0.8 mm) catches more` : ""}`}. ${olState.held} held there since plug-in.`;
+    return;
+  }
+  if (olState.on === 1) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): Intent active · ${olState.rate.toLocaleString()} readings/s · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
   el.className = "intright warn";
-  el.innerHTML = `<b>Intent is paused on the right half</b> (${RIGHT_KEYS}). The second chip is sending ${olState.rate.toLocaleString()} readings/s with gaps up to ${olState.gap.toFixed(0)} ms; Intent needs 400/s and gaps under 25 ms to time a press there, so those keys fire like a stock keyboard until the stream is steady. Try another USB port (straight on the motherboard, not a hub or front panel) and Reconnect.`;
+  el.innerHTML = `<b>Intent is paused on the right half</b> (${RIGHT_KEYS}). The second chip is sending ${olState.rate.toLocaleString()} readings/s with gaps up to ${olState.gap.toFixed(0)} ms; Intent needs 400/s and gaps under 25 ms to time a press there, so those keys fire like a stock keyboard.${(kbBuild || 0) < 45 ? " Firmware build 45 adds a coarse mode that works with slower streams: flash it on the App &amp; Updates tab." : " That's too slow even for the coarse mode (it needs 10 readings/s and gaps under 150 ms)."}`;
 }
 async function readLink() {
   if (!(status & ST_FILTER)) { rightLive = false; return; }
   try {
     const b = await readMem(FILT + 344, 20);
     olState = {rate: u16(b, 8), gap: u16(b, 10) / 10, on: b[14], held: (b[16] | b[17] << 8 | b[18] << 16 | b[19] << 24) >>> 0};
-    rightLive = !!olState.on && !(cfg && cfg.light & 2);
+    rightLive = olState.on === 1 && !(cfg && cfg.light & 2);     // 2 = coarse mode: Intent only, no live depth
     const txt = cfg && cfg.light & 2 ? "Switched off: the right half behaves like a stock keyboard." :
-      olState.on ? `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · on. Right-half presses held back by Intent since plug-in: ${olState.held}.` :
+      olState.on === 1 ? `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · on. Right-half presses held back by Intent since plug-in: ${olState.held}.` :
+      olState.on === 2 ? `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · coarse: Intent holds slow presses there, the live view and depth light stay off. Held since plug-in: ${olState.held}.` :
       `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · too slow or uneven, so the right half keeps normal behaviour.`;
     if ($("olinfo")) $("olinfo").textContent = txt;
     intRightShow();
