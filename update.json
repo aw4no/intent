@@ -1,40 +1,50 @@
 {
- "core": "1.1.9",
- "page": 47,
- "notes": "Intent 1.1.9 + firmware build 47: lighting colours fixed (the keyboard's LEDs take green-red-blue: orange showed green, red showed green). Game HUD reads white and grey bars, bars that change colour, and health numbers (75, 75 %, 1840 / 2000). Xbox: Apply turns the controller on by itself; the firmware makes Windows ask for the controller afresh.",
+ "core": "1.1.10",
+ "page": 48,
+ "notes": "Intent 1.1.10 + firmware build 48: flashing confirms much faster and IROK's updater closes itself when done; don't-unplug warning and a way back to IROK's firmware on every flash result. Depth glow stays on when you wiggle a bottomed key. A likely cause of the freeze with Gaming mode + key glow fixed (less stack use). Switch curve tuned to the Owlab Ti HE datasheet. Gaming mode Softness setting; deeper, adjustable low-health heartbeat; lighting no longer gets choppy after many effect switches; type aw4no for a surprise.",
  "files": {
-  "core.js": "52ea582be6248af4ef7249e7ab6380b6232fb7c951d1289b118100ded2e82410",
+  "core.js": "62fef6431c2a3044de540152032900e9259f22926abd489d491bf3ff07e2e208",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "d3f065f7a019f7f9fa6ae2505b6f3f16a3c882cc54cec2243e5150792f346c93",
+  "index.html": "50e980933fa237b3a0088c2e0dc4e6fde246f84efa6611dc08f0aa0b69919c08",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "cd755e5d5cfdea4216aded009fb9b7529efb08008ea9097bfe0aeef69edcd6aa"
+  "version.json": "ecc66c49fc95c7f28100e4978c8a6efc4e8d3c7b13921b51469a21e6069206dc"
  },
  "sizes": {
-  "core.js": 32069,
+  "core.js": 33243,
   "preload.js": 838,
-  "index.html": 494033,
+  "index.html": 500961,
   "icon.png": 16493,
   "tray.png": 1599,
-  "version.json": 30
+  "version.json": 31
  },
  "firmware": {
-  "build": 47,
+  "build": 48,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "333924cbef323a630dc4557d0305c1e57b41101aeec5fffde5c4f30e0243a4ed",
+  "sha256": "94d0c0964ce8b0c37e57ddeec238db6aaac097c607f53b47e62f182b0bab8f89",
   "size": 5323264,
-  "notes": "Build 47: Windows asks for the Xbox controller afresh (new device version), so a failed first try is no longer remembered."
+  "notes": "Build 48: depth glow stays on while a bottomed key is wiggled; less stack use in the light path (Gaming mode + key glow freeze); Owlab Ti HE curve from its datasheet."
  },
  "firmwares": [
   {
+   "id": "intent-48",
+   "name": "Intent build 48 (newest)",
+   "kind": "intent",
+   "build": 48,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "94d0c0964ce8b0c37e57ddeec238db6aaac097c607f53b47e62f182b0bab8f89",
+   "size": 5323264,
+   "notes": "Build 48: depth glow stays on while a bottomed key is wiggled; less stack use in the light path (Gaming mode + key glow freeze); Owlab Ti HE curve from its datasheet."
+  },
+  {
    "id": "intent-47",
-   "name": "Intent build 47 (newest)",
+   "name": "Intent build 47",
    "kind": "intent",
    "build": 47,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build47-updater.exe",
    "sha256": "333924cbef323a630dc4557d0305c1e57b41101aeec5fffde5c4f30e0243a4ed",
    "size": 5323264,
-   "notes": "Build 47: Windows asks for the Xbox controller afresh (new device version), so a failed first try is no longer remembered."
+   "notes": "Build 47: Xbox controller re-detected by Windows."
   },
   {
    "id": "intent-46",

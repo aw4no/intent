@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 47</title>
+<title>Intent · MG75 V2 · build 48</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -280,6 +280,10 @@ body:not(.live) .stagebar{display:none}
 .upnotes{white-space:pre-line;color:var(--dim);font-size:12.5px;border-left:2px solid var(--line2);padding:4px 10px;margin:8px 0}
 .btnlink{display:inline-block;padding:9px 16px;border:1px solid var(--on);background:var(--on);color:var(--onink);text-decoration:none;font-weight:700}
 .btnlink.ghost{background:transparent;color:var(--ink);border-color:var(--line2)}
+.updwarn{display:none;margin-top:14px;padding:10px 12px;border:1px solid rgb(255 200 80/45%);background:rgb(255 190 60/7%);color:#f3d79a;font-size:12.5px;line-height:1.5;max-width:640px}
+.updwarn b{color:#ffd77a}.updwarn::before{content:"⚠ ";color:#ffd77a}
+.updwarn.on{display:block}
+#updov.bad .updwarn.on,#updov.good .updwarn.on{display:none}
 #updov{position:fixed;inset:0;z-index:300;display:none;background:#020203}
 #updov.show{display:block;animation:updin .5s ease}
 @keyframes updin{from{opacity:0}to{opacity:1}}
@@ -447,7 +451,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 47</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 48</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -1212,7 +1216,7 @@ const PRESSED_BITS = 0x20006EA2;
 const OWN = 37, own = k => k && k.map >= 0 && k.map < OWN;
 const FILT = 0x2001B000, ST_FILTER = 16, INT_RAM = 0x2001AEA0, CAL = 0x2000A020, DEPTH = 0x20004264, KEYMAP = 0x08023774, KEYIDX = 0x08040000;
 const PROFILES = 0x08048000, LAYER0 = 0x210;
-const CURVE = [19, 32, 74, 134];
+const CURVE = [19, 35, 75, 134];
 const KIND = {0: "—", 1: "fast", 2: "held", 5: "slow → deep"};
 const HID = {4:"A",5:"B",6:"C",7:"D",8:"E",9:"F",10:"G",11:"H",12:"I",13:"J",14:"K",15:"L",16:"M",17:"N",18:"O",19:"P",20:"Q",21:"R",22:"S",23:"T",24:"U",25:"V",26:"W",27:"X",28:"Y",29:"Z",
  30:"1",31:"2",32:"3",33:"4",34:"5",35:"6",36:"7",37:"8",38:"9",39:"0",40:"Enter",41:"Esc",42:"Bksp",43:"Tab",44:"Space",45:"-",46:"=",47:"[",48:"]",49:"\\",51:";",52:"'",53:"`",54:",",55:".",56:"/",57:"Caps",
@@ -4150,15 +4154,17 @@ const LX_TYPES = {
       ["scr", "Screen colours", "select", [["off", "Off: sound only (lightest on CPU)"], ["5", "On, 5 times a second (light)"], ["10", "On, 10 times a second"], ["20", "On, 20 times a second (smoothest)"]]],
       ["music", "Follow the soundtrack's mood", "range", 0, 1, 0.05], ["score", "", "info"],
       ["fxcol", "Effect colours", "select", [["screen", "From the screen (ambient lamp)"], ["classic", "Fixed (amber fire, white flash)"]]],
-      ["dir", "Light on the side the sound comes from", "check"], ["shriek", "High-pitched sound = white glow", "check"]],
-    def: {profile: "cinematic", scr: "10", amb: 0.85, sat: 1.5, music: 1, sens: 1, fxcol: "screen", dir: true, shriek: true},
-    draw(g, L, t) { lxDrawGame(g, L, t); }},
+      ["dir", "Light on the side the sound comes from", "check"], ["shriek", "High-pitched sound = white glow", "check"],
+      ["soft", "Softness (0 = instant flashes, 1 = slow glows)", "range", 0, 1, 0.05]],
+    def: {profile: "cinematic", scr: "10", amb: 0.85, sat: 1.5, music: 1, sens: 1, fxcol: "screen", dir: true, shriek: true, soft: 0.6},
+    draw(g, L, t) { lxDrawGame(g, L, t); lxSoften(g, L, t); }},
   hud: {name: "Game HUD on the keys (health bar)", props: [["connect", "", "button", "Choose screen"], ["pick", "", "pick", "Pick the bar or number on screen"], ["hudv", "", "info"],
       ["row", "Show it on", "select", [["0", "F-row"], ["1", "Number row"], ["2", "Tab row"], ["5", "Bottom row"]]], ["color", "Colour on the keys", "color"],
       ["low", "Low below (%)", "range", 5, 60, 1], ["tol", "Colour tolerance", "range", 0, 1, 0.05], ["anycol", "The bar changes colour as it drops (green → red)", "check"],
       ["max", "Full health, for a number shown alone (e.g. 100)", "text"],
-      ["trail", "Show the damage you just took", "check"], ["pulse", "Heartbeat on the whole board when low", "check"]],
-    def: {row: "0", color: "#e8343c", low: 30, tol: 0.5, anycol: false, max: "100", trail: true, pulse: true},
+      ["trail", "Show the damage you just took", "check"], ["pulse", "Heartbeat on the whole board when low", "check"],
+      ["lowcol", "Heartbeat colour", "color"], ["lowbr", "Heartbeat brightness", "range", 0.1, 1, 0.05]],
+    def: {row: "0", color: "#e8343c", low: 30, tol: 0.5, anycol: false, max: "100", trail: true, pulse: true, lowcol: "#a00008", lowbr: 0.95},
     draw(g, L, t) { lxDrawHud(g, L, t); }},
   screen: {name: "Screen colours", props: [["connect", "", "button", "Choose screen"], ["mode", "Style", "select", [["mirror", "Mirror the screen"], ["ambient", "Average colour (ambient)"], ["edges", "Edges (ambilight)"]]],
       ["sat", "Colour boost", "range", 0.5, 2.5, 0.05]], def: {mode: "mirror", sat: 1.3},
@@ -4386,6 +4392,19 @@ function lxGrade(r, g, b, sat, floor) {              // more colour, a lifted fl
   const v = Math.pow(lxClamp(l * 1.15, 0, 1), 0.85), k = mx > 1 ? (v * 255) / Math.max(R, G, B, 1) : 0;
   R = lxClamp(R * k, 0, 255); G = lxClamp(G * k, 0, 255); B = lxClamp(B * k, 0, 255);
   const fl = floor * 255; LXQ[0] = Math.max(R, fl * 0.5); LXQ[1] = Math.max(G, fl * 0.55); LXQ[2] = Math.max(B, fl); return LXQ;   // dark scenes: a faint deep blue
+}
+// Gaming mode, softened: every pixel eases toward the new frame instead of jumping to it. Light rises fast (still
+// reactive: a shot reads as a quick bloom, ~0.1 s) and falls slowly (~0.3 s), so a burst of gunfire, rumble or a
+// flickering screen becomes a glow rather than a strobe. Softness 0 = the raw effect.
+function lxSoften(g, L, t) {
+  const s = L.soft ?? 0.6;
+  if (L._wait || s <= 0.01) { L._soft = null; return; }
+  const W = LX.W, H = LX.H, img = g.getImageData(0, 0, W, H), d = img.data;
+  let B = L._soft; const dt = L._softT ? Math.min(0.25, Math.max(0, t - L._softT)) : 0; L._softT = t;
+  if (!B || B.length !== d.length || !dt) { L._soft = Float32Array.from(d); return; }
+  const up = 1 - Math.exp(-dt / (0.015 + 0.13 * s)), dn = 1 - Math.exp(-dt / (0.04 + 0.5 * s));
+  for (let i = 0; i < d.length; i++) { const v = d[i], b = B[i]; const n = b + (v - b) * (v > b ? up : dn); B[i] = n; d[i] = n; }
+  g.putImageData(img, 0, 0);
 }
 function lxDrawGame(g, L, t) {
   const P = Object.assign({}, LX_GPROF[L.profile] || LX_GPROF.cinematic);
@@ -4841,11 +4860,12 @@ function lxDrawHud(g, L, t) {
   const gr = g.createLinearGradient(0, 0, Math.max(1, fill), 0); gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0.75)`); gr.addColorStop(1, `rgb(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 40)},${Math.min(255, c[2] + 40)})`);
   g.fillStyle = gr; g.fillRect(0, y0, fill, LX.U);
   if (L.trail !== false && tr > fill + 0.5) { g.fillStyle = `rgba(255,245,230,${(0.55 + 0.35 * Math.max(0, 1 - (t - st.hold) / 0.6)).toFixed(3)})`; g.fillRect(fill, y0, tr - fill, LX.U); }
-  // low: a heartbeat (lub-dub, faster the lower it gets) washes the board in the bar's colour, darkened to blood
+  // low: a heartbeat (lub-dub, faster the lower it gets) washes the board in deep red (colour and brightness adjustable)
   if (low && L.pulse !== false) {
     const bpm = 70 + (1 - st.v / ((L.low || 30) / 100)) * 60, ph = (t * bpm / 60) % 1;
     const p = Math.exp(-Math.pow((ph - 0.05) / 0.045, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.27) / 0.05, 2));
-    g.fillStyle = `rgba(${Math.round(c[0] * 0.8)},${Math.round(c[1] * 0.15)},${Math.round(c[2] * 0.2)},${(0.55 * p).toFixed(3)})`;
+    const lc = lxHex(L.lowcol || "#a00008");            // deep blood red by default, as bright as you set it
+    g.fillStyle = `rgba(${lc[0]},${lc[1]},${lc[2]},${Math.min(1, (L.lowbr ?? 0.95) * p).toFixed(3)})`;
     g.fillRect(0, 0, W, y0); g.fillRect(0, y0 + LX.U, W, LX.H - y0 - LX.U);
   }
   if (t - st.seen > 0.4 && pageActive()) { st.seen = t; const el = document.getElementById("lxhudv"); if (el && LX.sel === L.id) el.textContent = L.src === "number" ? `Reading: ${L._num && L._num.text ? L._num.text : "…"} → ${Math.round(st.v * 100)} %` : `Reading: ${Math.round(st.v * 100)} %`; }
@@ -4997,7 +5017,7 @@ const lxCapVideo = () => { const [w, h] = lxCapRes(); return {width: {max: w}, h
 function lxCapTune() {                           // keep a running capture at the smallest size and rate that's needed
   const tr = LX.cap && LX.cap.track; if (!tr || !tr.applyConstraints) return;
   const want = Math.max(5, lxCapFps() || 5), [w, h] = lxCapRes(), key = want + ":" + w;
-  if (LX.cap.fps === key) return; LX.cap.fps = key;
+  if (LX.cap.tuned === key) return; LX.cap.tuned = key; LX.cap.fps = want;
   tr.applyConstraints({width: {max: w}, height: {max: h}, frameRate: {max: want}}).catch(() => {});
 }
 function lxReleaseCapture() {
@@ -5070,7 +5090,7 @@ async function lxGet(key) { try { const db = await lxDB(); return await new Prom
 function lxRender(t) {
   lxG.globalCompositeOperation = "source-over"; lxG.globalAlpha = 1; lxG.fillStyle = "#000"; lxG.fillRect(0, 0, LX.W, LX.H);
   for (const L of LX.layers) {
-    if (!L.on || !LX_TYPES[L.type]) continue;
+    if (!L.on || !LX_TYPES[L.type] || !LX.on) continue;
     lxLG.clearRect(0, 0, LX.W, LX.H); lxLG.globalAlpha = 1; lxLG.globalCompositeOperation = "source-over";
     try { LX_TYPES[L.type].draw(lxLG, L, t); } catch (e) {}
     lxG.globalAlpha = lxClamp(L.opacity ?? 1, 0, 1); lxG.globalCompositeOperation = L.blend === "normal" || !L.blend ? "source-over" : L.blend;
@@ -5083,6 +5103,7 @@ function lxRender(t) {
     else { lxLG.clearRect(0, 0, LX.W, LX.H); try { lxThemeIntro(lxLG, I.th, e); } catch (x) {}
       lxG.globalAlpha = lxClamp((len - e) / 0.7, 0, 1); lxG.drawImage(lxLay, 0, 0); lxG.globalAlpha = 1; }
   }
+  if (LX.egg) eggDraw(lxG, t);
   const d = lxG.getImageData(0, 0, LX.W, LX.H).data, now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
   let k = LX.bright / 100;
   if (LX.night.on) { const {from, to} = LX.night, inNight = from > to ? (hr >= from || hr < to) : (hr >= from && hr < to); if (inNight) k *= LX.night.pct / 100; }
@@ -5106,6 +5127,42 @@ function lxRender(t) {
 // red, orange, yellow, green... only in that order. Sending red-green-blue swapped red and green: orange came out
 // green-yellow, red came out green. LX.out stays RGB (the preview); the swap happens on the way out.
 function lxGrb(o, at, from) { for (let i = 0; i < 48; i += 3) { o[at + i] = LX.out[from + i + 1]; o[at + i + 1] = LX.out[from + i]; o[at + i + 2] = LX.out[from + i + 2]; } }
+// ---- easter egg: type aw4no anywhere and the name runs across the board in chrome on pure black, then whatever
+// was lit before comes back. The keyboard is asked which keys are down ~30 times a second (one small read, ~20 times a second).
+const EGG_WORD = "AW4NO";
+// an original wide, angular face for it (5 rows): pointed A, sharp W, open 4, slanted N, cut-corner O
+const EGG_FONT = {A: ["..#..", ".#.#.", "#...#", "#####", "#...#"], W: ["#...#", "#...#", "#.#.#", "##.##", "#...#"],
+  "4": ["...#.", "..##.", ".#.#.", "#####", "...#."], N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"], O: [".###.", "#...#", "#...#", "#...#", ".###."]};
+const EGG = {busy: false, last: 0, prev: null, buf: "", cols: null};
+async function eggPoll(t) {
+  if (EGG.busy || !dev || !dev.opened || (typeof fwBusy === "function" && fwBusy()) || !keys || !keys.length) return;
+  const now = performance.now(); if (now - EGG.last < 45) return; EGG.last = now;
+  EGG.busy = true;
+  try {
+    const pr = await readMem(PRESSED_BITS, 15);
+    if (EGG.prev) for (const k of keys) { if (k.r == null || k.r >= 15) continue;
+      const was = (EGG.prev[k.r] >> k.c) & 1, is = (pr[k.r] >> k.c) & 1;
+      if (is && !was) { const n = keyName(k); EGG.buf = (EGG.buf + (n.length === 1 ? n.toUpperCase() : "|")).slice(-EGG_WORD.length);
+        if (EGG.buf === EGG_WORD && !LX.egg) { LX.egg = {t0: null, end: false}; EGG.buf = ""; } } }
+    EGG.prev = pr;
+  } catch (e) {} finally { EGG.busy = false; }
+}
+function eggDraw(g, t) {
+  const E = LX.egg; if (E.t0 == null) E.t0 = t;
+  if (!EGG.cols) { EGG.cols = []; [...EGG_WORD].forEach((ch, i) => { const gl = EGG_FONT[ch]; if (i) EGG.cols.push(0, 0);
+    for (let x = 0; x < 5; x++) { let v = 0; for (let y = 0; y < 5; y++) if (gl[y][x] === "#") v |= 1 << y; EGG.cols.push(v); } }); }
+  const C = EGG.cols, n = C.length, V = 9, e = t - E.t0, pass = (n + 16) / V, len = 0.25 + pass + 0.45;
+  if (e >= len) { E.end = true; if (LX.on) LX.egg = null; return; }
+  const a = Math.min(1, e / 0.25, (len - e) / 0.45), U = LX.U;
+  g.globalAlpha = a; g.fillStyle = "#000"; g.fillRect(0, 0, LX.W, LX.H);           // pure black behind it
+  const off = (e - 0.25) * V - 16, glint = ((e * 13) % (n + 24)) - 4;                // a bright glint sweeps along the chrome
+  for (let x = 0; x < n; x++) { const px = (x - off) * U; if (px > LX.W || px + U < 0 || !C[x]) continue;
+    for (let y = 0; y < 5; y++) if (C[x] >> y & 1) {
+      const sh = 1 - y * 0.13, gl = Math.max(0, 1 - Math.abs(x + y * 0.6 - glint) / 2.2);       // brushed metal: bright top, cooler bottom
+      const r = Math.min(255, 150 * sh + 105 * gl), gg = Math.min(255, 162 * sh + 93 * gl), b = Math.min(255, 182 * sh + 73 * gl);
+      g.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`; g.fillRect(px, (1 + y) * U, U, U); } }
+  g.globalAlpha = 1;
+}
 // tell the keyboard the studio stopped: it hands the LEDs back at once (and clears what the studio drew)
 function lxStop() {
   if (!LX.streaming || !dev || !dev.opened || !(status & 128)) { LX.streaming = false; return; }
@@ -5124,10 +5181,12 @@ function lxSend() {
 }
 function lxTick() {
   const t = (performance.now() - LX.t0) / 1000;
+  eggPoll(t);
   const show = currentTab === "light" && pageActive();          // the preview only while you're looking
-  if (!LX.on && !show) return;
+  if (!LX.on && !show && !LX.egg) return;
   const t0 = performance.now();
-  try { lxRender(t); if (LX.on) lxSend(); if (show) lxPreview(); } catch (e) {}      // one bad frame never stops the studio
+  try { lxRender(t); if (LX.on || LX.egg) lxSend(); if (show) lxPreview(); } catch (e) {}      // one bad frame never stops the studio
+  if (LX.egg && LX.egg.end && !LX.on) { LX.egg = null; lxStop(); }       // the egg ran over IROK's own lighting: hand it back
   // a small health readout (Lighting tab): frame cost, frames reaching the keyboard, the screen's frame rate
   const P = LX.perf || (LX.perf = {n: 0, ms: 0, worst: 0, t: t0, sent: LX.sent, cf: 0});
   const ms = performance.now() - t0; P.n++; P.ms += ms; P.worst = Math.max(P.worst, ms);
@@ -5163,7 +5222,7 @@ function lxPreview() {
     if (typeof fxKey === "function") fxKey(+cell, m / 255, m > 4 ? `${Math.round(r * 255 / m)},${Math.round(gg * 255 / m)},${Math.round(b * 255 / m)}` : null);
   }
 }
-const lxStudioActive = () => LX.layers.some(L => L.on);
+const lxStudioActive = () => !!LX.egg || LX.layers.some(L => L.on);
 
 // ---- editor
 function lxOffNote() {                         // say it plainly when what you see isn't what the keyboard shows
@@ -5185,6 +5244,10 @@ function lxOffNote() {                         // say it plainly when what you s
 setInterval(() => { if (pageActive()) lxOffNote(); }, 500);
 function lxSave() {
   if (typeof lxCapTune === "function") lxCapTune();
+  // decoded GIF / video frames of layers that are gone (a quick start or Auto Switch replaced them) are let go:
+  // kept, they piled up with every switch until the garbage collector stalled the studio (choppy, then flashes)
+  for (const id of Object.keys(LX_MEDIA)) if (!LX.layers.some(L => L.id === id)) { const M = LX_MEDIA[id];
+    try { for (const f of M.frames || []) if (f && f.close) f.close(); } catch (e) {} delete LX_MEDIA[id]; }
   try { localStorage.setItem("mg75-lighting", JSON.stringify({on: LX.on, fps: LX.fps, bright: LX.bright, gamma: LX.gamma, sharp: LX.sharp, night: LX.night, nextId: LX.nextId,
     layers: LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))})); } catch (e) {}
 }
@@ -5329,7 +5392,7 @@ function lxInit() {
 const SW_CURVES = {
   linear: {name: "Even (linear)", k: [40, 40, 40, 40]},
   light: {name: "Light curve", k: [30, 36, 44, 52]},
-  medium: {name: "Medium curve (like Owlab Ti HE)", k: [19, 32, 74, 134]},
+  medium: {name: "Owlab Ti HE (from its datasheet: 120 → 750 Gs over 3.4 mm)", k: [19, 35, 75, 134]},
   strong: {name: "Strong curve", k: [12, 25, 70, 190]},
   custom: {name: "Custom (4 numbers)", k: null},
 };
@@ -5724,11 +5787,13 @@ function ufxOpen(kind) {
     ov = document.createElement("div"); ov.id = "updov";
     ov.innerHTML = `<canvas id="updcv"></canvas><div class="updhud"><div class="updk" id="updk"></div><div class="updt" id="updt"></div>
       <div class="updbar"><i id="updbi"></i></div><div class="updrow"><span id="upds"></span><b id="updp"></b></div><div class="updlog" id="updlog"></div>
+      <div class="updwarn" id="updwarn"><b>Don't unplug the keyboard</b> and don't close IROK's updater window until this screen says it's done.
+        Unplugging in the middle leaves the keyboard waiting in update mode: it won't type until it's flashed again (that always works, the update mode can't be overwritten).</div>
       <div class="btns" id="updbtns"></div></div>`;
     document.body.appendChild(ov);
   }
   Object.assign(UFX, {on: true, kind, phase: "start", p: 0, shown: 0, text: "", sub: "", err: "", t0: performance.now(), done: 0, packets: [], sparks: [], log: [], cells: null, zoom: 0, chipT: 0, crc: 0, result: null});
-  $("updbtns").innerHTML = ""; $("updlog").textContent = "";
+  $("updbtns").innerHTML = ""; $("updlog").textContent = ""; $("updwarn").classList.toggle("on", kind === "fw");
   $("updk").textContent = kind === "app" ? "INTENT · APP UPDATE" : "INTENT · FIRMWARE FLASH";
   ov.classList.add("show"); ov.classList.remove("bad", "good");
   cancelAnimationFrame(UFX.raf); UFX.raf = requestAnimationFrame(ufxFrame);
@@ -5748,10 +5813,16 @@ function ufxEvent(d) {                               // from the app: {kind, pha
   if (d.phase === "manual") $("upds").textContent = "Intent couldn't press it by itself: the updater window is open, press its Download button.";
 }
 function ufxFinish(ok, title, detail, buttons) {
+  if ($("updwarn")) $("updwarn").classList.remove("on");               // finished: unplugging is safe again
+  // after a keyboard flash: a way back to IROK's own firmware, in case anything is wrong with this one
+  const stockFw = UFX.kind === "fw" && !UFX.stock && appUpd && (appUpd.firmwares || []).find(f => f.kind === "stock");
+  if (stockFw) buttons = (buttons || []).concat([["Flash IROK's original firmware", b => {
+    if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Press again: flash IROK's original"; UFX.sub = "IROK's own firmware brings the keyboard back to how it shipped. Intent's features stop working until you flash Intent again from App & Updates."; return; }
+    ufxClose(); upFlash(stockFw); }]]);
   UFX.done = performance.now(); UFX.result = ok; UFX.p = ok ? 1 : UFX.p; UFX.text = title; UFX.sub = detail || "";
   $("updov").classList.toggle("good", !!ok); $("updov").classList.toggle("bad", !ok);
   $("updbtns").innerHTML = (buttons || []).map((b, i) => `<button class="${i ? "ghost " : ""}small" data-ub="${i}">${b[0]}</button>`).join("");
-  (buttons || []).forEach((b, i) => { $("updbtns").querySelector(`[data-ub="${i}"]`).onclick = b[1]; });
+  (buttons || []).forEach((b, i) => { const el = $("updbtns").querySelector(`[data-ub="${i}"]`); el.onclick = () => b[1](el); });
 }
 // ---- drawing
 function ufxFrame(now) {
@@ -5986,7 +6057,7 @@ async function upInstallApp() {
 }
 async function upFlash(fw) {                    // fw: an entry of appUpd.firmwares, or nothing = the newest Intent
   const want = fw ? fw.build : appUpd && appUpd.firmware && appUpd.firmware.build, stock = !!(fw && fw.kind === "stock");
-  ufxOpen("fw"); UFX.text = "Getting ready"; UFX.sub = "Keep the keyboard plugged in until this says it's done.";
+  ufxOpen("fw"); UFX.stock = stock; UFX.text = "Getting ready"; UFX.sub = "Keep the keyboard plugged in until this says it's done.";
   const wasOn = LX.on; fwUpdating = Date.now(); LX.on = false; lxStop(); await sleep(300);
   try { if (dev && dev.opened) await dev.close(); } catch (e) {}
   dev = null; document.body.classList.remove("live");
@@ -6001,9 +6072,15 @@ async function upFlash(fw) {                    // fw: an entry of appUpd.firmwa
   UFX.text = "Restarting the keyboard"; UFX.sub = res.ok ? "Waiting for it to come back…" : "Checking which firmware the keyboard is running…";
   if (!res.ok) { UFX.p = Math.max(UFX.p, 0.92); }
   let back = false;
-  for (let i = 0; i < 40 && !back; i++) { await sleep(1000); try { await connect(true); } catch (e) {} back = !!(dev && dev.opened); }
+  // watch for it every 150 ms (cheap: the browser's device list) and connect the moment it's there
+  const seen = async () => { try { return (await navigator.hid.getDevices()).some(d => d.vendorId === 0x2F81 && d.collections.some(c => c.usagePage === 0xFF01)); } catch (e) { return false; } };
+  for (const t0 = Date.now(); Date.now() - t0 < 40000 && !back;) {
+    if (await seen()) { try { await connect(true); } catch (e) {} back = !!(dev && dev.opened); if (!back) await sleep(400); }
+    else await sleep(150);
+  }
   fwUpdating = 0;
-  if (back) { await sleep(600); await readBuild(); }
+  if (back) { await readBuild();                                     // just after boot the firmware may still be starting: ask again briefly
+    for (let i = 0; i < 8 && (stock ? kbBuild : want && kbBuild !== want); i++) { await sleep(250); await readBuild(); } }
   LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;          // the studio comes back as it was
   const newOk = back && (stock ? !kbBuild : !want || kbBuild === want);
   if (newOk) ufxFinish(true, stock ? "IROK's original firmware is back" : `Keyboard updated: build ${kbBuild}`, stock ? "Checked: the keyboard runs IROK's firmware. Flash Intent from this tab whenever you want it back." : "Checked: the keyboard is running the new firmware. Your settings stayed.", [["Done", () => { ufxClose(); upRender(); }]]);
