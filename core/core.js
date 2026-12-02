@@ -134,73 +134,104 @@ module.exports = function start(ctx) {
     }, 1800);
     return {ok: true, pageOnly};
   }
-  // ---- flashing: drive IROK's updater with Windows UI Automation (PowerShell, no extra software)
-  const FLASH_PS = String.raw`param([string]$Exe)
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type @'
-using System; using System.Runtime.InteropServices;
+  // ---- flashing: drive IROK's updater. Win32 only (no UI Automation): it reads its windows directly, which is fast
+  // and doesn't miss anything. Every poll (~100 ms) it looks at every window of the updater's process(es):
+  //   the Download button      -> BM_CLICK (posted, so nothing waits on the flash)
+  //   the progress bar         -> PBM_GETPOS / PBM_GETRANGE  (msctls_progress32)
+  //   the status label         -> WM_GETTEXT ("Core Downloading", "CRC Verify", "Jump to App")
+  //   a message box (#32770)   -> its text: "...succeed!" = done, anything else = error; then OK is pressed
+  // When the updater ends without us seeing its last message (closed by hand, gone in a blink) the driver says
+  // "exited" with what it saw; the page then decides by the keyboard itself: it reconnects and reads the build.
+  // Everything is logged to flash-driver.log next to the settings.
+  const FLASH_PS = String.raw`param([string]$Exe, [string]$Log)
+$ErrorActionPreference = 'Continue'
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class MgW {
- [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
- [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint t, out IntPtr r);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+  public static string Cls(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static string Txt(IntPtr h) {
+    IntPtr n; if (SendMessageTimeout(h, 0x000E, IntPtr.Zero, IntPtr.Zero, 2, 300, out n) == IntPtr.Zero) return "";
+    int len = (int)n; if (len <= 0) return ""; if (len > 4000) len = 4000;
+    StringBuilder s = new StringBuilder(len + 2); IntPtr r;
+    SendMessageTimeout(h, 0x000D, (IntPtr)(len + 1), s, 2, 300, out r); return s.ToString();
+  }
+  public static int Msg(IntPtr h, uint m, int w) { IntPtr r; SendMessageTimeout(h, m, (IntPtr)w, IntPtr.Zero, 2, 300, out r); return (int)r; }
+  public static List<IntPtr> Tops(HashSet<uint> pids) {
+    List<IntPtr> o = new List<IntPtr>();
+    EnumWindows(delegate(IntPtr h, IntPtr l) { uint p; GetWindowThreadProcessId(h, out p); if (pids.Contains(p) && IsWindowVisible(h)) o.Add(h); return true; }, IntPtr.Zero);
+    return o;
+  }
+  public static List<IntPtr> Kids(IntPtr w) {
+    List<IntPtr> o = new List<IntPtr>();
+    EnumChildWindows(w, delegate(IntPtr h, IntPtr l) { o.Add(h); return true; }, IntPtr.Zero);
+    return o;
+  }
 }
 '@
-function Say($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
-$A = [System.Windows.Automation.AutomationElement]
-$T = [System.Windows.Automation.TreeScope]
-$CT = [System.Windows.Automation.ControlType]
-function Cond($prop, $val) { New-Object System.Windows.Automation.PropertyCondition($prop, $val) }
-try {
-  $p = Start-Process -FilePath $Exe -PassThru
-  Say @{stage='launch'}
-  $root = $A::RootElement; $mine = Cond $A::ProcessIdProperty $p.Id
-  $main = $null; $t0 = Get-Date
-  while (-not $main -and ((Get-Date) - $t0).TotalSeconds -lt 40) { Start-Sleep -Milliseconds 250; if ($p.HasExited) { Say @{stage='error'; text='The updater closed by itself.'}; exit 2 }; $main = $root.FindFirst($T::Children, $mine) }
-  if (-not $main) { Say @{stage='error'; text='The updater window did not open.'}; exit 2 }
-  Start-Sleep -Milliseconds 900
-  $btn = $null; $t0 = Get-Date
-  while (-not $btn -and ((Get-Date) - $t0).TotalSeconds -lt 10) {
-    $btn = $main.FindAll($T::Descendants, (Cond $A::ControlTypeProperty $CT::Button)) | Where-Object { $_.Current.Name -eq 'Download' } | Select-Object -First 1
-    if (-not $btn) { Start-Sleep -Milliseconds 300 }
-  }
-  $mh = [IntPtr]$main.Current.NativeWindowHandle; $clicked = $false; $seen = $false
-  if (-not $btn) { Say @{stage='manual'} }
-  else {
-    $h = [IntPtr]$btn.Current.NativeWindowHandle
-    if ($h -ne [IntPtr]::Zero) { [void][MgW]::PostMessage($h, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }
-    else { ($btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke() }
-    Say @{stage='clicked'}; $clicked = $true
-    Start-Sleep -Milliseconds 400
-    if ($mh -ne [IntPtr]::Zero) { [void][MgW]::ShowWindow($mh, 6) }   # minimise: Intent shows the progress
-  }
-  $lastV = -1; $lastS = ''; $t0 = Get-Date
-  while (-not $p.HasExited -and ((Get-Date) - $t0).TotalMinutes -lt 8) {
-    if ($clicked -and -not $seen -and ((Get-Date) - $t0).TotalSeconds -gt 20) {      # the click didn't take: hand it to the user
-      $clicked = $false; if ($mh -ne [IntPtr]::Zero) { [void][MgW]::ShowWindow($mh, 9) }; Say @{stage='manual'} }
-    foreach ($w in $root.FindAll($T::Children, $mine)) {
-      $cls = $w.Current.ClassName; $name = $w.Current.Name
-      if ($cls -eq '#32770') {
-        $txt = (($w.FindAll($T::Descendants, (Cond $A::ControlTypeProperty $CT::Text)) | ForEach-Object { $_.Current.Name }) -join ' ').Trim()
-        $ok = $w.FindFirst($T::Descendants, (Cond $A::ControlTypeProperty $CT::Button))
+function Note($s) { try { Add-Content -LiteralPath $Log -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' ' + $s) } catch {} }
+function Say($o) { $j = ($o | ConvertTo-Json -Compress); [Console]::Out.WriteLine($j); [Console]::Out.Flush(); Note $j }
+Note "---- start $Exe"
+$p = $null
+try { $p = Start-Process -FilePath $Exe -PassThru } catch { Say @{stage='error'; text=('could not open the updater: ' + $_.Exception.Message)}; exit 2 }
+$name = $p.ProcessName
+Say @{stage='launch'}
+$clicked = $false; $seen = $false; $manual = $false; $lastV = -1; $lastS = ''; $maxV = 0; $jump = $false; $t0 = Get-Date; $gone = $null; $mainH = [IntPtr]::Zero
+while (((Get-Date) - $t0).TotalMinutes -lt 8) {
+  try {
+    $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
+    foreach ($q in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) { [void]$pids.Add([uint32]$q.Id) }
+    if ($pids.Count -eq 0) {                                     # the updater is gone: give a moment, then report what we saw
+      if (-not $gone) { $gone = Get-Date }
+      if (((Get-Date) - $gone).TotalSeconds -gt 1.5) { Say @{stage='exited'; full=($maxV -ge 0.99); jump=$jump; seen=$seen}; exit 0 }
+      Start-Sleep -Milliseconds 150; continue
+    }
+    $gone = $null
+    foreach ($w in [MgW]::Tops($pids)) {
+      $cls = [MgW]::Cls($w); $kids = [MgW]::Kids($w)
+      if ($cls -eq '#32770') {                                   # a message box: the end of the flash, or an error
+        $txt = (($kids | Where-Object { [MgW]::Cls($_) -eq 'Static' } | ForEach-Object { [MgW]::Txt($_) }) -join ' ').Trim()
+        $title = [MgW]::Txt($w); Note "dialog [$title] $txt"
+        if (-not $txt) { continue }
+        $ok = $kids | Where-Object { [MgW]::Cls($_) -eq 'Button' } | Select-Object -First 1
         if ($txt -match 'succeed') { Say @{stage='done'; text=$txt} } else { Say @{stage='error'; text=$txt} }
-        if ($ok) { $oh = [IntPtr]$ok.Current.NativeWindowHandle; if ($oh -ne [IntPtr]::Zero) { [void][MgW]::PostMessage($oh, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) } }
-        Start-Sleep -Milliseconds 800
-        if ($txt -match 'succeed') { try { ($main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)).Close() } catch {} ; exit 0 }
-        exit 3
+        if ($ok) { [void][MgW]::PostMessage($ok, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }
+        exit 0
       }
-      $pb = $w.FindFirst($T::Descendants, (Cond $A::ControlTypeProperty $CT::ProgressBar))
-      if ($pb) {
-        $seen = $true
-        try { $rv = $pb.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern); $v = [double]$rv.Current.Value; $mx = [double]$rv.Current.Maximum; if ($mx -le 0) { $mx = 100 }
-          $f = [math]::Round($v / $mx, 3); if ($f -ne $lastV) { Say @{stage='progress'; v=$f}; $lastV = $f } } catch {}
-        $s = (($w.FindAll($T::Descendants, (Cond $A::ControlTypeProperty $CT::Text)) | ForEach-Object { $_.Current.Name }) -join ' ').Trim()
-        if ($s -and $s -ne $lastS) { Say @{stage='status'; text=$s}; $lastS = $s }
+      foreach ($k in $kids) {
+        $kc = [MgW]::Cls($k)
+        if ($kc -match 'msctls_progress32') {
+          $seen = $true
+          $pos = [MgW]::Msg($k, 0x0408, 0); $hi = [MgW]::Msg($k, 0x0407, 0); $lo = [MgW]::Msg($k, 0x0407, 1)
+          if ($hi -le $lo) { $hi = $lo + 100 }
+          $v = [math]::Round(($pos - $lo) / ($hi - $lo), 3); if ($v -gt $maxV) { $maxV = $v }
+          if ($v -ne $lastV) { Say @{stage='progress'; v=$v}; $lastV = $v }
+        } elseif ($kc -match 'STATIC') {
+          $s = [MgW]::Txt($k)
+          if ($s -match 'Download|Verify|Jump' -and $s -ne $lastS) { Say @{stage='status'; text=$s}; $lastS = $s; if ($s -match 'Jump') { $jump = $true } }
+        } elseif (-not $clicked -and -not $manual -and $kc -match 'BUTTON' -and [MgW]::Txt($k) -eq 'Download') {
+          Start-Sleep -Milliseconds 700                          # let it finish finding the keyboard
+          [void][MgW]::PostMessage($k, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+          $clicked = $true; $mainH = $w; $tc = Get-Date; Say @{stage='clicked'}
+        }
       }
     }
-    Start-Sleep -Milliseconds 120
-  }
-  if ($p.HasExited) { Say @{stage='exited'} } else { Say @{stage='timeout'} }
-} catch { Say @{stage='error'; text=$_.Exception.Message} ; exit 1 }`;
+    if ($clicked -and -not $seen -and ((Get-Date) - $tc).TotalSeconds -gt 15) {   # the click didn't take: hand it to the user
+      $clicked = $false; $manual = $true; if ($mainH -ne [IntPtr]::Zero) { [void][MgW]::ShowWindow($mainH, 9) }; Say @{stage='manual'} }
+    if (-not $clicked -and -not $manual -and ((Get-Date) - $t0).TotalSeconds -gt 25) { $manual = $true; Say @{stage='manual'} }
+  } catch { Note ('poll: ' + $_.Exception.Message) }
+  Start-Sleep -Milliseconds 100
+}
+Say @{stage='timeout'}`;
   async function flash() {
     const fwm = upd.latest && upd.latest.firmware; if (!fwm || !fwm.file) return {ok: false, error: "no firmware in the update"};
     const fp = path.join(ud, "firmware", `Intent-firmware-build${fwm.build}.exe`);
@@ -214,21 +245,33 @@ try {
     progress({kind: "fw", phase: "verify", p: 1, text: "Firmware checked (SHA-256)"});
     if (process.env.MG75_FAKE_FLASH) return fakeFlash();
     if (process.platform !== "win32") throw new Error("flashing needs Windows");
-    const ps1 = path.join(ud, "flash-driver.ps1"); fs.writeFileSync(ps1, FLASH_PS);
+    const ps1 = path.join(ud, "flash-driver.ps1"), log = path.join(ud, "flash-driver.log"); fs.writeFileSync(ps1, FLASH_PS);
+    try { if (fs.statSync(log).size > 200000) fs.unlinkSync(log); } catch (e) {}
     return new Promise(res => {
-      const pr = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ps1, "-Exe", fp], {windowsHide: true});
-      let buf = "", result = null;
+      const pr = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ps1, "-Exe", fp, "-Log", log], {windowsHide: true});
+      let buf = "", result = null, err = "";
       const onLine = l => { let o; try { o = JSON.parse(l); } catch (e) { return; }
         if (o.stage === "progress") progress({kind: "fw", phase: "write", p: o.v, text: "Writing"});
         else if (o.stage === "status") progress({kind: "fw", phase: "status", text: o.text});
         else if (o.stage === "done") { result = {ok: true, text: o.text}; progress({kind: "fw", phase: "done", p: 1, text: o.text}); }
-        else if (o.stage === "error" || o.stage === "timeout") { result = {ok: false, error: o.text || "the updater took too long"}; progress({kind: "fw", phase: "error", text: result.error}); }
+        else if (o.stage === "error") { result = {ok: false, error: o.text}; progress({kind: "fw", phase: "error", text: o.text}); }
+        else if (o.stage === "exited" || o.stage === "timeout") {
+          // we didn't see the final message: the keyboard will tell (the page reconnects and reads its build)
+          result = {ok: false, unknown: true, likely: !!(o.full || o.jump), error: o.stage === "timeout" ? "the updater took too long" : "the updater closed"};
+          progress({kind: "fw", phase: "check", text: "Checking the keyboard"});
+        }
         else progress({kind: "fw", phase: o.stage, text: o.text || ""});
         if (o.stage === "clicked") setTimeout(() => show(), 500);
       };
       pr.stdout.on("data", d => { buf += d.toString("utf8"); let i; while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).replace(/\r$/, "")); buf = buf.slice(i + 1); } });
+      pr.stderr.on("data", d => { err += d.toString("utf8"); });
       pr.on("error", e => res({ok: false, error: "couldn't start PowerShell (" + e.message + ")"}));
-      pr.on("exit", () => res(result || {ok: false, error: "the updater closed without saying it finished"}));
+      pr.on("exit", () => {
+        if (buf.trim()) onLine(buf.trim());
+        if (err.trim()) try { fs.appendFileSync(log, "stderr: " + err.trim() + "\n"); } catch (e) {}
+        // nothing conclusive: let the keyboard decide
+        res(result || {ok: false, unknown: true, likely: false, error: "the updater closed without a final message"});
+      });
     });
   }
   async function fakeFlash() {                       // build-machine tests: the same events, made up

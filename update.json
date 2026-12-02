@@ -1,19 +1,19 @@
 {
- "core": "1.1.0",
+ "core": "1.1.1",
  "page": 44,
- "notes": "Intent 1.1.0 (was MG75 Studio): one-click updates, Auto Switch, Switches tab, live calibration, Gaming mode as an ambient lamp that follows the soundtrack's mood, Game HUD on the keys.",
+ "notes": "Intent 1.1.1: fixes flashing reporting \"closed without finishing\" even though IROK's updater finished. The app now reads the updater's windows directly, and if it ever misses the final message it checks the keyboard's firmware build instead.",
  "files": {
-  "core.js": "f77911e81680270813230b19857546224491fe8c62bc80290b890419ae242809",
+  "core.js": "36c22edc3a28331fe16005b0ed3043ab165d7c3916872e55241f78fc2fbbe021",
   "preload.js": "08ee6d6ff485f4a341a91d6abbfda70c51e07750604254b4cc14edca435a2714",
-  "index.html": "518f5bd76f6dc417eec5d869aab7ffe17d6008a190b6ba4e89d921c8158bfdab",
+  "index.html": "4dc0fe054a6dd84e728f1c448896d049285fa66eeddb4b31ef9a1bc9c27ccd35",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "fa4f6110d34f9648c40b64004ce019b3a9fb8b45e84900d014fc728b137d3d3f"
+  "version.json": "51e805a8848f15e58a3aa2c519c5bc3944954d5585e82d66a49f99e8520890db"
  },
  "sizes": {
-  "core.js": 26104,
+  "core.js": 29443,
   "preload.js": 834,
-  "index.html": 428799,
+  "index.html": 429625,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30

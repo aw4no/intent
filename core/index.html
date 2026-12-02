@@ -5054,7 +5054,7 @@ function ufxEvent(d) {                               // from the app: {kind, pha
   if (d.text && d.phase !== "write" && d.phase !== "download") { UFX.log.push(d.text); $("updlog").textContent = UFX.log.slice(-3).join("  ›  "); }
   const T = {app: {download: "Downloading", verify: "Checking every file", install: "Installing", error: "Update stopped"},
     fw: {download: "Downloading the firmware", verify: "Firmware checked", launch: "Opening IROK's updater", clicked: "Keyboard entering update mode", write: "Writing to the keyboard",
-      manual: "Press Download in IROK's updater", done: "Restarting the keyboard", error: "Flashing stopped", exited: "Updater closed"}}[UFX.kind];
+      manual: "Press Download in IROK's updater", done: "Restarting the keyboard", check: "Checking the keyboard", error: "Flashing stopped", exited: "Updater closed"}}[UFX.kind];
   UFX.text = T[d.phase] || UFX.text;
   if (d.phase === "error") { UFX.err = d.text || "unknown error"; $("updov").classList.add("bad"); }
   if (d.phase === "manual") $("upds").textContent = "Intent couldn't press it by itself: the updater window is open, press its Download button.";
@@ -5292,20 +5292,26 @@ async function upFlash() {
   try { if (dev && dev.opened) await dev.close(); } catch (e) {}
   dev = null; document.body.classList.remove("live");
   const res = await window.mg75app.flashKeyboard();
-  if (!res || !res.ok) {
+  if (!res || (!res.ok && !res.unknown)) {                  // the updater itself reported an error
     fwUpdating = 0;
     ufxFinish(false, "Flashing stopped", `${res && res.error ? res.error + ". " : ""}The keyboard is safe: its update mode lives in a part of the chip that flashing never touches. If it doesn't type now, it's waiting in update mode: press Try again.`,
       [["Try again", () => { ufxClose(); upFlash(); }], ["Close", () => { ufxClose(); connect(true); }]]);
     return;
   }
-  UFX.text = "Restarting the keyboard"; UFX.sub = "Waiting for it to come back…";
+  // done, or the updater closed before its last message could be read: either way the keyboard has the final word
+  UFX.text = "Restarting the keyboard"; UFX.sub = res.ok ? "Waiting for it to come back…" : "Checking which firmware the keyboard is running…";
+  if (!res.ok) { UFX.p = Math.max(UFX.p, 0.92); }
   let back = false;
   for (let i = 0; i < 40 && !back; i++) { await sleep(1000); try { await connect(true); } catch (e) {} back = !!(dev && dev.opened); }
   fwUpdating = 0;
   if (back) { await sleep(600); await readBuild(); }
-  const okB = back && (!want || kbBuild === want);
-  ufxFinish(okB || !back, okB ? `Keyboard updated: build ${kbBuild}` : back ? `Flashed, but the keyboard reports build ${kbBuild || "?"}` : "Flashed",
-    okB ? "Checked: the keyboard is running the new firmware. Your settings stayed." : back ? "Try flashing once more." : "Done. Press Connect if the page doesn't find the keyboard by itself.", [["Done", () => { ufxClose(); upRender(); }]]);
+  const newOk = back && (!want || kbBuild === want);
+  if (newOk) ufxFinish(true, `Keyboard updated: build ${kbBuild}`, "Checked: the keyboard is running the new firmware. Your settings stayed.", [["Done", () => { ufxClose(); upRender(); }]]);
+  else if (!back) ufxFinish(false, "The keyboard didn't come back", "Unplug it and plug it back in. If it doesn't type, it's waiting in update mode: press Try again.",
+    [["Try again", () => { ufxClose(); upFlash(); }], ["Close", ufxClose]]);
+  else ufxFinish(false, res.ok ? `Flashed, but the keyboard reports build ${kbBuild || "older than 44"}` : `Not flashed: the keyboard still runs build ${kbBuild || "older than 44"}`,
+    res.ok ? "Try flashing once more." : "The updater closed before it finished. Press Try again and leave its window alone until this screen says it's done.",
+    [["Try again", () => { ufxClose(); upFlash(); }], ["Close", () => { ufxClose(); upRender(); }]]);
 }
 function upInit() {
   if (!$("upbody")) return;
