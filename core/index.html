@@ -311,6 +311,10 @@ body:not(.live) .stagebar{display:none}
 .lxf input[type=text]{width:100%}
 #lxprev{width:100%;max-width:960px;aspect-ratio:16/6;display:block;margin-top:14px;background:#050507;border:1px solid var(--line2)}
 .lxq button{margin:0 6px 6px 0}
+.lxprevw{position:relative}
+.lxperf{position:absolute;right:10px;bottom:8px;font-size:11px;opacity:.7;font-variant-numeric:tabular-nums;pointer-events:none}
+.lxoff{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:8px 10px 8px 14px;background:rgb(0 0 0 / 82%);border:1px solid var(--warn,#ffb020);color:var(--ink);font-size:12.5px;white-space:nowrap;backdrop-filter:blur(4px)}
+.lxoff.hide{display:none}
 
 /* Intent: press and release side by side */
 .intgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:6px}
@@ -959,7 +963,9 @@ body:not(.live) .stagebar{display:none}
     <div class="lxq" style="margin-top:10px"><span class="label">Quick start:</span>
       <button class="small" data-lxq="gaming">Gaming mode</button><button class="ghost small" data-lxq="hud">Gaming + health bar</button><button class="ghost small" data-lxq="billboard">Billboard text</button><button class="ghost small" data-lxq="audio">Music visualizer</button><button class="ghost small" data-lxq="screen">Follow my screen</button><button class="ghost small" data-lxq="clock">Clock + sky</button><button class="ghost small" data-lxq="rainbow">Rainbow</button><button class="ghost small" data-lxq="chill">Plasma + stars</button>
       <button class="ghost small hide" id="lxundo">Undo</button></div>
-    <canvas id="lxprev" width="960" height="360"></canvas>
+    <div class="lxprevw"><canvas id="lxprev" width="960" height="360"></canvas>
+      <div class="lxperf label" id="lxperf"></div>
+      <div class="lxoff hide" id="lxoff"><span id="lxofft">Preview only: the keyboard is showing its own lighting.</span><button class="small" id="lxofftn">Show it on the keyboard</button></div></div>
     <div class="lxgrid">
       <div><h4>Layers (top = in front)</h4><div id="lxlayers"></div>
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="lxadd" style="flex:1"></select><button class="small" id="lxaddb">Add layer</button></div></div>
@@ -4041,13 +4047,14 @@ function lxAmbient(L, P, st) {
     return true;
   } catch (e) { return false; }
 }
+const LXQ = new Float32Array(3);                      // lxGrade's answer: reused, so the per-pixel loop allocates nothing
 function lxGrade(r, g, b, sat, floor) {              // more colour, a lifted floor, gentle highlight roll-off
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2 / 255;
   const m = (r + g + b) / 3, s = mx > 0 ? (mx - mn) / mx : 0, boost = sat * (0.6 + 0.4 * s);
   let R = m + (r - m) * boost, G = m + (g - m) * boost, B = m + (b - m) * boost;
   const v = Math.pow(lxClamp(l * 1.15, 0, 1), 0.85), k = mx > 1 ? (v * 255) / Math.max(R, G, B, 1) : 0;
   R = lxClamp(R * k, 0, 255); G = lxClamp(G * k, 0, 255); B = lxClamp(B * k, 0, 255);
-  const fl = floor * 255; return [Math.max(R, fl * 0.5), Math.max(G, fl * 0.55), Math.max(B, fl)];   // dark scenes: a faint deep blue
+  const fl = floor * 255; LXQ[0] = Math.max(R, fl * 0.5); LXQ[1] = Math.max(G, fl * 0.55); LXQ[2] = Math.max(B, fl); return LXQ;   // dark scenes: a faint deep blue
 }
 function lxDrawGame(g, L, t) {
   const P = Object.assign({}, LX_GPROF[L.profile] || LX_GPROF.cinematic);
@@ -4112,10 +4119,9 @@ function lxDrawGame(g, L, t) {
         if (st.edge > 0.02) { const ex = Math.abs(x / LX.W - 0.5) * 2, e4 = ex * ex * ex * ex * st.edge * 0.8; R += (own && !dark ? hr * 0.5 + 127 : 255) * e4; G += (own && !dark ? hg * 0.5 + 100 : 200) * e4; B += (own && !dark ? hb * 0.5 + 80 : 160) * e4; }
         for (const f of fx) {
           const dx = x - f.x, dy = y - f.y, ww = Math.exp(-(dx * dx + dy * dy) / (f.r * f.r)) * f.a; if (ww < 0.004) continue;
-          let er, eg, eb;
-          if (f.kind === 0) { const m = 0.25 + 0.5 * Math.min(1, ww / f.a); [er, eg, eb] = own && !dark ? [hr * (1 - m) + 255 * m, hg * (1 - m) + 140 * m, hb * (1 - m) + 35 * m] : [255, 130, 30]; }   // the screen colour, fire at the heart
-          else if (f.kind === 1) { [er, eg, eb] = own && !dark ? [hr * 0.4 + 255 * 0.6, hg * 0.4 + 245 * 0.6, hb * 0.4 + 215 * 0.6] : [255, 225, 160]; }
-          else { er = 60; eg = 235; eb = 255; }                                                 // footsteps stay cyan: it's information
+          let er = 60, eg = 235, eb = 255;                                                    // footsteps stay cyan: it's information
+          if (f.kind === 0) { if (own && !dark) { const m = 0.25 + 0.5 * Math.min(1, ww / f.a); er = hr * (1 - m) + 255 * m; eg = hg * (1 - m) + 140 * m; eb = hb * (1 - m) + 35 * m; } else { er = 255; eg = 130; eb = 30; } }   // the screen colour, fire at the heart
+          else if (f.kind === 1) { if (own && !dark) { er = hr * 0.4 + 153; eg = hg * 0.4 + 147; eb = hb * 0.4 + 129; } else { er = 255; eg = 225; eb = 160; } }
           if (f.kind === 2) { R += (er - R) * ww; G += (eg - G) * ww; B += (eb - B) * ww; }  // a tint, so it reads on any colour
           else { R += er * ww * 1.1; G += eg * ww * 1.1; B += eb * ww * 1.1; }               // light added on top
         }
@@ -4591,7 +4597,17 @@ function lxTick() {
   const t = (performance.now() - LX.t0) / 1000;
   const show = currentTab === "light" && !document.hidden;
   if (!LX.on && !show) return;
+  const t0 = performance.now();
   try { lxRender(t); if (LX.on) lxSend(); if (show) lxPreview(); } catch (e) {}      // one bad frame never stops the studio
+  // a small health readout (Lighting tab): frame cost, frames reaching the keyboard, the screen's frame rate
+  const P = LX.perf || (LX.perf = {n: 0, ms: 0, worst: 0, t: t0, sent: LX.sent, cf: 0});
+  const ms = performance.now() - t0; P.n++; P.ms += ms; P.worst = Math.max(P.worst, ms);
+  if (LX.cap && LX.cap.frame !== P.lastF) { P.lastF = LX.cap.frame; P.cf++; }
+  if (t0 - P.t >= 1000) {
+    const sec = (t0 - P.t) / 1000, el = $("lxperf");
+    if (el && show) el.textContent = `Studio ${Math.round(P.n / sec)} fps · ${(P.ms / Math.max(1, P.n)).toFixed(1)} ms a frame (worst ${P.worst.toFixed(0)}) · to the keyboard ${LX.on ? Math.round((LX.sent - P.sent) / sec) + "/s" : "off"}${LX.cap ? ` · screen ${Math.round(P.cf / sec)} fps` : ""}`;
+    Object.assign(P, {n: 0, ms: 0, worst: 0, t: t0, sent: LX.sent, cf: 0});
+  }
 }
 // a timer in a worker keeps ticking when the page is in the background (page timers get throttled there)
 function lxStartTimer() {
@@ -4621,6 +4637,14 @@ function lxPreview() {
 const lxStudioActive = () => LX.layers.some(L => L.on);
 
 // ---- editor
+function lxOffNote() {                         // say it plainly when what you see isn't what the keyboard shows
+  const el = $("lxoff"); if (!el) return;
+  const show = !LX.on && LX.layers.some(L => L.on);
+  el.classList.toggle("hide", !show); if (!show) return;
+  const r = typeof AS !== "undefined" && AS.on && AS.rules.find(x => x.id === AS.cur);
+  $("lxofft").textContent = r && r.look === "own" ? `Preview only: Auto Switch ("${r.name}") gave the keyboard its own lighting.` : fwBusy() ? "Preview only: paused while the keyboard is flashed." : "Preview only: the studio is off, the keyboard shows its own lighting.";
+}
+setInterval(lxOffNote, 500);
 function lxSave() {
   try { localStorage.setItem("mg75-lighting", JSON.stringify({on: LX.on, fps: LX.fps, bright: LX.bright, gamma: LX.gamma, sharp: LX.sharp, night: LX.night, nextId: LX.nextId,
     layers: LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))})); } catch (e) {}
@@ -4712,6 +4736,7 @@ function lxInit() {
   for (const L of LX.layers) for (const [k, v] of Object.entries(LX_TYPES[L.type].def)) if (L[k] === undefined) L[k] = JSON.parse(JSON.stringify(v));
   for (const L of LX.layers) if (L.type === "media") lxGet(L.id).then(bl => bl && lxLoadMedia(L, bl).then(lxRenderList)).catch(() => {});
   $("lxon").checked = LX.on;
+  $("lxofftn").onclick = () => { LX.on = true; $("lxon").checked = true; lxSave(); lxOffNote(); };
   $("lxon").onchange = () => { LX.on = $("lxon").checked; lxSave(); if (!LX.on) lxStop();
     if (LX.on && dev && !(status & 128)) msg("lxmsg", "The studio needs the build 42 firmware or newer: update the keyboard first.", "warn");
     else msg("lxmsg", LX.on ? "Streaming to the keyboard. It keeps running while this page is open, even behind your game." : "Stopped. The keyboard is back on its own lighting.", LX.on ? "good" : ""); };
@@ -4726,7 +4751,7 @@ function lxInit() {
   $("lxadd").innerHTML = Object.entries(LX_TYPES).map(([k, T]) => `<option value="${k}">${T.name}</option>`).join("");
   document.querySelectorAll("[data-lxq]").forEach(b => b.onclick = () => {
     if (LX.layers.length) { LX.undo = JSON.stringify(LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))); $("lxundo").classList.remove("hide"); }
-    LX.layers = []; LX.sel = null; LX_QUICK[b.dataset.lxq](); lxSave(); lxRenderList();
+    LX.layers = []; LX.sel = null; LX_QUICK[b.dataset.lxq](); LX.on = true; $("lxon").checked = true; lxSave(); lxRenderList();   // picking a look means: show it
     if (b.dataset.lxq === "audio") msg("lxmsg", 'Press "Connect sound" and share your screen with "Also share system audio" ticked.', "warn");
     else if (b.dataset.lxq === "screen") msg("lxmsg", 'Press "Choose screen" to pick the screen to follow.', "warn");
     else if (b.dataset.lxq === "hud") msg("lxmsg", LX_APP ? 'Open your game, then select "Health bar" and press "Pick the bar on screen".' : 'Press "Share screen + sound" on Gaming mode, then select "Health bar" and press "Pick the bar on screen".', "warn");
@@ -4903,16 +4928,17 @@ const AS_LOOKS = {                                   // built-in looks (saved lo
   "builtin:screen": {name: "Follow my screen", make: () => [lxNew("screen", {name: "Screen", mode: "edges"})]},
   "builtin:calm": {name: "Calm plasma", make: () => [lxNew("plasma", {speed: 0.25, name: "Plasma"})]},
   "builtin:rainbow": {name: "Rainbow", make: () => [lxNew("rainbow", {name: "Rainbow", speed: 0.5})]},
+  "mine": {name: "My studio (what I set up)", make: null},
   "own": {name: "Keyboard's own lighting (studio off)", make: null},
 };
 const AS_DEFAULT = () => [
   {id: "r1", on: true, name: "Valorant", exe: "VALORANT-Win64-Shipping", title: "", game: false, look: "builtin:comp", profile: 0},
   {id: "r2", on: true, name: "Music and video", exe: "Spotify, AppleMusic, TIDAL, MusicBee, foobar2000, Deezer", title: "YouTube, Spotify, SoundCloud, Twitch, Netflix, Apple Music", game: false, look: "builtin:music", profile: 0},
   {id: "r3", on: true, name: "Fullscreen games (AAA)", exe: "", title: "", game: true, look: "builtin:cine", profile: 0},
-  {id: "r4", on: true, name: "Everything else", exe: "*", title: "", game: false, look: "own", profile: 0},
+  {id: "r4", on: true, name: "Everything else", exe: "*", title: "", game: false, look: "mine", profile: 0},
 ];
 const AS = {on: false, rules: AS_DEFAULT(), cur: null, focus: null, pend: null, timer: 0, manual: null, lastApp: null};
-function asSave() { try { localStorage.setItem("mg75-auto", JSON.stringify({on: AS.on, rules: AS.rules, manual: AS.manual})); } catch (e) {} }
+function asSave() { try { localStorage.setItem("mg75-auto", JSON.stringify({v: 2, on: AS.on, rules: AS.rules, manual: AS.manual})); } catch (e) {} }
 const asList = v => String(v || "").split(",").map(x => x.trim().toLowerCase().replace(/\.exe$/, "")).filter(Boolean);
 function asIsGame(f) { const e = (f.exe || "").toLowerCase(); return !!f.fullscreen && !!e && !AS_NOT_GAMES.includes(e); }
 function asMatch(r, f) {
@@ -4934,10 +4960,14 @@ function asOnFocus(f) {
   if (!r || r.id === AS.cur) return;
   AS.pend = r.id; AS.timer = setTimeout(() => { if (AS.pend === r.id) asApply(r); }, 1200);   // Alt-Tab flicker: wait until it settles
 }
+const asSnap = () => ({on: LX.on, layers: LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))});
 async function asApply(r) {
+  const prev = AS.rules.find(x => x.id === AS.cur);
+  if (!prev || prev.look === "mine") AS.manual = asSnap();     // leaving your own studio: remember it as it is now
   AS.cur = r.id; AS.pend = null;
   const L = AS_LOOKS[r.look];
-  if (r.look === "own" || (L && !L.make)) { LX.on = false; lxStop(); }
+  if (r.look === "mine") { if (AS.manual) { LX.layers = JSON.parse(JSON.stringify(AS.manual.layers)); LX.sel = null; LX.on = AS.manual.on; if (!LX.on) lxStop(); for (const x of LX.layers) if (x.type === "media") lxGet(x.id).then(bl => bl && lxLoadMedia(x, bl)); } }
+  else if (r.look === "own" || (L && !L.make)) { LX.on = false; lxStop(); }
   else if (L) { const hud = LX.layers.filter(x => x.type === "hud" && x.rect); LX.layers = []; LX.sel = null; L.make(); LX.layers.push(...hud); LX.on = true; }   // a picked health bar stays
   else if (r.look && r.look.startsWith("look:")) {
     let looks = {}; try { looks = JSON.parse(localStorage.getItem("mg75-looks") || "{}"); } catch (e) {}
@@ -4997,7 +5027,8 @@ function asRender() {
 }
 function asInit() {
   if (!$("asrules")) return;
-  try { const s = JSON.parse(localStorage.getItem("mg75-auto") || "null"); if (s) { AS.on = !!s.on; if (Array.isArray(s.rules) && s.rules.length) AS.rules = s.rules; AS.manual = s.manual || null; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem("mg75-auto") || "null"); if (s) { AS.on = !!s.on; if (Array.isArray(s.rules) && s.rules.length) AS.rules = s.rules; AS.manual = s.manual || null;
+    if (!s.v) for (const r of AS.rules) if (r.id === "r4" && r.exe === "*" && r.look === "own") r.look = "mine"; } } catch (e) {}   // the first default turned the studio off for every other program
   $("ason").checked = AS.on;
   $("ason").onchange = () => {
     AS.on = $("ason").checked;
@@ -5288,12 +5319,12 @@ async function upInstallApp() {
 async function upFlash() {
   const want = appUpd && appUpd.firmware && appUpd.firmware.build;
   ufxOpen("fw"); UFX.text = "Getting ready"; UFX.sub = "Keep the keyboard plugged in until this says it's done.";
-  fwUpdating = Date.now(); LX.on = false; lxStop(); await sleep(300);
+  const wasOn = LX.on; fwUpdating = Date.now(); LX.on = false; lxStop(); await sleep(300);
   try { if (dev && dev.opened) await dev.close(); } catch (e) {}
   dev = null; document.body.classList.remove("live");
   const res = await window.mg75app.flashKeyboard();
   if (!res || (!res.ok && !res.unknown)) {                  // the updater itself reported an error
-    fwUpdating = 0;
+    fwUpdating = 0; LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;
     ufxFinish(false, "Flashing stopped", `${res && res.error ? res.error + ". " : ""}The keyboard is safe: its update mode lives in a part of the chip that flashing never touches. If it doesn't type now, it's waiting in update mode: press Try again.`,
       [["Try again", () => { ufxClose(); upFlash(); }], ["Close", () => { ufxClose(); connect(true); }]]);
     return;
@@ -5305,6 +5336,7 @@ async function upFlash() {
   for (let i = 0; i < 40 && !back; i++) { await sleep(1000); try { await connect(true); } catch (e) {} back = !!(dev && dev.opened); }
   fwUpdating = 0;
   if (back) { await sleep(600); await readBuild(); }
+  LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;          // the studio comes back as it was
   const newOk = back && (!want || kbBuild === want);
   if (newOk) ufxFinish(true, `Keyboard updated: build ${kbBuild}`, "Checked: the keyboard is running the new firmware. Your settings stayed.", [["Done", () => { ufxClose(); upRender(); }]]);
   else if (!back) ufxFinish(false, "The keyboard didn't come back", "Unplug it and plug it back in. If it doesn't type, it's waiting in update mode: press Try again.",
