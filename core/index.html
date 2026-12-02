@@ -3161,19 +3161,22 @@ const ST_OR = 64, est = k => !!k && (own(k) || (!!(status & ST_OR) && k.map >= O
 const RIGHT_KEYS = "7–=, U–\\, J–Enter, M–/, Space, the right Ctrl and Fn, the arrows and the keys above them";
 // link doctor (build 50+): when the second chip sends nothing, look at the wire itself: does its frame buffer on
 // this chip change, does the DMA that receives it move? Silent = the second chip isn't running its program.
-const LD = {at: 0, busy: false, text: "Checking the link…"};
+const LD = {at: 0, busy: false, text: "Checking the link…", dump: ""};
 function linkDoctor() {
   if ((kbBuild || 0) < 50) return "Flash build 50 for a link check.";
-  if (!LD.busy && performance.now() - LD.at > 3000) { LD.busy = true; LD.at = performance.now();
+  if (!LD.busy && performance.now() - LD.at > 4000) { LD.busy = true; LD.at = performance.now();
     (async () => { try {
-      const a = await readMem(0x20000E98, 96), da = await readMem(0x40020050, 24); await sleep(300);
-      const b = await readMem(0x20000E98, 96), db = await readMem(0x40020050, 24);
-      const fr = a.some((v, i) => v !== b[i]), dm = da.some((v, i) => v !== db[i]), blank = b.every(v => v === 0) || b.every(v => v === 255);
+      // 12 looks over ~3 s: which bytes of the second chip's frame ever change (press right-half keys meanwhile)
+      const da = await readMem(0x40020050, 24), fr = [], seen = new Set();
+      for (let k = 0; k < 12; k++) { fr.push(await readMem(0x20000E98, 96)); if (k) await sleep(250); }
+      const db = await readMem(0x40020050, 24);
+      for (let k = 1; k < fr.length; k++) fr[k].forEach((v, i) => { if (v !== fr[0][i]) seen.add(i); });
+      const ch = [...seen].sort((x, y) => x - y), dm = da.some((v, i) => v !== db[i]), last = fr[fr.length - 1];
       const hx = u => Array.from(u, v => v.toString(16).padStart(2, "0")).join(" ");
-      LD.dump = `<div class="label" style="margin-top:6px;user-select:all;font-family:monospace;word-break:break-all">frame: ${hx(b)}<br>dma 1: ${hx(da)}<br>dma 2: ${hx(db)}</div>`;
-      LD.text = fr ? "Link check: data <b>is arriving</b> from the second chip but isn't understood (it may be running at the wrong speed). Tell Claude: \"frames change\"."
-        : dm ? "Link check: the receiver is running but <b>no data arrives</b>. Tell Claude: \"DMA moves, frame still\"."
-        : `Link check: <b>completely silent</b>${blank ? " (empty buffer)" : ""}: the second chip isn't sending at all. Tell Claude: "silent".`;
+      LD.text = ch.length ? `Link check: frames <b>change</b> (bytes ${ch.slice(0, 24).join(", ")}${ch.length > 24 ? "…" : ""}).`
+        : dm ? "Link check: the receiver is running but the frame <b>never changes</b>. Hold a few right-half keys down (Space, arrows, K) while this checks again."
+        : "Link check: <b>completely silent</b>: the second chip isn't sending at all.";
+      LD.dump = `<div class="label" style="margin-top:6px;user-select:all;font-family:monospace;word-break:break-all">cmd ${last[2].toString(16)} ${last[3].toString(16)} · changed: ${ch.join(",") || "none"}<br>frame: ${hx(last)}<br>first: ${hx(fr[0])}<br>dma: ${hx(da)} → ${hx(db)}</div>`;
     } catch (e) { LD.text = "Link check failed: " + e.message; } finally { LD.busy = false; } })();
   }
   return LD.text + (LD.dump ? " Copy everything below and send it to Claude:" + LD.dump : "");

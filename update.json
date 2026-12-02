@@ -1,19 +1,19 @@
 {
- "core": "1.1.13",
- "page": 51,
- "notes": "Intent 1.1.13: the link check on the Intent tab shows the raw data from the second chip, to copy and send.",
+ "core": "1.1.14",
+ "page": 52,
+ "notes": "Intent 1.1.14: the link check watches the second chip's data for 3 seconds while you press right-half keys.",
  "files": {
   "core.js": "62fef6431c2a3044de540152032900e9259f22926abd489d491bf3ff07e2e208",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "360cfeaf77a88cc2e40209afc6ae646d4094b8cf2273ca9fa46432fe6f192c55",
+  "index.html": "cf7fcb18cd41e6470d3d6e923765fb4bb4f8307c0c1670b22649c2d6f305c615",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "1af464d08611a70bf8287737a44d8e1d30637e3f4219224daca389f26594ec90"
+  "version.json": "49d23f5ffaa5cfc546a6a1eaad9d05c629eab568d6fd75bd01aa90545576d186"
  },
  "sizes": {
   "core.js": 33243,
   "preload.js": 838,
-  "index.html": 500460,
+  "index.html": 500760,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
