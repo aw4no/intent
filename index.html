@@ -3169,12 +3169,14 @@ function linkDoctor() {
       const a = await readMem(0x20000E98, 96), da = await readMem(0x40020050, 24); await sleep(300);
       const b = await readMem(0x20000E98, 96), db = await readMem(0x40020050, 24);
       const fr = a.some((v, i) => v !== b[i]), dm = da.some((v, i) => v !== db[i]), blank = b.every(v => v === 0) || b.every(v => v === 255);
+      const hx = u => Array.from(u, v => v.toString(16).padStart(2, "0")).join(" ");
+      LD.dump = `<div class="label" style="margin-top:6px;user-select:all;font-family:monospace;word-break:break-all">frame: ${hx(b)}<br>dma 1: ${hx(da)}<br>dma 2: ${hx(db)}</div>`;
       LD.text = fr ? "Link check: data <b>is arriving</b> from the second chip but isn't understood (it may be running at the wrong speed). Tell Claude: \"frames change\"."
         : dm ? "Link check: the receiver is running but <b>no data arrives</b>. Tell Claude: \"DMA moves, frame still\"."
         : `Link check: <b>completely silent</b>${blank ? " (empty buffer)" : ""}: the second chip isn't sending at all. Tell Claude: "silent".`;
     } catch (e) { LD.text = "Link check failed: " + e.message; } finally { LD.busy = false; } })();
   }
-  return LD.text;
+  return LD.text + (LD.dump ? " Copy everything below and send it to Claude:" + LD.dump : "");
 }
 function intRightShow() {
   const el = $("intright"); if (!el || !cfg) return;

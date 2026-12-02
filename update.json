@@ -1,19 +1,19 @@
 {
- "core": "1.1.12",
- "page": 50,
- "notes": "Intent 1.1.12 + firmware build 50: if a chip's crystal has become slow to start, the keyboard now waits for it instead of running that chip 30 times too slow (a possible cause of a dead right half). The Intent tab checks the link to the second chip when it sends nothing.",
+ "core": "1.1.13",
+ "page": 51,
+ "notes": "Intent 1.1.13: the link check on the Intent tab shows the raw data from the second chip, to copy and send.",
  "files": {
   "core.js": "62fef6431c2a3044de540152032900e9259f22926abd489d491bf3ff07e2e208",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "39496fbd72a04aea09bdfd55b2c0d0c2e0557ee4f45bdb8e55f5ab5015042f84",
+  "index.html": "360cfeaf77a88cc2e40209afc6ae646d4094b8cf2273ca9fa46432fe6f192c55",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "d58c43ac338300d3990ad1becc8855c6add44da530f71f0e49a22938dc358669"
+  "version.json": "1af464d08611a70bf8287737a44d8e1d30637e3f4219224daca389f26594ec90"
  },
  "sizes": {
   "core.js": 33243,
   "preload.js": 838,
-  "index.html": 500116,
+  "index.html": 500460,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
