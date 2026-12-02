@@ -1,17 +1,17 @@
 {
- "core": "1.1.14",
+ "core": "1.1.15",
  "page": 52,
- "notes": "Intent 1.1.14: the link check watches the second chip's data for 3 seconds while you press right-half keys.",
+ "notes": "Intent 1.1.15: IROK's updater is no longer closed by Intent after a flash (it may still be finishing the second chip); close it yourself once it's idle.",
  "files": {
-  "core.js": "62fef6431c2a3044de540152032900e9259f22926abd489d491bf3ff07e2e208",
+  "core.js": "1676b1bc1aca841aff17fe36511fa47e7b180c2797fb1bd7c2688b2b4357e8ca",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
   "index.html": "cf7fcb18cd41e6470d3d6e923765fb4bb4f8307c0c1670b22649c2d6f305c615",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "49d23f5ffaa5cfc546a6a1eaad9d05c629eab568d6fd75bd01aa90545576d186"
+  "version.json": "1562866deb8c6e70c9bf06d9ee017f12c54db0af67be6fe724e0ffefb43d8a52"
  },
  "sizes": {
-  "core.js": 33243,
+  "core.js": 32812,
   "preload.js": 838,
   "index.html": 500760,
   "icon.png": 16493,

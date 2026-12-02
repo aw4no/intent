@@ -216,14 +216,8 @@ while (((Get-Date) - $t0).TotalMinutes -lt 8) {
         $good = $txt -match 'succeed'
         if ($good) { Say @{stage='done'; text=$txt} } else { Say @{stage='error'; text=$txt} }
         if ($ok) { [void][MgW]::PostMessage($ok, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }
-        if ($good) {                                             # done: close IROK's updater too (politely, then for sure)
-          Start-Sleep -Milliseconds 300
-          foreach ($t in [MgW]::Tops($pids)) { [void][MgW]::PostMessage($t, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
-          $tq = Get-Date
-          while ([System.Diagnostics.Process]::GetProcessesByName($name).Count -gt 0 -and ((Get-Date) - $tq).TotalMilliseconds -lt 1500) { Start-Sleep -Milliseconds 100 }
-          foreach ($q in [System.Diagnostics.Process]::GetProcessesByName($name)) { try { $q.Kill() } catch {} }
-          Note 'updater closed'
-        }
+        # IROK's updater is left open on purpose: it may still be finishing the second chip after its message, and
+        # closing it early could interrupt that. You close it yourself once it's idle.
         exit 0
       }
       foreach ($k in $kids) {
