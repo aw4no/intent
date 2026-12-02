@@ -1,0 +1,16 @@
+// the page's view of the app: updates, firmware installer, focused-app watcher
+const { contextBridge, ipcRenderer } = require("electron");
+const on = (ch, cb) => { const f = (e, d) => cb(d); ipcRenderer.on(ch, f); return () => ipcRenderer.removeListener(ch, f); };
+contextBridge.exposeInMainWorld("mg75app", {
+  isApp: true, platform: process.platform,
+  info: () => ipcRenderer.invoke("app:info"),
+  checkUpdates: () => ipcRenderer.invoke("upd:check"),
+  installApp: () => ipcRenderer.invoke("upd:install"),
+  flashKeyboard: () => ipcRenderer.invoke("upd:flash"),
+  onProgress: cb => on("upd:progress", cb),
+  onOpen: cb => on("upd:open", cb),
+  restart: () => ipcRenderer.invoke("app:restart"),
+  onUpdate: cb => on("upd:state", cb),
+  onFocus: cb => on("focus:changed", cb),
+  focusNow: () => ipcRenderer.invoke("focus:now"),
+});
