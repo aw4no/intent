@@ -1,40 +1,50 @@
 {
- "core": "1.1.8",
- "page": 46,
- "notes": "Intent 1.1.8 + firmware build 46: the right half can now run full Intent like the left (it switches by itself when the keys you move get fast readings). Gaming mode follows the default sound output. RT / IT badges on the keys. Flash older Intent builds or IROK's original. Games get their own colours from their icon, with an intro. Xbox tab: Apply shows the controller with your keys on it. Search features from the sidebar.",
+ "core": "1.1.9",
+ "page": 47,
+ "notes": "Intent 1.1.9 + firmware build 47: lighting colours fixed (the keyboard's LEDs take green-red-blue: orange showed green, red showed green). Game HUD reads white and grey bars, bars that change colour, and health numbers (75, 75 %, 1840 / 2000). Xbox: Apply turns the controller on by itself; the firmware makes Windows ask for the controller afresh.",
  "files": {
   "core.js": "52ea582be6248af4ef7249e7ab6380b6232fb7c951d1289b118100ded2e82410",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "bb0033b694df94f153c760cd9642ddc6a1901a3ed1b5bfd464ba8cad40984b58",
+  "index.html": "d3f065f7a019f7f9fa6ae2505b6f3f16a3c882cc54cec2243e5150792f346c93",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "09e73f4e60e815711bfe9485bbe13118879eb58f752ae9a88d57529a39ca593b"
+  "version.json": "cd755e5d5cfdea4216aded009fb9b7529efb08008ea9097bfe0aeef69edcd6aa"
  },
  "sizes": {
   "core.js": 32069,
   "preload.js": 838,
-  "index.html": 481604,
+  "index.html": 494033,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
  },
  "firmware": {
-  "build": 46,
+  "build": 47,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
+  "sha256": "333924cbef323a630dc4557d0305c1e57b41101aeec5fffde5c4f30e0243a4ed",
   "size": 5323264,
-  "notes": "Build 46: full Intent on the right half whenever the keys you move get fast readings from the second chip; coarse mode otherwise."
+  "notes": "Build 47: Windows asks for the Xbox controller afresh (new device version), so a failed first try is no longer remembered."
  },
  "firmwares": [
   {
+   "id": "intent-47",
+   "name": "Intent build 47 (newest)",
+   "kind": "intent",
+   "build": 47,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "333924cbef323a630dc4557d0305c1e57b41101aeec5fffde5c4f30e0243a4ed",
+   "size": 5323264,
+   "notes": "Build 47: Windows asks for the Xbox controller afresh (new device version), so a failed first try is no longer remembered."
+  },
+  {
    "id": "intent-46",
-   "name": "Intent build 46 (newest)",
+   "name": "Intent build 46",
    "kind": "intent",
    "build": 46,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build46-updater.exe",
    "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
    "size": 5323264,
-   "notes": "Build 46: full Intent on the right half whenever the keys you move get fast readings from the second chip; coarse mode otherwise."
+   "notes": "Build 46: full Intent on the right half when moving keys get fast readings."
   },
   {
    "id": "intent-45",
@@ -54,7 +64,7 @@
    "file": "firmware/Intent-build44-updater.exe",
    "sha256": "7911be6ca10633ef9868eaa90ba2dd520c8cad172912262f6d72717edb25ce22",
    "size": 5323264,
-   "notes": "Build 44: Intent on the left half only (the right half fires like stock)."
+   "notes": "Build 44: Intent on the left half only."
   },
   {
    "id": "stock",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 46</title>
+<title>Intent · MG75 V2 · build 47</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -298,6 +298,7 @@ body:not(.live) .stagebar{display:none}
 .hudpick{position:fixed;inset:0;z-index:200;background:rgb(0 0 0 / 82%);display:grid;place-items:center;backdrop-filter:blur(6px)}
 .hudbox{width:min(1200px,92vw);border:1px solid var(--line2);background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:12px}
 .hudhead{display:flex;flex-direction:column;gap:2px}
+.hudhead .vseg{align-self:flex-start;margin:6px 0 2px}
 .hudstage{position:relative}
 .hudstage canvas{width:100%;height:auto;max-height:72vh;aspect-ratio:auto;display:block;cursor:crosshair;border:1px solid var(--line)}
 .hudsel{position:absolute;border:1.5px solid var(--on);box-shadow:0 0 0 9999px rgb(0 0 0 / 45%),var(--glow);pointer-events:none}
@@ -315,10 +316,10 @@ body:not(.live) .stagebar{display:none}
 .upmore{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.upmore summary{cursor:pointer;color:var(--dim);font-size:12.5px}
 .uprow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.uprow .label{font-size:12px}
 /* scrollbars: a thin rail that lights up when you reach for it */
-#padview{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-#padview.hide{display:none}
-#padview button{border:0;border-radius:0;background:transparent;color:var(--dim)}
-#padview button[aria-pressed="true"]{background:rgb(255 255 255/9%);color:var(--ink)}
+.vseg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none}
+.vseg.hide{display:none}
+.vseg button{border:0;border-radius:0;background:transparent;color:var(--dim)}
+.vseg button[aria-pressed="true"]{background:rgb(255 255 255/9%);color:var(--ink)}
 .fs{margin:0 0 2px;position:relative}
 .fshint{display:block;width:100%;background:transparent;border:0;border-top:1px dashed transparent;color:var(--faint);font-size:10px;letter-spacing:.08em;
   text-align:center;padding:4px 0;min-height:0;cursor:pointer;opacity:.55;transition:opacity .2s,max-height .3s,padding .3s;max-height:24px;overflow:hidden}
@@ -446,7 +447,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 46</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 47</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -868,6 +869,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
       <div class="slider"><div class="row"><span>Full tilt at</span><b id="xfullv"></b></div><input type="range" id="xfull" min="500" max="3400" step="50" value="2000"></div>
     </div>
     <p class="label">Between those two depths the stick or trigger moves smoothly: press W a little to walk, all the way to run.</p>
+    <p class="label">To check it in Windows: press Win + R, type <b>joy.cpl</b> and Enter. "Controller (XBOX 360 For Windows)" should be listed; Properties shows your keys moving the sticks and triggers.</p>
     <div class="btns"><button id="xsave">Save to keyboard</button></div>
     <p class="msg" id="xmsg"></p>
   </div>
@@ -1879,13 +1881,19 @@ async function mapKeys(list, t) {
   if (!xb) return msg("xmsg", "This needs the newest firmware.", "bad");
   list.forEach(k => { if (k.map >= 0) xb.map[k.map] = t; });
   try { await sendXmap(); drawKb(); if (BD.padView) MORPH.view(true);
-    msg("xmsg", "Mapping is live. Press Apply to see it on the controller, Save to keyboard to keep it after unplugging.", "good"); }
+    msg("xmsg", xb.on ? "Mapping is live. Press Apply to see it on the controller, Save to keyboard to keep it after unplugging."
+      : "Mapped. The controller is still off, so Windows doesn't see it yet: press Apply to turn it on (the keyboard restarts once).", xb.on ? "good" : "warn"); }
   catch (e) { msg("xmsg", e.message, "bad"); }
 }
 $("xmap").onclick = () => { if (needSel("xmsg")) mapKeys([...selected], +$("xtarget").value); };
 $("xunmap").onclick = () => { if (needSel("xmsg")) mapKeys([...selected], 0); };
 $("xapply").onclick = async () => {
   if (!xb) return msg("xmsg", "This needs the newest firmware.", "bad");
+  if (!+$("xmode").value || !xb.on) {                // the controller only exists in Windows once it's on and the keyboard restarted
+    if (!xb.map.some(Boolean)) return msg("xmsg", "Nothing is mapped yet: pick keys on the board and press Map selected.", "bad");
+    if (!+$("xmode").value) $("xmode").value = "2";
+    padShow(true); BD.xApply = true; return $("xsave").click();
+  }
   try { await sendXmap(); drawKb(); padShow(true);
     const n = xb.map.filter(Boolean).length;
     msg("xmsg", n ? `Applied: ${n} key${n > 1 ? "s" : ""} drive the controller. Board view takes you back to mapping; Save to keyboard keeps it after unplugging.` : "Nothing is mapped yet: pick keys on the board and press Map selected.", n ? "good" : "bad"); }
@@ -4145,10 +4153,12 @@ const LX_TYPES = {
       ["dir", "Light on the side the sound comes from", "check"], ["shriek", "High-pitched sound = white glow", "check"]],
     def: {profile: "cinematic", scr: "10", amb: 0.85, sat: 1.5, music: 1, sens: 1, fxcol: "screen", dir: true, shriek: true},
     draw(g, L, t) { lxDrawGame(g, L, t); }},
-  hud: {name: "Game HUD on the keys (health bar)", props: [["connect", "", "button", "Choose screen"], ["pick", "", "pick", "Pick the bar on screen"], ["hudv", "", "info"],
-      ["row", "Show it on", "select", [["0", "F-row"], ["1", "Number row"], ["2", "Tab row"], ["5", "Bottom row"]]], ["color", "Bar colour", "color"],
-      ["low", "Low below (%)", "range", 5, 60, 1], ["tol", "Colour tolerance", "range", 0, 1, 0.05], ["trail", "Show the damage you just took", "check"], ["pulse", "Heartbeat on the whole board when low", "check"]],
-    def: {row: "0", color: "#e8343c", low: 30, tol: 0.5, trail: true, pulse: true},
+  hud: {name: "Game HUD on the keys (health bar)", props: [["connect", "", "button", "Choose screen"], ["pick", "", "pick", "Pick the bar or number on screen"], ["hudv", "", "info"],
+      ["row", "Show it on", "select", [["0", "F-row"], ["1", "Number row"], ["2", "Tab row"], ["5", "Bottom row"]]], ["color", "Colour on the keys", "color"],
+      ["low", "Low below (%)", "range", 5, 60, 1], ["tol", "Colour tolerance", "range", 0, 1, 0.05], ["anycol", "The bar changes colour as it drops (green → red)", "check"],
+      ["max", "Full health, for a number shown alone (e.g. 100)", "text"],
+      ["trail", "Show the damage you just took", "check"], ["pulse", "Heartbeat on the whole board when low", "check"]],
+    def: {row: "0", color: "#e8343c", low: 30, tol: 0.5, anycol: false, max: "100", trail: true, pulse: true},
     draw(g, L, t) { lxDrawHud(g, L, t); }},
   screen: {name: "Screen colours", props: [["connect", "", "button", "Choose screen"], ["mode", "Style", "select", [["mirror", "Mirror the screen"], ["ambient", "Average colour (ambient)"], ["edges", "Edges (ambilight)"]]],
       ["sat", "Colour boost", "range", 0.5, 2.5, 0.05]], def: {mode: "mirror", sat: 1.3},
@@ -4678,31 +4688,141 @@ const lxHudC = document.createElement("canvas"); lxHudC.width = 120; lxHudC.heig
 const lxHudG = lxHudC.getContext("2d", {willReadFrequently: true});
 function lxHsvOf(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
   if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h / 6 + 1) % 1, mx ? d / mx : 0, mx / 255]; }
-function lxHudLearn(f, rect) {                       // the bar's colour: the strongest, most common saturated colour in the box
-  const fw = f.displayWidth || f.videoWidth || f.codedWidth || f.width, fh = f.displayHeight || f.videoHeight || f.codedHeight || f.height;
+function lxFrameWH(f) { return [f.displayWidth || f.videoWidth || f.codedWidth || f.width, f.displayHeight || f.videoHeight || f.codedHeight || f.height]; }
+function lxHudLearn(f, rect) {                       // the bar's colour: the most common strong colour in the box; white and grey bars count too
+  const [fw, fh] = lxFrameWH(f);
   lxHudG.clearRect(0, 0, 120, 6); lxHudG.drawImage(f, rect.x * fw, rect.y * fh, Math.max(1, rect.w * fw), Math.max(1, rect.h * fh), 0, 0, 120, 6);
   const d = lxHudG.getImageData(0, 0, 120, 6).data, bins = new Map();
-  for (let o = 0; o < d.length; o += 4) { const [h, s, v] = lxHsvOf(d[o], d[o + 1], d[o + 2]); if (s < 0.35 || v < 0.25) continue;
-    const key = Math.round(h * 24) % 24, e = bins.get(key) || {n: 0, r: 0, g: 0, b: 0}; e.n++; e.r += d[o]; e.g += d[o + 1]; e.b += d[o + 2]; bins.set(key, e); }
+  for (let o = 0; o < d.length; o += 4) { const [h, s, v] = lxHsvOf(d[o], d[o + 1], d[o + 2]);
+    const key = s < 0.22 && v > 0.55 ? "w" : s >= 0.35 && v >= 0.25 ? Math.round(h * 24) % 24 : null; if (key === null) continue;   // "w": white / light grey
+    const e = bins.get(key) || {n: 0, r: 0, g: 0, b: 0}; e.n++; e.r += d[o]; e.g += d[o + 1]; e.b += d[o + 2]; bins.set(key, e); }
   let best = null; for (const e of bins.values()) if (!best || e.n > best.n) best = e;
   if (!best || best.n < 20) return null;
   return [Math.round(best.r / best.n), Math.round(best.g / best.n), Math.round(best.b / best.n)];
 }
 function lxHudRead(L) {                              // 0..1: how full the bar is now, or null (no screen / no bar)
-  const f = LX.cap && LX.cap.frame; if (!f || !L.rect || !L.ref) return null;
-  const fw = f.displayWidth || f.videoWidth || f.codedWidth || f.width, fh = f.displayHeight || f.videoHeight || f.codedHeight || f.height; if (!fw || !fh) return null;
+  const f = L._f || (LX.cap && LX.cap.frame); if (!f || !L.rect) return null;
+  if (L.src === "number") return lxHudNumber(f, L);
+  if (!L.ref) return null;
+  const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return null;
   try {
     lxHudG.drawImage(f, L.rect.x * fw, L.rect.y * fh, Math.max(1, L.rect.w * fw), Math.max(1, L.rect.h * fh), 0, 0, 120, 6);
-    const d = lxHudG.getImageData(0, 0, 120, 6).data, [rh, rs, rv] = lxHsvOf(...L.ref), tol = 0.06 + (L.tol || 0.5) * 0.1;
-    let last = -1, gap = 0, any = 0;
+    const d = lxHudG.getImageData(0, 0, 120, 6).data, [rh, rs, rv] = lxHsvOf(...L.ref), tol = 0.06 + (L.tol ?? 0.5) * 0.1;
+    const white = rs < 0.22, any = !white && L.anycol;
+    // white / grey bar: light and colourless, close to its own brightness; any colour: strong colour of any hue
+    const hitAt = (h, s, v) => white ? s < 0.18 + tol && v > Math.max(0.4, rv - 0.18 - tol) :
+      any ? s > 0.35 && v > 0.3 : Math.min(Math.abs(h - rh), 1 - Math.abs(h - rh)) < tol && s > rs * 0.45 && v > rv * 0.4;
+    let last = -1, gap = 0, hits = 0;
     for (let x = 0; x < 120; x++) {
       let hit = 0;
-      for (let y = 0; y < 6; y++) { const o = (y * 120 + x) * 4, [h, s, v] = lxHsvOf(d[o], d[o + 1], d[o + 2]), dh = Math.min(Math.abs(h - rh), 1 - Math.abs(h - rh));
-        if (dh < tol && s > rs * 0.45 && v > rv * 0.4) hit++; }
-      if (hit >= 2) { last = x; gap = 0; any++; } else if (last >= 0 && ++gap > 6) break;
+      for (let y = 0; y < 6; y++) { const o = (y * 120 + x) * 4, [h, s, v] = lxHsvOf(d[o], d[o + 1], d[o + 2]);
+        if (hitAt(h, s, v)) hit++; }
+      if (hit >= 2) { last = x; gap = 0; hits++; } else if (last >= 0 && ++gap > 6) break;
     }
-    return any < 2 ? 0 : Math.min(1, (last + 1) / 120 / (L.full || 1));      // the box was drawn around a full bar
+    return hits < 2 ? 0 : Math.min(1, (last + 1) / 120 / (L.full || 1));      // the box was drawn around a full bar
   } catch (e) { return null; }
+}
+// ---- numbers: a health number ("75", "75 %", "1840/2000") read straight off the screen. No OCR library: the
+// characters are cut out of the box and compared with 0-9 and "/" drawn in a dozen common fonts, normalised to a
+// 7 x 10 grid. HUD numbers are short, high-contrast and in plain fonts, so that is plenty, and it costs well under a
+// millisecond a frame.
+const LX_OCR = {c: document.createElement("canvas"), T: null};
+LX_OCR.g = LX_OCR.c.getContext("2d", {willReadFrequently: true});
+function lxOcrGlyph(m, W, x0, y0, x1, y1) {          // ink mask box -> [70 cells 0..1, aspect]
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, v = new Float32Array(70);
+  for (let gy = 0; gy < 10; gy++) for (let gx = 0; gx < 7; gx++) {
+    const ax = x0 + gx * w / 7, bx = x0 + (gx + 1) * w / 7, ay = y0 + gy * h / 10, by = y0 + (gy + 1) * h / 10; let n = 0, k = 0;
+    for (let y = Math.floor(ay); y < Math.max(Math.floor(ay) + 1, Math.ceil(by)); y++) for (let x = Math.floor(ax); x < Math.max(Math.floor(ax) + 1, Math.ceil(bx)); x++) { n++; k += m[y * W + x]; }
+    v[gy * 7 + gx] = n ? k / n : 0; }
+  return [v, w / h];
+}
+function lxOcrTemplates() {
+  if (LX_OCR.T) return LX_OCR.T;
+  const T = [], c = document.createElement("canvas"); c.width = 90; c.height = 90; const g = c.getContext("2d", {willReadFrequently: true});
+  const fonts = ["Arial", "Segoe UI", "Bahnschrift", "Bahnschrift Condensed", "Arial Narrow", "Tahoma", "Verdana", "Trebuchet MS", "Consolas", "Impact", "Georgia",
+    "Franklin Gothic Medium", "Calibri", "sans-serif", "serif", "monospace"];
+  // each one drawn big and also small then blown up (small HUD digits come out soft and thick, like those)
+  const sm = document.createElement("canvas"); sm.width = 30; sm.height = 30; const sg = sm.getContext("2d");
+  for (const fn of fonts) for (const wt of [400, 700]) for (const ch of "0123456789/%") for (const small of [0, 1]) {
+    g.fillStyle = "#000"; g.fillRect(0, 0, 90, 90); g.textBaseline = "middle"; g.textAlign = "center";
+    if (small) { sg.fillStyle = "#000"; sg.fillRect(0, 0, 30, 30); sg.fillStyle = "#fff"; sg.font = `${wt} 15px "${fn}", sans-serif`; sg.textBaseline = "middle"; sg.textAlign = "center";
+      sg.fillText(ch, 15, 15.5); g.imageSmoothingEnabled = true; g.drawImage(sm, 0, 0, 90, 90); }
+    else { g.fillStyle = "#fff"; g.font = `${wt} 64px "${fn}", sans-serif`; g.fillText(ch, 45, 46); }
+    const d = g.getImageData(0, 0, 90, 90).data, m = new Uint8Array(8100); let x0 = 90, y0 = 90, x1 = -1, y1 = -1;
+    for (let i = 0; i < 8100; i++) if (d[i * 4] > 127) { m[i] = 1; const x = i % 90, y = (i / 90) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) continue; const [v, a] = lxOcrGlyph(m, 90, x0, y0, x1, y1); T.push({ch, v, a}); }
+  return LX_OCR.T = T;
+}
+// the text in a box of the frame -> "1840/2000" (digits and "/" only), or null when it can't be read cleanly.
+// HUD text is light on dark, dark on light, or light with a dark outline over a busy scene: four ways of cutting the
+// ink out are tried (the preferred one first) and the one whose characters match best wins.
+function lxOcrRead(f, rect, pref) {
+  const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return null;
+  const sw = rect.w * fw, sh = rect.h * fh; if (sw < 2 || sh < 2) return null;
+  const H = 40, W = Math.max(8, Math.min(360, Math.round(sw * H / sh))), c = LX_OCR.c;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const g = LX_OCR.g; g.imageSmoothingEnabled = true; g.drawImage(f, rect.x * fw, rect.y * fh, sw, sh, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, N = W * H, lum = new Uint8Array(N), hist = new Float64Array(256);
+  let lo = 255, hi = 0;
+  for (let i = 0; i < N; i++) { const l = (d[i * 4] * 77 + d[i * 4 + 1] * 151 + d[i * 4 + 2] * 28) >> 8; lum[i] = l; hist[l]++; if (l < lo) lo = l; if (l > hi) hi = l; }
+  if (hi - lo < 40) return null;                                                     // no contrast: nothing written there
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];                     // Otsu: the threshold that best splits two tones
+  let wB = 0, sB = 0, best = -1, th = 128;
+  for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += i * hist[i];
+    const mB = sB / wB, mF = (sum - sB) / wF, b = wB * wF * (mB - mF) * (mB - mF); if (b > best) { best = b; th = i; } }
+  const ways = [[1, th], [0, th], [1, (th + hi) / 2], [0, (th + lo) / 2]];           // [light ink?, threshold]
+  const order = pref != null ? [pref, ...[0, 1, 2, 3].filter(i => i !== pref)] : [0, 1, 2, 3];
+  let win = null;
+  for (const wi of order) {
+    const [light, t] = ways[wi], m = new Uint8Array(N);
+    for (let i = 0; i < N; i++) m[i] = light ? lum[i] > t : lum[i] < t;
+    const r = lxOcrCut(m, W, H); if (!r) continue; r.way = wi;
+    if (!win || r.err < win.err) win = r;
+    if (wi === pref && r.err < 0.05) break;                                          // the usual way still reads cleanly: done
+  }
+  if (!win || win.err > 0.13) return null;
+  LX_OCR.way = win.way; return win.text;
+}
+function lxOcrCut(m, W, H) {                         // ink mask -> {text, err} (mean match error of the characters)
+  const N = W * H, lab = new Int32Array(N), comps = [], stack = [];
+  for (let i = 0; i < N; i++) { if (!m[i] || lab[i]) continue;
+    const id = comps.length + 1, cp = {id, x0: W, y0: H, x1: -1, y1: -1, n: 0}; lab[i] = id; stack.push(i);
+    while (stack.length) { const j = stack.pop(), x = j % W, y = (j / W) | 0; cp.n++;
+      if (x < cp.x0) cp.x0 = x; if (x > cp.x1) cp.x1 = x; if (y < cp.y0) cp.y0 = y; if (y > cp.y1) cp.y1 = y;
+      if (x > 0 && m[j - 1] && !lab[j - 1]) { lab[j - 1] = id; stack.push(j - 1); }
+      if (x < W - 1 && m[j + 1] && !lab[j + 1]) { lab[j + 1] = id; stack.push(j + 1); }
+      if (y > 0 && m[j - W] && !lab[j - W]) { lab[j - W] = id; stack.push(j - W); }
+      if (y < H - 1 && m[j + W] && !lab[j + W]) { lab[j + W] = id; stack.push(j + W); } }
+    comps.push(cp); if (comps.length > 400) return null; }
+  // characters: blobs that don't touch the edge of the box (background), aren't specks, and stand about as tall as the tallest
+  let ch = comps.filter(c => c.n >= 8 && c.y1 - c.y0 >= 6 && c.x0 > 0 && c.y0 > 0 && c.x1 < W - 1 && c.y1 < H - 1);
+  if (!ch.length) return null;
+  const tall = Math.max(...ch.map(c => c.y1 - c.y0 + 1)), small = ch.filter(c => c.y1 - c.y0 + 1 < tall * 0.6);
+  ch = ch.filter(c => c.y1 - c.y0 + 1 >= tall * 0.6);
+  if (!ch.length || ch.length > 12) return null;
+  ch.sort((a, b) => a.x0 - b.x0);
+  const T = lxOcrTemplates(); let out = "", err = 0, n = 0;
+  for (const c of ch) {
+    const mm = new Uint8Array(N); for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) { const j = y * W + x; mm[j] = lab[j] === c.id ? 1 : 0; }
+    const [v, a] = lxOcrGlyph(mm, W, c.x0, c.y0, c.x1, c.y1);
+    let bd = 1e9, bc = "?";
+    for (const t of T) { let e = 0; for (let k = 0; k < 70; k++) { const q = v[k] - t.v[k]; e += q * q; } e = e / 70 + 0.5 * (a - t.a) * (a - t.a); if (e < bd) { bd = e; bc = t.ch; } }
+    if (bc === "/" && small.filter(q => q.x1 >= c.x0 - 3 && q.x0 <= c.x1 + 3).length >= 2) continue;   // the stroke of a "%" with its two rings
+    if (bc === "%") continue;                                    // "58%": the sign isn't part of the number
+    out += bc; err += bd; n++;
+  }
+  return n && /\d/.test(out) ? {text: out, err: err / n} : null;
+}
+function lxHudNumber(f, L) {                           // 0..1 from the number, or null (nothing readable yet)
+  const st = L._num || (L._num = {}), now = performance.now();
+  if (st.t && now - st.t < 180) return st.v == null ? null : st.v;      // 5 reads a second is plenty for a number
+  st.t = now;
+  let s = null; try { s = lxOcrRead(f, L.rect, st.way); st.way = LX_OCR.way; } catch (e) {}
+  if (s) { const [a, b] = s.split("/").filter(Boolean).map(Number);
+    let full = b > 0 && s.includes("/") ? b : parseFloat(String(L.max || "100").replace(/[^\d.]/g, "")) || 100;
+    if (s.includes("/") || a <= full * 1.5) {                    // a lone number far above full health is a misread: keep the last one
+      st.text = s.includes("/") ? `${a} / ${b}` : `${a}`; st.v = Math.max(0, Math.min(1, a / full)); st.at = performance.now(); } }
+  return st.v == null ? null : st.v;
 }
 function lxDrawHud(g, L, t) {
   const st = L._st || (L._st = {v: 1, trail: 1, hold: 0, lastV: 1, beat: 0, seen: 0}), row = +L.row || 0, y0 = row * LX.U;
@@ -4728,7 +4848,7 @@ function lxDrawHud(g, L, t) {
     g.fillStyle = `rgba(${Math.round(c[0] * 0.8)},${Math.round(c[1] * 0.15)},${Math.round(c[2] * 0.2)},${(0.55 * p).toFixed(3)})`;
     g.fillRect(0, 0, W, y0); g.fillRect(0, y0 + LX.U, W, LX.H - y0 - LX.U);
   }
-  if (t - st.seen > 0.4 && pageActive()) { st.seen = t; const el = document.getElementById("lxhudv"); if (el && LX.sel === L.id) el.textContent = `Reading: ${Math.round(st.v * 100)} %`; }
+  if (t - st.seen > 0.4 && pageActive()) { st.seen = t; const el = document.getElementById("lxhudv"); if (el && LX.sel === L.id) el.textContent = L.src === "number" ? `Reading: ${L._num && L._num.text ? L._num.text : "…"} → ${Math.round(st.v * 100)} %` : `Reading: ${Math.round(st.v * 100)} %`; }
 }
 // the picker: a still of the screen, drag a box around the bar
 function lxHudPick(L) {
@@ -4736,27 +4856,41 @@ function lxHudPick(L) {
   if (!f) { msg("lxmsg", "Connect the screen first (the button above), then pick the bar.", "warn"); return; }
   const fw = f.displayWidth || f.videoWidth || f.codedWidth || f.width, fh = f.displayHeight || f.videoHeight || f.codedHeight || f.height;
   const ov = document.createElement("div"); ov.className = "hudpick";
-  ov.innerHTML = `<div class="hudbox"><div class="hudhead"><b>Drag a box around the bar</b><span class="label">Fill the box with the bar when it's full or nearly full. Esc to cancel.</span></div>
+  let mode = L.src === "number" ? "number" : "bar";
+  const HEAD = {bar: ["Drag a box around the bar", "Fill the box with the bar when it's full or nearly full. Any colour, white and grey too. Esc to cancel."],
+    number: ["Drag a box around the number", "Just the digits, like 75, 75 % or 1840 / 2000, with a little room around them. Esc to cancel."]};
+  ov.innerHTML = `<div class="hudbox"><div class="hudhead"><b data-h="t"></b><span class="vseg" id="hudmode"><button class="small" data-m="bar">A bar</button><button class="small" data-m="number">A number</button></span><span class="label" data-h="s"></span></div>
     <div class="hudstage"><canvas width="${fw}" height="${fh}"></canvas><i class="hudsel hide"></i></div>
     <div class="btns"><button class="small" data-h="ok" disabled>Use this bar</button><button class="ghost small" data-h="no">Cancel</button><span class="label" data-h="info"></span></div></div>`;
   document.body.appendChild(ov);
   const cv = ov.querySelector("canvas"), sel = ov.querySelector(".hudsel"), info = ov.querySelector('[data-h="info"]'), ok = ov.querySelector('[data-h="ok"]');
   cv.getContext("2d").drawImage(f, 0, 0, fw, fh);
-  let a = null, rect = null, col = null;
+  let a = null, rect = null, col = null, num = null;
+  const setMode = m => { mode = m; ov.querySelector('[data-h="t"]').textContent = HEAD[m][0]; ov.querySelector('[data-h="s"]').textContent = HEAD[m][1];
+    ov.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === m))); if (rect) judge(); };
+  const judge = () => {
+    if (mode === "number") { num = lxOcrRead(cv, rect); col = null; ok.disabled = !num;
+      const tmp = {rect, src: "number", max: L.max}, v = num ? lxHudNumber(cv, tmp) : null;
+      info.innerHTML = num ? `Reads <b>${num.replace("/", " / ")}</b> → ${Math.round((v ?? 0) * 100)} %${num.includes("/") ? "" : ` of ${L.max || 100} (set "Full health" if that's wrong)`}` : "Can't read a number in that box: draw it around the digits only, with a little room."; return; }
+    col = lxHudLearn(cv, rect); ok.disabled = !col;
+    info.innerHTML = col ? `Bar colour <i class="sw" style="background:rgb(${col.join(",")})"></i> · found: it fills ${Math.round((lxHudRead({_f: cv, rect, ref: col, tol: L.tol, anycol: L.anycol}) ?? 0) * 100)} % of the box (that counts as full)` : "No bar in that box: try a tighter box around the bar."; };
+  ov.querySelectorAll("[data-m]").forEach(b => b.onclick = () => setMode(b.dataset.m));
   const pos = e => { const r = cv.getBoundingClientRect(); return [lxClamp((e.clientX - r.left) / r.width, 0, 1), lxClamp((e.clientY - r.top) / r.height, 0, 1)]; };
   const draw = (b) => { const r = cv.getBoundingClientRect(), s = ov.querySelector(".hudstage").getBoundingClientRect();
     sel.classList.remove("hide"); Object.assign(sel.style, {left: r.left - s.left + b.x * r.width + "px", top: r.top - s.top + b.y * r.height + "px", width: b.w * r.width + "px", height: b.h * r.height + "px"}); };
   cv.onpointerdown = e => { a = pos(e); cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (!a) return; const p = pos(e); rect = {x: Math.min(a[0], p[0]), y: Math.min(a[1], p[1]), w: Math.abs(p[0] - a[0]), h: Math.abs(p[1] - a[1])}; draw(rect); };
-  cv.onpointerup = () => { a = null; if (!rect || rect.w < 0.01 || rect.h < 0.003) return;
-    col = lxHudLearn(cv, rect); ok.disabled = !col;
-    info.innerHTML = col ? `Bar colour <i class="sw" style="background:rgb(${col.join(",")})"></i> · found: it fills ${Math.round((lxHudRead({rect, ref: col, tol: L.tol}) ?? 0) * 100)} % of the box (that counts as full)` : "No coloured bar in that box: try a tighter box around the bar."; };
+  cv.onpointerup = () => { a = null; if (!rect || rect.w < 0.005 || rect.h < 0.003) return; judge(); };
+  setMode(mode);
   const close = () => { ov.remove(); document.removeEventListener("keydown", esc); }, esc = e => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", esc);
   ov.querySelector('[data-h="no"]').onclick = close;
-  ok.onclick = () => { L.rect = rect; L.ref = col; L.full = Math.max(0.5, lxHudRead({rect, ref: col, tol: L.tol}) || 1);
+  ok.onclick = () => {
+    L.rect = rect; L.src = mode; L._st = null; L._num = null;
+    if (mode === "number") { L.ref = null; L.full = 1; lxSave(); lxRenderProps(); close(); msg("lxmsg", "Number picked. It now shows on the keys.", "good"); return; }
+    L.ref = col; L.full = Math.max(0.5, lxHudRead({_f: cv, rect, ref: col, tol: L.tol, anycol: L.anycol}) || 1);
     const m = Math.max(...col, 1), lit = col.map(v => Math.round(v / m * 240));                    // shown at full brightness on the keys
-    L.color = "#" + lit.map(v => v.toString(16).padStart(2, "0")).join(""); L._st = null; lxSave(); lxRenderProps(); close(); msg("lxmsg", "Bar picked. It now shows on the keys.", "good"); };
+    L.color = "#" + lit.map(v => v.toString(16).padStart(2, "0")).join(""); lxSave(); lxRenderProps(); close(); msg("lxmsg", "Bar picked. It now shows on the keys.", "good"); };
 }
 function lxDrawAudio(g, L, t) {
   const A = LX.audio;
@@ -4856,12 +4990,15 @@ function lxCapFps() {
   for (const L of LX.layers) if (L.on) f = Math.max(f, L.type === "game" ? (L.scr === "off" ? 0 : +L.scr || 10) : L.type === "screen" ? 20 : L.type === "hud" ? 10 : 0);
   return f;
 }
-const lxCapVideo = () => ({width: {max: 256}, height: {max: 144}, frameRate: {max: Math.max(5, lxCapFps() || 10)}});
+// a HUD bar is a few pixels tall: read it from a sharper picture (1280 x 720, a number 1920 x 1080); everything else is happy at 256 x 144
+const lxCapRes = () => LX.layers.some(L => L.on && L.type === "hud" && L.src === "number") ? [1920, 1080] :
+  LX.layers.some(L => L.on && L.type === "hud") ? [1280, 720] : [256, 144];
+const lxCapVideo = () => { const [w, h] = lxCapRes(); return {width: {max: w}, height: {max: h}, frameRate: {max: Math.max(5, lxCapFps() || 10)}}; };
 function lxCapTune() {                           // keep a running capture at the smallest size and rate that's needed
   const tr = LX.cap && LX.cap.track; if (!tr || !tr.applyConstraints) return;
-  const want = Math.max(5, lxCapFps() || 5);
-  if (LX.cap.fps === want) return; LX.cap.fps = want;
-  tr.applyConstraints({width: {max: 256}, height: {max: 144}, frameRate: {max: want}}).catch(() => {});
+  const want = Math.max(5, lxCapFps() || 5), [w, h] = lxCapRes(), key = want + ":" + w;
+  if (LX.cap.fps === key) return; LX.cap.fps = key;
+  tr.applyConstraints({width: {max: w}, height: {max: h}, frameRate: {max: want}}).catch(() => {});
 }
 function lxReleaseCapture() {
   if (LX.cap) LX.cap.stop();
@@ -4965,6 +5102,10 @@ function lxRender(t) {
     }
   }
 }
+// The keyboard's LED buffer is green, red, blue per LED (like most addressable LEDs): IROK's own colour list reads
+// red, orange, yellow, green... only in that order. Sending red-green-blue swapped red and green: orange came out
+// green-yellow, red came out green. LX.out stays RGB (the preview); the swap happens on the way out.
+function lxGrb(o, at, from) { for (let i = 0; i < 48; i += 3) { o[at + i] = LX.out[from + i + 1]; o[at + i + 1] = LX.out[from + i]; o[at + i + 2] = LX.out[from + i + 2]; } }
 // tell the keyboard the studio stopped: it hands the LEDs back at once (and clears what the studio drew)
 function lxStop() {
   if (!LX.streaming || !dev || !dev.opened || !(status & 128)) { LX.streaming = false; return; }
@@ -4977,7 +5118,7 @@ function lxSend() {
   if (!dev || !dev.opened || LX.busy || !(status & 128) || !lxStudioActive()) return;   // nothing to show: the keyboard's own lighting
   LX.busy = true;
   serial(async () => {
-    try { for (let ch = 0; ch < 6; ch++) { const o = new Uint8Array(64); o.set(MAGIC); o[4] = 11; o[8] = ch; o[9] = ch === 5 ? 1 : 0; o.set(LX.out.subarray(48 * ch, 48 * ch + 48), 16); await dev.sendReport(0, o); }
+    try { for (let ch = 0; ch < 6; ch++) { const o = new Uint8Array(64); o.set(MAGIC); o[4] = 11; o[8] = ch; o[9] = ch === 5 ? 1 : 0; lxGrb(o, 16, 48 * ch); await dev.sendReport(0, o); }
       LX.sent++; LX.streaming = true; } catch (e) {}
   }).finally(() => { LX.busy = false; });
 }
@@ -5092,7 +5233,7 @@ function lxRenderProps() {
     if (kind === "range") return `<label class="lxf"><span>${label} <b>${(+v).toFixed(st < 1 ? 2 : 0)}</b></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
     if (kind === "file") return `<label class="lxf wide"><span>${label}${L.fileName ? ": " + L.fileName.replace(/</g, "&lt;") : ""}</span><input type="file" data-k="file" accept="image/*,video/*"></label>`;
     if (kind === "info") return k === "hudv" ? `<div class="lxf wide"><span class="label" id="lxhudv">${L.rect ? "Reading…" : "No bar picked yet."}</span></div>` : `<div class="lxf wide scread" id="lxscore">${scReadout(L)}</div>`;
-    if (kind === "pick") return `<div class="lxf"><span>${L.rect ? "Bar: picked" : "Bar: not picked"}</span><button class="small" data-pick="1">${a}</button></div>`;
+    if (kind === "pick") return `<div class="lxf"><span>${L.rect ? (L.src === "number" ? "Number: picked" : "Bar: picked") : "Nothing picked yet"}</span><button class="small" data-pick="1">${a}</button></div>`;
     if (kind === "button") return `<div class="lxf"><span>${L.type === "audio" ? (LX.audio ? "Sound: connected" : "Sound: not connected") : L.type === "game" ? `Screen: ${LX.cap ? "on" : "off"} · sound: ${LX.audio ? "on" : "off"}` : (LX.cap ? "Screen: connected" : "Screen: not connected")}</span><button class="small" data-act="${L.type}">${a}</button></div>`;
     return "";
   }).join("");
