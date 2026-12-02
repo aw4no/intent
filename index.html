@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 48</title>
+<title>Intent · MG75 V2 · build 49</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -451,7 +451,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 48</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 49</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -5090,7 +5090,7 @@ async function lxGet(key) { try { const db = await lxDB(); return await new Prom
 function lxRender(t) {
   lxG.globalCompositeOperation = "source-over"; lxG.globalAlpha = 1; lxG.fillStyle = "#000"; lxG.fillRect(0, 0, LX.W, LX.H);
   for (const L of LX.layers) {
-    if (!L.on || !LX_TYPES[L.type] || !LX.on) continue;
+    if (!L.on || !LX_TYPES[L.type]) continue;
     lxLG.clearRect(0, 0, LX.W, LX.H); lxLG.globalAlpha = 1; lxLG.globalCompositeOperation = "source-over";
     try { LX_TYPES[L.type].draw(lxLG, L, t); } catch (e) {}
     lxG.globalAlpha = lxClamp(L.opacity ?? 1, 0, 1); lxG.globalCompositeOperation = L.blend === "normal" || !L.blend ? "source-over" : L.blend;
@@ -5103,7 +5103,6 @@ function lxRender(t) {
     else { lxLG.clearRect(0, 0, LX.W, LX.H); try { lxThemeIntro(lxLG, I.th, e); } catch (x) {}
       lxG.globalAlpha = lxClamp((len - e) / 0.7, 0, 1); lxG.drawImage(lxLay, 0, 0); lxG.globalAlpha = 1; }
   }
-  if (LX.egg) eggDraw(lxG, t);
   const d = lxG.getImageData(0, 0, LX.W, LX.H).data, now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
   let k = LX.bright / 100;
   if (LX.night.on) { const {from, to} = LX.night, inNight = from > to ? (hr >= from || hr < to) : (hr >= from && hr < to); if (inNight) k *= LX.night.pct / 100; }
@@ -5127,42 +5126,6 @@ function lxRender(t) {
 // red, orange, yellow, green... only in that order. Sending red-green-blue swapped red and green: orange came out
 // green-yellow, red came out green. LX.out stays RGB (the preview); the swap happens on the way out.
 function lxGrb(o, at, from) { for (let i = 0; i < 48; i += 3) { o[at + i] = LX.out[from + i + 1]; o[at + i + 1] = LX.out[from + i]; o[at + i + 2] = LX.out[from + i + 2]; } }
-// ---- easter egg: type aw4no anywhere and the name runs across the board in chrome on pure black, then whatever
-// was lit before comes back. The keyboard is asked which keys are down ~30 times a second (one small read, ~20 times a second).
-const EGG_WORD = "AW4NO";
-// an original wide, angular face for it (5 rows): pointed A, sharp W, open 4, slanted N, cut-corner O
-const EGG_FONT = {A: ["..#..", ".#.#.", "#...#", "#####", "#...#"], W: ["#...#", "#...#", "#.#.#", "##.##", "#...#"],
-  "4": ["...#.", "..##.", ".#.#.", "#####", "...#."], N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"], O: [".###.", "#...#", "#...#", "#...#", ".###."]};
-const EGG = {busy: false, last: 0, prev: null, buf: "", cols: null};
-async function eggPoll(t) {
-  if (EGG.busy || !dev || !dev.opened || (typeof fwBusy === "function" && fwBusy()) || !keys || !keys.length) return;
-  const now = performance.now(); if (now - EGG.last < 45) return; EGG.last = now;
-  EGG.busy = true;
-  try {
-    const pr = await readMem(PRESSED_BITS, 15);
-    if (EGG.prev) for (const k of keys) { if (k.r == null || k.r >= 15) continue;
-      const was = (EGG.prev[k.r] >> k.c) & 1, is = (pr[k.r] >> k.c) & 1;
-      if (is && !was) { const n = keyName(k); EGG.buf = (EGG.buf + (n.length === 1 ? n.toUpperCase() : "|")).slice(-EGG_WORD.length);
-        if (EGG.buf === EGG_WORD && !LX.egg) { LX.egg = {t0: null, end: false}; EGG.buf = ""; } } }
-    EGG.prev = pr;
-  } catch (e) {} finally { EGG.busy = false; }
-}
-function eggDraw(g, t) {
-  const E = LX.egg; if (E.t0 == null) E.t0 = t;
-  if (!EGG.cols) { EGG.cols = []; [...EGG_WORD].forEach((ch, i) => { const gl = EGG_FONT[ch]; if (i) EGG.cols.push(0, 0);
-    for (let x = 0; x < 5; x++) { let v = 0; for (let y = 0; y < 5; y++) if (gl[y][x] === "#") v |= 1 << y; EGG.cols.push(v); } }); }
-  const C = EGG.cols, n = C.length, V = 9, e = t - E.t0, pass = (n + 16) / V, len = 0.25 + pass + 0.45;
-  if (e >= len) { E.end = true; if (LX.on) LX.egg = null; return; }
-  const a = Math.min(1, e / 0.25, (len - e) / 0.45), U = LX.U;
-  g.globalAlpha = a; g.fillStyle = "#000"; g.fillRect(0, 0, LX.W, LX.H);           // pure black behind it
-  const off = (e - 0.25) * V - 16, glint = ((e * 13) % (n + 24)) - 4;                // a bright glint sweeps along the chrome
-  for (let x = 0; x < n; x++) { const px = (x - off) * U; if (px > LX.W || px + U < 0 || !C[x]) continue;
-    for (let y = 0; y < 5; y++) if (C[x] >> y & 1) {
-      const sh = 1 - y * 0.13, gl = Math.max(0, 1 - Math.abs(x + y * 0.6 - glint) / 2.2);       // brushed metal: bright top, cooler bottom
-      const r = Math.min(255, 150 * sh + 105 * gl), gg = Math.min(255, 162 * sh + 93 * gl), b = Math.min(255, 182 * sh + 73 * gl);
-      g.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`; g.fillRect(px, (1 + y) * U, U, U); } }
-  g.globalAlpha = 1;
-}
 // tell the keyboard the studio stopped: it hands the LEDs back at once (and clears what the studio drew)
 function lxStop() {
   if (!LX.streaming || !dev || !dev.opened || !(status & 128)) { LX.streaming = false; return; }
@@ -5181,12 +5144,10 @@ function lxSend() {
 }
 function lxTick() {
   const t = (performance.now() - LX.t0) / 1000;
-  eggPoll(t);
   const show = currentTab === "light" && pageActive();          // the preview only while you're looking
-  if (!LX.on && !show && !LX.egg) return;
+  if (!LX.on && !show) return;
   const t0 = performance.now();
-  try { lxRender(t); if (LX.on || LX.egg) lxSend(); if (show) lxPreview(); } catch (e) {}      // one bad frame never stops the studio
-  if (LX.egg && LX.egg.end && !LX.on) { LX.egg = null; lxStop(); }       // the egg ran over IROK's own lighting: hand it back
+  try { lxRender(t); if (LX.on) lxSend(); if (show) lxPreview(); } catch (e) {}      // one bad frame never stops the studio
   // a small health readout (Lighting tab): frame cost, frames reaching the keyboard, the screen's frame rate
   const P = LX.perf || (LX.perf = {n: 0, ms: 0, worst: 0, t: t0, sent: LX.sent, cf: 0});
   const ms = performance.now() - t0; P.n++; P.ms += ms; P.worst = Math.max(P.worst, ms);
@@ -5222,7 +5183,7 @@ function lxPreview() {
     if (typeof fxKey === "function") fxKey(+cell, m / 255, m > 4 ? `${Math.round(r * 255 / m)},${Math.round(gg * 255 / m)},${Math.round(b * 255 / m)}` : null);
   }
 }
-const lxStudioActive = () => !!LX.egg || LX.layers.some(L => L.on);
+const lxStudioActive = () => LX.layers.some(L => L.on);
 
 // ---- editor
 function lxOffNote() {                         // say it plainly when what you see isn't what the keyboard shows
@@ -5770,7 +5731,13 @@ function asInit() {
 let kbBuild = null, fwUpdating = 0, appUpd = null;
 const fwBusy = () => Date.now() - fwUpdating < 180000;
 async function readBuild() {                  // FILT+380 holds the build from build 44 on (older builds: whatever was there)
-  try { const b = status & 16 ? u16(await readMem(FILT + 380, 2), 0) : 0; kbBuild = b >= 44 && b < 1000 ? b : 0; } catch (e) { kbBuild = 0; } upRender(); }
+  try { const r = status & 16 ? await readMem(FILT + 380, 4) : null, b = r ? u16(r, 0) : 0; kbBuild = b >= 44 && b < 1000 ? b : 0;
+    // build 49+: the keyboard restarted itself after an internal fault (instead of freezing with a key held): say so once
+    const cr = r && kbBuild >= 49 ? u16(r, 2) : 0;
+    if (cr && readBuild.seen !== cr) { readBuild.seen = cr; const code = (0x08000000 + cr * 4).toString(16).toUpperCase();
+      msg("cmsg", `The keyboard hit an internal error and restarted itself (code ${code}). Your settings are fine. Tell Claude this code so it can be fixed.`, "warn");
+      try { localStorage.setItem("mg75-crash", JSON.stringify({code, at: new Date().toISOString(), build: kbBuild})); } catch (e) {} } }
+  catch (e) { kbBuild = 0; } upRender(); }
 // ================= Update center: one button to update the app, one to flash the keyboard =================
 // Both run full screen over the page with their own animation, driven by real progress from the app:
 //   app update  the keyboard, key by key, swept by a slow scanning beam from Esc to the arrows: every key behind
