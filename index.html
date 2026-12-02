@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 50</title>
+<title>Intent · MG75 V2 · build 51</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -451,7 +451,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 50</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 51</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -3176,6 +3176,12 @@ function linkDoctor() {
       LD.text = ch.length ? `Link check: frames <b>change</b> (bytes ${ch.slice(0, 24).join(", ")}${ch.length > 24 ? "…" : ""}).`
         : dm ? "Link check: the receiver is running but the frame <b>never changes</b>. Hold a few right-half keys down (Space, arrows, K) while this checks again."
         : "Link check: <b>completely silent</b>: the second chip isn't sending at all.";
+      // build 51+ on the second chip: its own report rides in its frame ("DG" at bytes 4-5)
+      if (last[4] === 0x44 && last[5] === 0x47) {
+        const f0 = fr[0], u16a = (u, o) => u[o] | u[o + 1] << 8, hz = (last[8] | last[9] << 8 | last[10] << 16 | last[11] << 24) >>> 0;
+        const sc = (u16a(last, 12) - u16a(f0, 12) + 65536) % 65536, ml = (u16a(last, 14) - u16a(f0, 14) + 65536) % 65536;
+        LD.text += ` Second chip's own report: build ${last[6]}, start-up stage ${last[7]}${last[7] === 9 ? " (its memory was reset after our start)" : ""}, clock <b>${(hz / 1e6).toFixed(0)} MHz</b>${hz && hz < 20e6 ? " (its crystal didn't start: it runs on the slow backup clock)" : ""}, key scans ${sc ? "<b>running</b> (" + sc + ")" : "<b>stopped</b>"}, main loop ${ml ? "<b>running</b> (" + ml + ")" : "<b>stopped</b>"}.`;
+      } else if (fr.every(u => u[4] === 0 && u[5] === 0)) LD.text += " (No report from the second chip itself: flash build 51 so it can send one.)";
       LD.dump = `<div class="label" style="margin-top:6px;user-select:all;font-family:monospace;word-break:break-all">cmd ${last[2].toString(16)} ${last[3].toString(16)} · changed: ${ch.join(",") || "none"}<br>frame: ${hx(last)}<br>first: ${hx(fr[0])}<br>dma: ${hx(da)} → ${hx(db)}</div>`;
     } catch (e) { LD.text = "Link check failed: " + e.message; } finally { LD.busy = false; } })();
   }
