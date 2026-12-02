@@ -1,28 +1,70 @@
 {
- "core": "1.1.7",
- "page": 45,
- "notes": "Intent 1.1.7 + firmware build 45: Intent now works on the right half of the keyboard (Space, arrows, 7..=, U..\\\\, J..Enter, M../) even when the second chip's stream is slow: a coarse mode holds the slow presses it sees on their way down and lets quick presses go at once. The Intent tab shows which mode is active.",
+ "core": "1.1.8",
+ "page": 46,
+ "notes": "Intent 1.1.8 + firmware build 46: the right half can now run full Intent like the left (it switches by itself when the keys you move get fast readings). Gaming mode follows the default sound output. RT / IT badges on the keys. Flash older Intent builds or IROK's original. Games get their own colours from their icon, with an intro. Xbox tab: Apply shows the controller with your keys on it. Search features from the sidebar.",
  "files": {
-  "core.js": "36c22edc3a28331fe16005b0ed3043ab165d7c3916872e55241f78fc2fbbe021",
-  "preload.js": "08ee6d6ff485f4a341a91d6abbfda70c51e07750604254b4cc14edca435a2714",
-  "index.html": "9b44e3e5a86534448b589e174c3ebd25125d84fa670a156cf91e5318502f3327",
+  "core.js": "52ea582be6248af4ef7249e7ab6380b6232fb7c951d1289b118100ded2e82410",
+  "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
+  "index.html": "bb0033b694df94f153c760cd9642ddc6a1901a3ed1b5bfd464ba8cad40984b58",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "00ff51aeb989f955df4fa6c45c0fda3c10cd5e1329cef82e910fcea17257c03b"
+  "version.json": "09e73f4e60e815711bfe9485bbe13118879eb58f752ae9a88d57529a39ca593b"
  },
  "sizes": {
-  "core.js": 29443,
-  "preload.js": 834,
-  "index.html": 445678,
+  "core.js": 32069,
+  "preload.js": 838,
+  "index.html": 481604,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
  },
  "firmware": {
-  "build": 45,
+  "build": 46,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "a704ee8e83edfaf10330f8509217fb7a06491d5b27db9b1b189d328bec69c908",
+  "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
   "size": 5323264,
-  "notes": "Build 45: coarse mode for the right half, so a resting finger on Space (and the other right-half keys) no longer fires when the second chip streams slowly."
- }
+  "notes": "Build 46: full Intent on the right half whenever the keys you move get fast readings from the second chip; coarse mode otherwise."
+ },
+ "firmwares": [
+  {
+   "id": "intent-46",
+   "name": "Intent build 46 (newest)",
+   "kind": "intent",
+   "build": 46,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
+   "size": 5323264,
+   "notes": "Build 46: full Intent on the right half whenever the keys you move get fast readings from the second chip; coarse mode otherwise."
+  },
+  {
+   "id": "intent-45",
+   "name": "Intent build 45",
+   "kind": "intent",
+   "build": 45,
+   "file": "firmware/Intent-build45-updater.exe",
+   "sha256": "a704ee8e83edfaf10330f8509217fb7a06491d5b27db9b1b189d328bec69c908",
+   "size": 5323264,
+   "notes": "Build 45: coarse Intent on the right half."
+  },
+  {
+   "id": "intent-44",
+   "name": "Intent build 44",
+   "kind": "intent",
+   "build": 44,
+   "file": "firmware/Intent-build44-updater.exe",
+   "sha256": "7911be6ca10633ef9868eaa90ba2dd520c8cad172912262f6d72717edb25ce22",
+   "size": 5323264,
+   "notes": "Build 44: Intent on the left half only (the right half fires like stock)."
+  },
+  {
+   "id": "stock",
+   "name": "IROK original firmware",
+   "kind": "stock",
+   "build": 0,
+   "file": "firmware/IROK-original-updater.exe",
+   "sha256": "2d1b128d671aa0f9b3206ca95a1e60472af01b0be547ae7714df673984262b7a",
+   "size": 5323264,
+   "notes": "The firmware the keyboard came with. Intent Trigger, the Xbox controller, the lighting studio and the other Intent features stop working until you flash Intent again."
+  }
+ ]
 }

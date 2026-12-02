@@ -26,7 +26,8 @@
 | **Gaming mode** | An ambient lamp: the colours of your screen, lit up by the game's sound. Explosions flare from below, shots flash white-hot, footsteps glow on their side. |
 | **Soundtrack moods** | Gaming mode listens to the music the way a lighting crew would: tempo, key, crescendos, percussion. Calm exploration breathes slowly like light through water; a beautiful theme blooms with every crescendo; a boss fight hits on the beat with embers rising. |
 | **Game HUD on the keys** | Draw a box around your health bar once. The F-row shows it live, the chunk you just lost lingers in white, and the whole board gets a heartbeat when you're low. |
-| **Auto Switch** | Looks follow the program in front: Valorant → competitive, YouTube or Spotify → music, fullscreen games → cinematic. |
+| **Auto Switch** | Looks follow the program in front: Valorant → competitive, YouTube or Spotify → music. Any other game gets its own theme from its icon: the icon lands on the keys, melts into its colours and the game's name runs across once. |
+| **Xbox controller** | Map keys to sticks, triggers and buttons, analog by depth. Press Apply and the board turns into a controller, each button showing the key that drives it. |
 | **One-click updates** | One button updates the app, one flashes the keyboard. |
 
 <p align="center"><img src="docs/gaming-moods.png" width="720" alt="Calm, battle and beautiful moods on the keys"></p>
@@ -50,6 +51,7 @@ No install? The [browser version](https://aw4no.github.io/intent/) does everythi
 - **App:** every file is checked against its SHA-256 from `update.json` before anything is replaced. The new version goes in next to the old one and is swapped in one step. If a new version ever fails to start, the app falls back to the version it was installed with.
 - **Keyboard:** Intent downloads and checks the firmware updater, then drives IROK's own updater for you (opens it, presses Download, follows its progress, closes it) and checks the keyboard's build number when it comes back. The flashing itself is IROK's tool, unchanged. The bootloader lives in a part of the chip that flashing never touches, so an interrupted flash can simply be run again.
 - **Settings, calibration and profiles stay** on the keyboard across updates.
+- **Going back:** *Other firmware* on the App & Updates tab flashes an older Intent build or IROK's original firmware (it asks twice before putting the original back).
 
 ## Screens
 

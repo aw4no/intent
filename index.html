@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 45</title>
+<title>Intent · MG75 V2 · build 46</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -312,6 +312,37 @@ body:not(.live) .stagebar{display:none}
 #lxprev{width:100%;max-width:960px;aspect-ratio:16/6;display:block;margin-top:14px;background:#050507;border:1px solid var(--line2)}
 .lxq button{margin:0 6px 6px 0}
 .lxprevw{position:relative}
+.upmore{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.upmore summary{cursor:pointer;color:var(--dim);font-size:12.5px}
+.uprow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.uprow .label{font-size:12px}
+/* scrollbars: a thin rail that lights up when you reach for it */
+#padview{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+#padview.hide{display:none}
+#padview button{border:0;border-radius:0;background:transparent;color:var(--dim)}
+#padview button[aria-pressed="true"]{background:rgb(255 255 255/9%);color:var(--ink)}
+.fs{margin:0 0 2px;position:relative}
+.fshint{display:block;width:100%;background:transparent;border:0;border-top:1px dashed transparent;color:var(--faint);font-size:10px;letter-spacing:.08em;
+  text-align:center;padding:4px 0;min-height:0;cursor:pointer;opacity:.55;transition:opacity .2s,max-height .3s,padding .3s;max-height:24px;overflow:hidden}
+.fshint:hover{opacity:1;color:var(--dim)}
+.fs.open .fshint{max-height:0;padding:0;opacity:0}
+.fsbox{max-height:0;overflow:hidden;opacity:0;transform:translateY(-6px);transition:max-height .32s cubic-bezier(.2,.8,.2,1),opacity .22s,transform .32s cubic-bezier(.2,.8,.2,1)}
+.fs.open .fsbox{max-height:460px;opacity:1;transform:none}
+#fsq{font:inherit;font-size:13px;width:100%;margin:6px 0 4px;background:#0b0b0b;border:1px solid var(--line2);color:var(--ink);padding:9px 10px 9px 30px;font-size:13px;
+  background-image:radial-gradient(circle at 14px 50%,transparent 4px,var(--dim) 4.5px,var(--dim) 5.5px,transparent 6px);outline:none}
+#fsq:focus{border-color:var(--on);box-shadow:var(--glow)}
+.fsres{display:flex;flex-direction:column;gap:1px}
+.fsres button{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:0;padding:6px 9px;min-height:0;color:var(--ink);font-size:12.5px;font-weight:500}
+.fsres button small{display:block;color:var(--faint);font-size:10.5px;font-weight:400;margin-top:1px}
+.fsres button:hover,.fsres button[aria-selected=true]{background:rgb(255 255 255/6%);border-color:var(--line2)}
+.fsres button mark{background:transparent;color:var(--on);text-decoration:underline;text-decoration-color:rgb(255 255 255/45%);text-underline-offset:3px}
+.fsres .none{color:var(--faint);font-size:11.5px;padding:6px 9px}
+.fsflash{animation:fsflash 1.6s ease-out}
+@keyframes fsflash{0%,30%{box-shadow:0 0 0 2px var(--on),var(--glow)}100%{box-shadow:0 0 0 0 transparent}}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgb(255 255 255 / 12%);border:3px solid transparent;border-radius:10px;background-clip:padding-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background:rgb(255 255 255 / 34%);border-width:2px;background-clip:padding-box}
+::-webkit-scrollbar-thumb:active{background:var(--on);border-width:2px;background-clip:padding-box;box-shadow:0 0 10px rgb(255 255 255 / 60%)}
+::-webkit-scrollbar-corner,::-webkit-scrollbar-button{background:transparent;display:none}
 .intright{font-size:12.5px;line-height:1.45;margin-top:8px}.intright:empty{display:none}
 .intright.ok{color:var(--dim)}.intright.warn{color:var(--warn,#ffb020);border-left:2px solid var(--warn,#ffb020);padding-left:10px}
 body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !important}
@@ -365,6 +396,13 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
     <div class="nm">IROK MG75 V2</div>
     <button id="connect" style="width:100%">Connect keyboard</button>
   </div>
+  <div class="fs" id="fs">
+    <button class="fshint" id="fshint" type="button" aria-controls="fsbox">⌕ Scroll up or press / to search</button>
+    <div class="fsbox" id="fsbox">
+      <input type="search" id="fsq" placeholder="Search features" autocomplete="off" spellcheck="false" aria-label="Search features" role="combobox" aria-expanded="false" aria-controls="fsres">
+      <div class="fsres" id="fsres" role="listbox"></div>
+    </div>
+  </div>
   <nav class="nav" role="tablist" id="tabs" aria-label="Pages">
     <div class="group"><span>Trigger</span><em>how a press fires</em></div>
     <button role="tab" data-tab="keys" data-title="Actuation &amp; Rapid Trigger" aria-selected="false"><i>01</i>Actuation &amp; RT</button>
@@ -408,7 +446,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 45</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 46</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -427,6 +465,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
         <span class="chip" id="deckchip">LIVE KEY MAP</span>
         <span class="grow"><span id="selinfo">Click keys to select them. Drag across keys to paint, Shift-click for a range.</span> <span class="kbnote" id="kbnote"></span></span>
         <button class="ghost small hide" id="viewtog">Board view</button>
+        <span class="vseg hide" id="padview" role="group" aria-label="Stage view"><button class="small" data-pv="0" aria-pressed="true">Board view</button><button class="small" data-pv="1" aria-pressed="false">Controller view</button></span>
         <button class="ghost small" id="selwasd">WASD</button>
         <button class="ghost small" id="selnone">Clear</button>
         <button class="small" id="selall">All keys</button>
@@ -846,6 +885,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
         <button class="ghost small" id="xarrows">Arrows = right stick</button>
         <button class="ghost small" id="xclear">Clear all</button>
       </div>
+      <div class="btns"><button id="xapply">Apply</button><span class="label" style="align-self:center">Done mapping? Apply turns the board into the controller, each button showing the key that drives it.</span></div>
       <p class="label">Keys on the other half of the keyboard than the one plugged in may be on/off only (full tilt when pressed); Live Test shows which keys report depth.</p>
     </div>
     <div class="panel">
@@ -1125,6 +1165,8 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
     <div class="row"><div><h3>Auto Switch</h3><p class="lede" style="margin:0">The lighting (and, if you like, the keyboard profile) follows the program in front: Valorant gets competitive gaming, YouTube or Spotify the music visualizer, any fullscreen game the cinematic mode. Rules are checked top to bottom; the first match wins.</p></div>
       <input type="checkbox" class="switch" id="ason" aria-label="Auto Switch on or off"></div>
     <p class="msg" id="asnow" style="margin-top:12px"></p>
+    <label class="row" style="justify-content:flex-start;gap:10px;margin-top:10px"><input type="checkbox" class="switch" id="asintro" checked>
+      <span>Game intro: when a game comes to the front its icon lands on the keys, melts into its colours and its name runs across once</span></label>
   </div>
   <div class="panel wide">
     <h3>Rules</h3>
@@ -1396,6 +1438,10 @@ document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
 });
 
 document.addEventListener("click", e => { if (e.target && e.target.id === "viewtog") { BD.macroOff = !BD.macroOff; stageScene(); } });
+// Xbox tab: Board view / Controller view. The controller view shows the saved map, so it opens by itself after Apply.
+function padSeg() { document.querySelectorAll("#padview [data-pv]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.pv === (BD.padView ? 1 : 0)))); }
+function padShow(on) { BD.padView = !!on; clearTimeout(MORPH.iT); MORPH.iT = 0; padSeg(); if (currentTab === "xbox") MORPH.view(on); }
+document.addEventListener("click", e => { const b = e.target && e.target.closest && e.target.closest("#padview [data-pv]"); if (b) padShow(b.dataset.pv === "1"); });
 // ---------- page transitions: one hard cut (the camera move does the rest)
 function pageFx(from, to) {
   const sec = document.querySelector(`.tab[data-tab="${to}"]`);
@@ -1832,11 +1878,19 @@ async function sendXmap() {
 async function mapKeys(list, t) {
   if (!xb) return msg("xmsg", "This needs the newest firmware.", "bad");
   list.forEach(k => { if (k.map >= 0) xb.map[k.map] = t; });
-  try { await sendXmap(); drawKb(); msg("xmsg", "Mapping is live. Press Save to keyboard to keep it after unplugging.", "good"); }
+  try { await sendXmap(); drawKb(); if (BD.padView) MORPH.view(true);
+    msg("xmsg", "Mapping is live. Press Apply to see it on the controller, Save to keyboard to keep it after unplugging.", "good"); }
   catch (e) { msg("xmsg", e.message, "bad"); }
 }
 $("xmap").onclick = () => { if (needSel("xmsg")) mapKeys([...selected], +$("xtarget").value); };
 $("xunmap").onclick = () => { if (needSel("xmsg")) mapKeys([...selected], 0); };
+$("xapply").onclick = async () => {
+  if (!xb) return msg("xmsg", "This needs the newest firmware.", "bad");
+  try { await sendXmap(); drawKb(); padShow(true);
+    const n = xb.map.filter(Boolean).length;
+    msg("xmsg", n ? `Applied: ${n} key${n > 1 ? "s" : ""} drive the controller. Board view takes you back to mapping; Save to keyboard keeps it after unplugging.` : "Nothing is mapped yet: pick keys on the board and press Map selected.", n ? "good" : "bad"); }
+  catch (e) { msg("xmsg", e.message, "bad"); }
+};
 $("xclear").onclick = () => { if (xb) { xb.map = xb.map.map(() => 0); mapKeys([], 0); } };
 const byHid = id => keys.find(k => k.idx === id);
 $("xwasd").onclick = async () => { const m = {26: 1, 22: 2, 4: 3, 7: 4}; for (const [id, t] of Object.entries(m)) { const k = byHid(+id); if (k && k.map >= 0 && xb) xb.map[k.map] = t; } await mapKeys([], 0); };
@@ -2098,6 +2152,13 @@ function drawKey(ctx, cell, e, m) {
   ctx.fillStyle = dark ? "#000" : hot ? "#fff" : "#ededed"; ctx.font = `600 9.5px ${BD.font}`; ctx.textBaseline = "top";
   if (Math.min(w, h) >= 13) ctx.fillText(m.lbl || e.lbl, 3, 3);
   if (e.sub && !m.lbl && h > 30) { ctx.fillStyle = dark ? "#222" : "#8c8c8c"; ctx.font = `400 8.5px ${BD.font}`; ctx.fillText(e.sub, 3, 15); }
+  if (!m.lbl && Math.min(w, h) >= 13) {                     // RT next to the legend, IT beneath it
+    ctx.font = `600 9.5px ${BD.font}`; const lw = ctx.measureText(e.lbl || "").width;
+    ctx.font = `700 6.5px ${BD.font}`;
+    if (e.rt) { ctx.fillStyle = dark ? "rgba(0,0,0,.7)" : "rgba(255,255,255,.62)";          // just after the letter; at the edge if the legend is long
+      const x = Math.min(3 + lw + 3, tw - 3 - ctx.measureText("RT").width); ctx.fillText("RT", Math.max(3, x), 5); }
+    if (e.it) { ctx.fillStyle = dark ? "#7a0010" : "#ff2e4d"; ctx.fillText("IT", 3, th - 9); }
+  }
   ctx.restore();
   ctx.globalAlpha = 1;
   return hull(b.concat(t));
@@ -2119,14 +2180,19 @@ function drawRoundCap(ctx, cell, e, m, x, y, w, h, z0, zt) {
   if (lit) poly(ctx, t, `rgba(${e.grgb},${(0.25 * e.ga).toFixed(3)})`);
   if (m.sz > 0.8) { const inner = ring(zt + 0.1, tp * 0.62).map(q => P3(...q)); poly(ctx, inner, null, "rgba(255,255,255,.3)", 1); }   // stick: concave top
   if (m.lbl) { const c = P3(cx, cy, zt); ctx.font = `700 ${Math.max(9, 11 * PJ.k).toFixed(1)}px ${BD.font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff"; ctx.fillText(m.lbl, c[0], c[1]); ctx.textAlign = "left"; }
+    ctx.fillStyle = m.mapped ? "#fff" : MORPH.mapped ? "rgba(255,255,255,.38)" : "#fff"; ctx.fillText(m.lbl, c[0], c[1]); ctx.textAlign = "left"; }
   ctx.globalAlpha = 1;
   return hull(b.concat(t));
 }
 function drawShapes(ctx) {                                    // the tab animation's overlay shapes, in the plane above the caps
-  const Z = 17, P = (x, y) => P3(+x + OFF, +y + OFF, Z);
+  let Z = 17; const P = (x, y) => P3(+x + OFF, +y + OFF, Z);
   for (const s of FX.shapes) {
     const a = s.attrs, op = a.opacity != null ? +a.opacity : 1; if (!(op > 0)) continue;
+    Z = a.z != null ? +a.z : 17;
+    if (s.tag === "image") { if (!s.img || !s.img.complete || !s.img.naturalWidth) continue;      // a picture lying in a plane above the board
+      const x = +a.x, y = +a.y, w = +a.width, h = +a.height, o = P(x, y), px = P(x + w, y), py = P(x, y + h);
+      ctx.save(); ctx.globalAlpha = op; ctx.transform((px[0] - o[0]) / w, (px[1] - o[1]) / w, (py[0] - o[0]) / h, (py[1] - o[1]) / h, o[0], o[1]);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(s.img, 0, 0, w, h); ctx.restore(); continue; }
     ctx.globalAlpha = op; ctx.lineWidth = +(a["stroke-width"] || 1);
     ctx.setLineDash(a["stroke-dasharray"] ? String(a["stroke-dasharray"]).split(/[ ,]+/).map(Number) : []);
     ctx.lineDashOffset = +(a["stroke-dashoffset"] || 0);
@@ -2258,8 +2324,8 @@ function drawSwitch3D(ctx, cell, a) {
     I.hist.forEach((h2, j) => { if (j === I.hist.length - 1 || Math.abs(h2 - I.um) < 60) return;          // speed trail: ghost stems
       const dd = Math.min(3400, h2) / 1000 * 2.47, al = (j + 1) / I.hist.length * (I.fast ? 0.5 : 0.18);
       poly(ctx, [[-5.1, -1.45], [5.1, -1.45], [5.1, 1.45], [-5.1, 1.45]].map(q => P3(cx + q[0], cy + q[1], 17.5 - dd)), `rgba(255,255,255,${(al * 0.4).toFixed(3)})`, `rgba(255,255,255,${al.toFixed(3)})`, 1); });
-    const sp = Math.abs(I.v), tag = I.fast ? "FAST · FIRES AT ACTUATION" : "SLOW · WAITS FOR THE DEEP POINT";
-    ctx.font = `700 12px ${BD.font}`; ctx.fillStyle = I.fast ? "#fff" : "#ff2e4d"; ctx.fillText(`${Math.round(sp)} MM/S  ${tag}`, 14, BD.h - 92); ctx.font = `600 10px ${BD.font}`; ctx.fillStyle = "#8c8c8c"; ctx.fillText("DEMO IN 8× SLOW-MOTION", 14, BD.h - 128);
+    const sp = Math.abs(I.v), tag = I.fast ? "FAST · FIRES AT ACTUATION" : I.kind === "rest" ? (I.msg || "RESTING FINGER · HELD").toUpperCase() : "SLOW · WAITS FOR THE DEEP POINT";
+    ctx.font = `700 12px ${BD.font}`; ctx.fillStyle = I.fast ? "#fff" : "#ff2e4d"; ctx.fillText(I.kind === "rest" ? tag : `${Math.round(sp)} MM/S  ${tag}`, 14, BD.h - 92); ctx.font = `600 10px ${BD.font}`; ctx.fillStyle = "#8c8c8c"; ctx.fillText("DEMO IN 8× SLOW-MOTION", 14, BD.h - 128);
     if (firing) { ctx.fillStyle = fz ? "#fff" : "#ff2e4d"; ctx.font = `800 13px ${BD.font}`; ctx.fillText(fz ? "▶ FIRED AT ACTUATION" : "▶ FIRED AT THE DEEP POINT", 14, BD.h - 110); }
   }
   if (a > 0.9 && !camA.from) {                                     // callouts in two columns beside the switch, never overlapping
@@ -2278,6 +2344,8 @@ function drawSwitch3D(ctx, cell, a) {
     ctx.textAlign = "left";
     ctx.font = `700 11px ${BD.font}`; ctx.fillStyle = "#fff";
     ctx.fillText(`TRAVEL ${(um / 1000).toFixed(2)} / 3.40 MM`, 14, BD.h - 76);
+    if (!FX.intent && FX.demoMsg) { const hot = /PRESS/.test(FX.demoMsg); ctx.font = `800 ${hot || /RELEASE ·/.test(FX.demoMsg) ? 14 : 12}px ${BD.font}`;   // Rapid Trigger: each turn shows
+      ctx.fillStyle = hot ? "#fff" : "#ff2e4d"; ctx.fillText(FX.demoMsg.toUpperCase(), 14, BD.h - 96); }
     ctx.fillStyle = "#ff2e4d"; ctx.fillText(`FIELD AT SENSOR ${Math.round(near * 100)}%`, 14, BD.h - 60);
   }
   ctx.restore();
@@ -2307,31 +2375,46 @@ const MORPH = {m: 0, target: 0, last: 0, T: null, D: {},
   targets() {
     if (this.T) return this.T;
     const T = {}, used = new Set(), C = PADC, nm = n => { const c = cellOfName(n); return c == null || c < 0 ? null : c; };
-    // [cell] = [x, y, w, h, z above the face, label, roundness 0..1, cap height scale]
-    const put = (cell, lx, ly, w, h, z, lbl, rnd = 1, hs = 0.5) => { if (cell == null || !stageKeys[cell] || used.has(cell)) return; used.add(cell);
-      T[cell] = [C[0] + lx, C[1] + ly, w, h, PAD_TOP + padDroop(ly) + z, lbl, rnd, hs]; };
-    put(23, -150, -36, 42, 42, 12, "", 1, 0.95);                                          // left stick  <- Space
-    put(nm("M"), 80, 50, 40, 40, 12, "", 1, 0.95);                                        // right stick <- M
-    put(nm("K"), 150, -9, 24, 24, 0, "A", 1, .45); put(nm("L"), 177, -36, 24, 24, 0, "B", 1, .45);    // face buttons <- I J K L
-    put(nm("J"), 123, -36, 24, 24, 0, "X", 1, .45); put(nm("I"), 150, -63, 24, 24, 0, "Y", 1, .45);
-    put(nm("↑"), -80, 30, 17, 22, 0, "", 0, .4); put(nm("↓"), -80, 70, 17, 22, 0, "", 0, .4);         // D-pad <- arrows
-    put(nm("←"), -100, 50, 22, 17, 0, "", 0, .4); put(nm("→"), -60, 50, 22, 17, 0, "", 0, .4); put(29, -80, 50, 18, 18, -1, "", 0, .35);
-    put(nm("Esc"), -42, -30, 15, 15, 0, "", 1, .35); put(nm("F12"), 42, -30, 15, 15, 0, "", 1, .35);   // view / menu
-    put(nm("Del"), 0, -72, 28, 28, 1, "", 1, .4);                                                     // guide
-    put(2, -178, -110, 96, 20, -12, "LB", 0.55, .55); put(80, 178, -110, 96, 20, -12, "RB", 0.55, .55); // bumpers wrap the top corners
-    put(4, -176, -126, 58, 30, 4, "LT", 0.6, 1.1); put(75, 176, -126, 58, 30, 4, "RT", 0.6, 1.1);      // triggers behind them
+    // with a saved map the keys that drive a control fly to it and the button shows their legend (LT shows S)
+    const mapped = this.mapped && xb ? this.mapped : null; this.S = [];
+    const cellsFor = ids => !mapped ? [] : keys.filter(k => k.map >= 0 && ids.includes(xb.map[k.map]) && stageKeys[k.r * 6 + k.c])
+      .sort((a, b) => ids.indexOf(xb.map[a.map]) - ids.indexOf(xb.map[b.map])).map(k => k.r * 6 + k.c);   // up, left, down, right reads as WASD
+    // [cell] = [x, y, w, h, z above the face, label, roundness 0..1, cap height scale, mapped]
+    const put = (cell, lx, ly, w, h, z, lbl, rnd = 1, hs = 0.5, ids = null) => {
+      let own = ids ? cellsFor(ids).filter(c => !used.has(c)) : [], m = false;
+      if (own.length) { m = true; lbl = own.slice(0, 4).map(c => stageKeys[c].lbl).join(own.length > 1 && own.every(c => stageKeys[c].lbl.length === 1) ? "" : " ");
+        if (lbl.length > 6) lbl = stageKeys[own[0]].lbl + "+"; cell = own[0];
+        own.slice(1).forEach(c => { used.add(c); T[c] = [C[0] + lx, C[1] + ly, 8, 8, PAD_TOP + padDroop(ly) - 20, null, 1, 0.3]; }); }   // the others sink into the same control
+      if (cell == null || !stageKeys[cell] || used.has(cell)) cell = this.spare(used);
+      if (cell == null) return; used.add(cell); this.S.push(cell);
+      T[cell] = [C[0] + lx, C[1] + ly, w, h, PAD_TOP + padDroop(ly) + z, lbl, rnd, hs, m]; };
+    put(23, -150, -36, 42, 42, 12, mapped ? "LS" : "", 1, 0.95, [1, 3, 2, 4, 19]);                   // left stick  <- Space
+    put(nm("M"), 80, 50, 40, 40, 12, mapped ? "RS" : "", 1, 0.95, [5, 7, 6, 8, 20]);                 // right stick <- M
+    put(nm("K"), 150, -9, 24, 24, 0, "A", 1, .45, [11]); put(nm("L"), 177, -36, 24, 24, 0, "B", 1, .45, [12]);    // face buttons <- I J K L
+    put(nm("J"), 123, -36, 24, 24, 0, "X", 1, .45, [13]); put(nm("I"), 150, -63, 24, 24, 0, "Y", 1, .45, [14]);
+    put(nm("↑"), -80, 30, 17, 22, 0, "", 0, .4, [21]); put(nm("↓"), -80, 70, 17, 22, 0, "", 0, .4, [22]);         // D-pad <- arrows
+    put(nm("←"), -100, 50, 22, 17, 0, "", 0, .4, [23]); put(nm("→"), -60, 50, 22, 17, 0, "", 0, .4, [24]); put(29, -80, 50, 18, 18, -1, "", 0, .35);
+    put(nm("Esc"), -42, -30, 15, 15, 0, "", 1, .35, [17]); put(nm("F12"), 42, -30, 15, 15, 0, "", 1, .35, [18]);   // view / menu
+    put(nm("Del"), 0, -72, 28, 28, 1, "", 1, .4, [25]);                                                     // guide
+    put(2, -178, -110, 96, 20, -12, "LB", 0.55, .55, [15]); put(80, 178, -110, 96, 20, -12, "RB", 0.55, .55, [16]); // bumpers wrap the top corners
+    put(4, -176, -126, 58, 30, 4, "LT", 0.6, 1.1, [9]); put(75, 176, -126, 58, 30, 4, "RT", 0.6, 1.1, [10]);      // triggers behind them
     const rest = Object.keys(stageKeys).map(Number).filter(c => !used.has(c) && !stageKeys[c].empty);
     rest.forEach(c => { const e = stageKeys[c]; T[c] = [C[0] + (e.x + e.w / 2 - PW / 2) * 0.55, C[1] + (e.y + e.h / 2 - PH / 2) * 0.4, 8, 8, -28, null, 0, 0.3]; });
     Object.keys(T).forEach(c => this.D[c] = T[c][5] === null ? Math.random() * 0.15 : 0.1 + Math.random() * 0.25);
     return this.T = T;
   },
+  spare(used) { const c = Object.keys(stageKeys).map(Number).find(c => !used.has(c) && !stageKeys[c].empty && GEO[c] && /^F\d/.test(GEO[c][2]));
+    return c == null ? Object.keys(stageKeys).map(Number).find(c => !used.has(c) && !stageKeys[c].empty) : c; },
+  // controller view on/off; remap rebuilds the targets so the legends follow the map
+  view(on) { if (on) { this.mapped = true; this.T = null; this.D = {}; } this.set(on ? 1 : 0); },   // back to the board: the keys fly home from where they are
+  preview() { if (!this.m) { this.mapped = false; this.T = null; this.D = {}; } this.set(1); },
   ease() { const u = this.m; return u * u * (3 - 2 * u); },
   mv() { const out = {}; if (!this.m) return out; const T = this.targets();
     for (const [c, t] of Object.entries(T)) { const e = stageKeys[c]; if (!e) continue;
       let p = Math.max(0, Math.min(1, (this.m * 1.35 - this.D[c]) / 1)); p = p * p * (3 - 2 * p);
       const gone = t[5] === null;
       out[c] = {dx: (t[0] - (e.x + OFF + e.w / 2)) * p, dy: (t[1] - (e.y + OFF + e.h / 2)) * p, sx: 1 + (t[2] / e.w - 1) * p, sy: 1 + (t[3] / e.h - 1) * p,
-        sz: 1 + (t[7] - 1) * p, dz: t[4] * p + (gone ? 0 : Math.sin(Math.PI * p) * 40), round: t[6] * p, lbl: p > 0.75 && t[5] ? t[5] : undefined, a: gone ? 1 - p : 1}; }
+        sz: 1 + (t[7] - 1) * p, dz: t[4] * p + (gone ? 0 : Math.sin(Math.PI * p) * 40), round: t[6] * p, lbl: p > 0.75 && t[5] ? t[5] : undefined, mapped: !!t[8], a: gone ? 1 - p : 1}; }
     return out; }
 };
 function drawPad(ctx, a) {
@@ -2515,6 +2598,7 @@ function boardInput(cv) {
     if (ev.button !== 0 && ev.button !== 2) return;
     // looking around: right-drag anywhere, left-drag on empty space; in switch view every drag turns the camera and
     // never selects the key under the pointer
+    if (ev.button === 0 && currentTab === "xbox" && (BD.padView || MORPH.m > 0.3) && hitCell(ev) != null) { ev.preventDefault(); padShow(false); return; }   // a click on a button: back to mapping
     const look = ev.button === 2 || $("stage").dataset.scene === "macro";
     const cell = look ? null : hitCell(ev);
     if (cell != null) {
@@ -2575,6 +2659,10 @@ function drawKb() {
     const off = k.map >= 0 && cfg && (cfg.mask[k.map >> 3] >> (k.map & 7)) & 1;
     e.empty = !k.idx; e.sel = selected.has(k); e.off = !!off && currentTab === "intent";
     e.socd = k.type === 5 || pairs.some(p => p[0] === k.map || p[1] === k.map); e.ok = false; e.cal = currentTab === "cal" ? calColor(k) : null;
+    // small marks on the cap: RT = Rapid Trigger on, IT = Intent Trigger gates this key right now
+    e.rt = !!(k.idx && k.rt);
+    e.it = !!(k.idx && cfg && cfg.enabled && k.map >= 0 && k.map < 81 && !off && !k.type && (status & 3) === 3 &&
+      (own(k) || (olState && (olState.on === 1 || olState.on === 2 || olState.on === 3) && !(cfg.light & 2))));
     e.r.disabled = !k.idx; e.r.classList.toggle("sel", e.sel); e.r.classList.toggle("empty", !k.idx);
     const nm = keyName(k); if (e.t.textContent !== nm) e.t.textContent = nm;
     const g = GEO[k.r * 6 + k.c], legend = g ? g[2] : nm;
@@ -2606,7 +2694,7 @@ function fxPress(cell, f) {
 }
 function fxClear() {
   for (const c of Object.keys(stageKeys)) { fxKey(+c, 0); fxPress(+c, 0); }
-  FX.shapes = []; FX.mv = {}; FX.ghosts = []; FX.intent = null; FX.demoUm = null; if ($("swdemo")) $("swdemo").textContent = "";
+  FX.shapes = []; FX.mv = {}; FX.ghosts = []; FX.intent = null; FX.demoUm = null; FX.demoMsg = ""; if ($("swdemo")) $("swdemo").textContent = "";
   invalidate();
 }
 const fxEl = (tag, attrs, text) => {
@@ -2691,7 +2779,15 @@ function stageScene() {
   let [scene, lbl] = connected() ? (SCENE[currentTab] || ["home", "SYSTEM"]) : ["home", "OFFLINE · CONNECT TO BEGIN"];
   const macroTab = scene === "macro"; if (macroTab && BD.macroOff) scene = "switch";
   if ($("viewtog")) { $("viewtog").classList.toggle("hide", !macroTab); $("viewtog").textContent = BD.macroOff ? "Switch view" : "Board view"; }
-  MORPH.set(scene === "pad" ? 1 : 0);
+  const padTab = scene === "pad", enter = padTab && BD.lastScene !== "pad"; BD.lastScene = scene;
+  if ($("padview")) { $("padview").classList.toggle("hide", !padTab); padSeg(); }
+  if (!padTab || BD.padView) { clearTimeout(MORPH.iT); MORPH.iT = 0; }
+  if (!padTab) MORPH.view(false);
+  else if (BD.padView) MORPH.view(true);
+  else if (enter && !RMQ.matches) {                         // a preview: the board turns into the pad, then settles back
+    MORPH.preview();
+    MORPH.iT = setTimeout(() => { if (currentTab === "xbox" && !BD.padView) MORPH.set(0); }, 2400); }
+  else if (!enter) { if (MORPH.target && !MORPH.iT) MORPH.set(0); }
   st.dataset.scene = scene; BD.scene = scene; $("stagelbl").textContent = lbl;
   const dk = (connected() ? "on:" : "off:") + currentTab;
   if (dockedFor !== dk) { dockedFor = dk; dockTab(currentTab); }
@@ -2765,27 +2861,53 @@ const FX_ANIM = {
     frame(t, st) { const r = ((t % 2.4) / 2.4) * 460, [cx, cy] = cen(cellOfName("G"));
       st.n.textContent = "SLOT " + (1 + Math.floor(t / 2.4) % 4);
       for (const [c, e] of Object.entries(stageKeys)) { const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy), v = Math.max(0, 1 - Math.abs(d - r) / 45); fxKey(+c, v * 0.55); } }},
-  // intent: the switch shows a fast press, then a slow one, and where each fires
-  intent: {frame(t, st) { const p = t % 4.4, act = 1200, deep = (cfg && cfg.deep_um) || 1000;
-      let um, msg;
-      if (p < 0.25) { um = ease(p / 0.25) * 3000; msg = "FAST · fires at actuation"; }
-      else if (p < 1.2) { um = 3000; msg = "FAST · fires at actuation"; }
-      else if (p < 1.5) { um = (1 - ease((p - 1.2) / 0.3)) * 3000; msg = ""; }
-      else if (p < 3.4) { um = ((p - 1.5) / 1.9) * 2600; msg = "SLOW · waits for the deep point"; }
-      else { um = (1 - ease((p - 3.4) / 0.6)) * 2600; msg = ""; }
+  // intent: a fast press fires at once; then a finger resting on the key hesitates (creeps, stops, creeps, wobbles)
+  // and lets go: nothing is sent; then a slow but deliberate press goes all the way and fires at the deep point
+  intent: {frame(t, st) {
+      const p = t % 8.6, act = 1200, deepUm = Math.max(act, 2000), tremor = Math.sin(t * 23) * 18 + Math.sin(t * 37) * 9;
+      let um, msg, kind;                                     // kind: fast / rest / slow (what the demo is showing)
+      if (p < 0.22) { um = ease(p / 0.22) * 3000; msg = "FAST · fires at actuation"; kind = "fast"; }
+      else if (p < 1.0) { um = 3000; msg = "FAST · fires at actuation"; kind = "fast"; }
+      else if (p < 1.25) { um = (1 - ease((p - 1.0) / 0.25)) * 3000; msg = ""; kind = "fast"; }
+      else if (p < 4.9) {                                   // hesitation: creep, stop, creep, stop, wobble, give up
+        const q = p - 1.25, steps = [[0, 0], [0.5, 380], [1.1, 380], [1.6, 760], [2.3, 760], [2.7, 1050], [3.25, 1050], [3.65, 0]];
+        let i = 0; while (i < steps.length - 2 && steps[i + 1][0] <= q) i++;
+        const [ta, ua] = steps[i], [tb, ub] = steps[i + 1], f = Math.max(0, Math.min(1, (q - ta) / (tb - ta)));
+        um = Math.max(0, ua + (ub - ua) * ease(f) + (q > 0.3 && q < 3.3 ? tremor : 0));
+        msg = q < 3.25 ? (ub === ua ? "RESTING FINGER · hesitates · held, nothing sent" : "RESTING FINGER · creeps down · held") : "LET GO · the PC never saw it";
+        kind = "rest";
+      }
+      else if (p < 5.3) { um = 0; msg = ""; kind = "slow"; }
+      else if (p < 7.6) { um = ease((p - 5.3) / 2.3) * 2600; msg = um < deepUm ? "SLOW BUT MEANT · waits for the deep point" : "SLOW BUT MEANT · fired at the deep point"; kind = "slow"; }
+      else { um = (1 - ease((p - 7.6) / 1.0)) * 2600; msg = ""; kind = "slow"; }
       FX.demoUm = um; $("swdemo").textContent = msg; stageRead();
       const I = FX.intent || (FX.intent = {hist: []}), dt = Math.max(1e-3, t - (I.t ?? t - 0.016)), v = (um - (I.um ?? um)) / 1000 / dt * 8;      // mm/s the demo stands for (it plays 8x slow-motion)
-      I.t = t; I.um = um; I.v = v; I.fast = p < 1.5; I.act = act; I.deep = Math.max(act, 2000);
+      I.t = t; I.um = um; I.v = v; I.fast = kind === "fast"; I.kind = kind; I.msg = msg; I.act = act; I.deep = deepUm;
       I.hist.push(um); if (I.hist.length > 9) I.hist.shift();
       if (v > 0 && um >= (I.fast ? act : I.deep) && !I.fired) { I.fired = t; I.firedFast = I.fast; }
       if (um < 200) I.fired = 0;
       const ik = [...selected][0], ic = ik ? ik.r * 6 + ik.c : W8();
-      fxKey(ic, um / 3400, um >= (p < 1.5 ? act : Math.max(act, 2000)) ? null : "255,46,77"); }},
-  // actuation + RT: the stem chatters up and down, flashes where RT fires and releases
-  keys: {frame(t, st) { const um = 1700 + Math.sin(t * 3.1) * 900 + Math.sin(t * 7.3) * 180, prev = st.prev ?? um;
-      const dir = Math.sign(um - prev); if (dir && dir !== st.dir) { st.flash = t; st.kind = dir > 0 ? "RT ▼ PRESS" : "RT ▲ RELEASE"; } st.dir = dir || st.dir; st.prev = um;
-      FX.demoUm = um; $("swdemo").textContent = t - (st.flash || -9) < 0.35 ? st.kind : ""; stageRead();
-      const k = [...selected][0], c = k ? k.r * 6 + k.c : W8(); fxKey(c, t - (st.flash || -9) < 0.35 ? 1 : 0.3); }},
+      const lit = kind === "fast" ? um >= act : kind === "slow" ? um >= deepUm : false;
+      fxKey(ic, Math.max(0.12, um / 3400), lit ? null : "255,46,77"); }},
+  // actuation + RT: a dive past the actuation point, then rapid taps near the bottom: every turn down fires, every
+  // turn up releases, without ever coming back to the top; then a full release
+  keys: {frame(t, st) {
+      const p = t % 3.2, k = [...selected][0], act = k && k.act ? k.act : 1200, rt = k && k.rtp ? k.rtp : 300;
+      let um;
+      if (p < 0.12) um = ease(p / 0.12) * (act + 700);
+      else if (p < 2.5) { const q = p - 0.12; um = act + 450 + Math.sin(q * 2 * Math.PI * 4.2) * (rt + 140) + Math.sin(q * 31) * 20; }   // ~4 taps a second (the demo plays slower than life)
+      else if (p < 2.75) um = (1 - ease((p - 2.5) / 0.25)) * (act + 450);
+      else um = 0;
+      const prev = st.prev ?? um, dir = um > prev + 2 ? 1 : um < prev - 2 ? -1 : 0;
+      if (dir && dir !== st.dir && um > act * 0.6) { st.flash = t; st.kind = dir > 0 ? "RT ▼ PRESS" : "RT ▲ RELEASE"; if (dir > 0) st.n = (st.n || 0) + 1; }
+      if (p < 0.05) st.n = 0;
+      if (dir) st.dir = dir; st.prev = um;
+      FX.demoUm = um;
+      FX.demoMsg = p >= 2.5 ? "RELEASED · back to the top" : t - (st.flash || -9) < 0.22 ? `${st.kind} · ${st.n || 1}` : p < 0.12 ? "▼ PRESS at actuation" : `RAPID TRIGGER · ${st.n || 1} presses without coming back up`;
+      $("swdemo").textContent = FX.demoMsg;
+      stageRead();
+      const c = k ? k.r * 6 + k.c : W8(), on = st.dir > 0 && um > act * 0.6;
+      fxKey(c, t - (st.flash || -9) < 0.18 ? 1 : on ? 0.55 : 0.12, on ? null : "255,46,77"); }},
   // calibrate: the magnet sweeps top to bottom, the reading counts with it
   cal: {frame(t, st) { const f = (1 - Math.cos(t * 1.4)) / 2, um = f * 3400, k = [...selected][0] || keys.find(x => x.range);
       const top = k && k.range ? k.top : 1000, bot = k && k.range ? k.bottom : 2200, rd = Math.round(top + F(um) / F(3400) * (bot - top));
@@ -2865,11 +2987,12 @@ const FX_ANIM = {
       }
       FX.mv = mv; FX.ghosts = G;
     }},
-  // xbox: the left stick (your Space key) circles, the face buttons tap in turn
+  // xbox: the left stick circles, the face buttons tap in turn (whichever keys sit on them)
   xbox: {frame(t, st) { const g = t * 1.8, x = Math.cos(g), y = Math.sin(g) * Math.cos(t * 0.6), m = MORPH.ease();
-      FX.mv = {23: {dx: x * 9 * m, dy: y * 9 * m}};
-      fxKey(23, 0.25 + 0.35 * Math.hypot(x, y));
-      const fb = ["K", "L", "J", "I"], i = Math.floor(t * 2.2) % 4; fb.forEach((n, j) => fxKey(cellOfName(n), j === i && (t * 2.2 % 1) < 0.35 ? 1 : 0)); }},
+      MORPH.targets(); const S = MORPH.S || [], ls = S[0] != null ? S[0] : 23;   // the caps that sit on the stick and face buttons
+      FX.mv = {[ls]: {dx: x * 9 * m, dy: y * 9 * m}};
+      fxKey(ls, 0.25 + 0.35 * Math.hypot(x, y));
+      const i = Math.floor(t * 2.2) % 4; S.slice(2, 6).forEach((c, j) => fxKey(c, j === i && (t * 2.2 % 1) < 0.35 ? 1 : 0)); }},
   // depth light: random presses light your chosen shape, then fade
   light: {frame(t, st) {                       // point at a key (or select one) to see your shape there; else random presses
       if (typeof lxStudioActive === "function" && lxStudioActive()) return;      // the Lighting Studio paints the board itself
@@ -2944,6 +3067,43 @@ const FX_ANIM = {
         const flagged = k && bad.has(keyName(k)), near = Math.abs(e.y + e.h / 2 - y) < 22;
         fxKey(+c, flagged ? (pulse(t, 0.8, 0.5) ? 0.9 : 0.2) : base + (near ? 0.3 : 0), flagged ? "255,46,77" : null); } }},
   // shortcut: Fn + F pulse together and launch a line to this page
+  // auto switch: the game in front (or a stand-in) hovers over the board, comes apart into its colours, the bits rain
+  // onto the keys and light them, then its name runs across the board and its colours settle in
+  auto: {init(st) {
+      const f = AS.lastApp && AS.lastApp.icon ? AS.lastApp : null;
+      st.icon = fxEl("image", {x: 0, y: 0, width: 150, height: 150, z: 150, opacity: 0});
+      st.name = fxEl("text", {x: 376, y: -26, "text-anchor": "middle", class: "sw-T", style: "font-size:14px;letter-spacing:.16em"});
+      st.bits = []; st.th = null; st.cv = document.createElement("canvas"); st.cv.width = LX.W; st.cv.height = LX.H;
+      st.g = st.cv.getContext("2d", {willReadFrequently: true});
+      const demo = () => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");      // a stand-in icon: a gem
+        const gr = g.createLinearGradient(0, 0, 64, 64); gr.addColorStop(0, "#ff4d6d"); gr.addColorStop(1, "#7a1030");
+        g.fillStyle = gr; g.beginPath(); g.moveTo(32, 4); g.lineTo(60, 26); g.lineTo(32, 60); g.lineTo(4, 26); g.closePath(); g.fill();
+        g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.moveTo(32, 4); g.lineTo(44, 26); g.lineTo(20, 26); g.closePath(); g.fill();
+        return {exe: "YOUR GAME", title: "YOUR GAME", icon: c.toDataURL()}; };
+      lxThemeOf(f || demo()).then(th => { if (!th) return; st.th = th; st.icon.img = th.img; st.icon.setAttribute("x", 376 - 75); st.icon.setAttribute("y", 167 - 75);
+        const c = document.createElement("canvas"); c.width = c.height = 10; const q = c.getContext("2d"); q.drawImage(th.img, 0, 0, 10, 10); const d = q.getImageData(0, 0, 10, 10).data;
+        const cells = Object.keys(stageKeys).map(Number).filter(k => !stageKeys[k].empty);
+        for (let i = 0; i < 100; i++) { if (d[i * 4 + 3] < 120) continue; const k = cells[Math.floor(Math.random() * cells.length)], [tx, ty] = cen(k);
+          st.bits.push({el: fxEl("rect", {x: 0, y: 0, width: 14, height: 14, fill: `rgb(${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]})`, opacity: 0, z: 150}),
+            sx: 376 - 75 + (i % 10) * 15, sy: 167 - 75 + Math.floor(i / 10) * 15, tx: tx - 7, ty: ty - 7, k, rgb: `${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]}`, at: 1.3 + Math.random() * 0.9}); }
+        BD.dirty = true; }); },
+    frame(t, st) {
+      const th = st.th; if (!th) return;
+      const len = 3.2 + (lxTextCols(th.name).length + 16) / LX_INTRO_V + 2.2, e = t % len;
+      st.name.textContent = e < 3.2 ? "" : th.name;
+      st.icon.setAttribute("opacity", e < 0.8 ? ease(e / 0.8) : e < 1.6 ? 1 - ease((e - 1.2) / 0.4) : 0);
+      st.icon.setAttribute("z", 150 + 10 * Math.sin(t * 2));
+      const lit = {};
+      for (const b of st.bits) { const q = Math.max(0, Math.min(1, (e - b.at) / 0.7)), w = q * q;
+        b.el.setAttribute("x", b.sx + (b.tx - b.sx) * w); b.el.setAttribute("y", b.sy + (b.ty - b.sy) * w); b.el.setAttribute("z", 150 + (17 - 150) * w);
+        b.el.setAttribute("opacity", e < 1.1 ? 0 : q >= 1 ? 0 : 0.95);
+        if (q >= 1 && e < 3.4) lit[b.k] = b.rgb; }
+      if (e < 3.2) { for (const c of Object.keys(stageKeys)) fxKey(+c, lit[c] ? Math.max(0.2, 1 - (e - 2.5) * 0.4) : 0, lit[c]); return; }
+      lxThemeIntro(st.g, th, 2.4 + (e - 3.2));                       // the same name run the keyboard plays
+      const d = st.g.getImageData(0, 0, LX.W, LX.H).data;
+      for (const [c, k] of Object.entries(stageKeys)) { if (k.empty) continue;
+        const x = Math.min(LX.W - 1, Math.floor((k.x + k.w / 2) / PW * LX.W)), y = Math.min(LX.H - 1, Math.floor((k.y + k.h / 2) / PH * LX.H)), o = (y * LX.W + x) * 4;
+        const m = Math.max(d[o], d[o + 1], d[o + 2]); fxKey(+c, m / 255, m > 8 ? `${d[o]},${d[o + 1]},${d[o + 2]}` : null); } }},
   shortcut: {init(st) { const [fx, fy] = cen(cellOfName("Fn")), [x, y] = cen(cellOfName("F"));
       st.path = fxEl("path", {d: `M${x} ${y} C ${x + 200} ${y - 160}, 640 -60, 790 -10`, fill: "none", stroke: "#fff", "stroke-width": 1.5, "stroke-dasharray": "6 8"});
       st.lbl = fxEl("text", {x: 560, y: -24, class: "sw-T", style: "font-size:14px"}, "> FN + F OPENS THIS PAGE"); st.fn = cellOfName("Fn"); st.f = cellOfName("F"); },
@@ -2995,21 +3155,27 @@ function intRightShow() {
     const sp = keys.find(k => keyName(k) === "Space"), act = sp && sp.act ? sp.act : 300, gap = Math.max(1, olState.gap || 36);
     const catchBelow = Math.max(0, Math.round((act - cfg.arm) / gap));
     el.className = "intright ok";
-    el.innerHTML = `Right half (${RIGHT_KEYS}): <b>Intent active, coarse mode</b>. The second chip sends ${olState.rate} readings/s (one every ~${Math.round(gap)} ms), so there Intent holds the slow presses it sees on their way down and lets quick ones go at once. With Space's actuation at ${(act / 1000).toFixed(2)} mm, ${catchBelow >= cfg.speed ? `every slow press (below your ${cfg.speed} mm/s) is held, just like on the left half` : `every press slower than about ${catchBelow} mm/s is held (the left half: below ${cfg.speed} mm/s)${catchBelow < 12 ? `; a deeper actuation on Space (0.6 to 0.8 mm) catches more` : ""}`}. ${olState.held} held there since plug-in.`;
+    const auto3 = (kbBuild || 0) >= 46 ? " It switches to full Intent by itself if a moving key turns out to get readings quickly (it checks as you type)." : "";
+    el.innerHTML = `Right half (${RIGHT_KEYS}): <b>Intent active, coarse mode</b>. The second chip sends ${olState.rate} readings/s (one every ~${Math.round(gap)} ms), so there Intent holds the slow presses it sees on their way down and lets quick ones go at once. With Space's actuation at ${(act / 1000).toFixed(2)} mm, ${catchBelow >= cfg.speed ? `every slow press (below your ${cfg.speed} mm/s) is held, just like on the left half` : `every press slower than about ${catchBelow} mm/s is held (the left half: below ${cfg.speed} mm/s)${catchBelow < 12 ? `; a deeper actuation on Space (0.6 to 0.8 mm) catches more` : ""}`}. ${olState.held} held there since plug-in.${auto3}`;
     return;
   }
+  if (olState.on === 3) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): <b>Intent active, like the left half</b> · a moving key gets a reading every ~${(olState.mv || 0).toFixed(1)} ms · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
   if (olState.on === 1) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): Intent active · ${olState.rate.toLocaleString()} readings/s · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
   el.className = "intright warn";
-  el.innerHTML = `<b>Intent is paused on the right half</b> (${RIGHT_KEYS}). The second chip is sending ${olState.rate.toLocaleString()} readings/s with gaps up to ${olState.gap.toFixed(0)} ms; Intent needs 400/s and gaps under 25 ms to time a press there, so those keys fire like a stock keyboard.${(kbBuild || 0) < 45 ? " Firmware build 45 adds a coarse mode that works with slower streams: flash it on the App &amp; Updates tab." : " That's too slow even for the coarse mode (it needs 10 readings/s and gaps under 150 ms)."}`;
+  el.innerHTML = `<b>Intent is paused on the right half</b> (${RIGHT_KEYS}). The second chip is sending ${olState.rate.toLocaleString()} readings/s with gaps up to ${olState.gap.toFixed(0)} ms; Intent needs 400/s and gaps under 25 ms to time a press there, so those keys fire like a stock keyboard.${(kbBuild || 0) < 46 ? " Firmware build 46 works with slower streams (and runs full Intent when the keys you move get fast readings): flash it on the App &amp; Updates tab." : " That's too slow even for the coarse mode (it needs 10 readings/s and gaps under 150 ms)."}`;
 }
 async function readLink() {
   if (!(status & ST_FILTER)) { rightLive = false; return; }
   try {
     const b = await readMem(FILT + 344, 20);
+    const prevOn = olState ? olState.on : -1;
     olState = {rate: u16(b, 8), gap: u16(b, 10) / 10, on: b[14], held: (b[16] | b[17] << 8 | b[18] << 16 | b[19] << 24) >>> 0};
-    rightLive = olState.on === 1 && !(cfg && cfg.light & 2);     // 2 = coarse mode: Intent only, no live depth
+    if (prevOn !== olState.on && keys.length) drawKb();          // the IT marks on the right half follow the link
+    if (olState.on === 3 || olState.on === 2) try { const v = await readMem(0x2001BB00 + 496, 6); olState.mv = u16(v, 0) / 10; olState.fast = u16(v, 2); } catch (e) {}
+    rightLive = (olState.on === 1 || olState.on === 3) && !(cfg && cfg.light & 2);   // 3 = live: moving keys update fast (build 46); 2 = coarse: Intent only
     const txt = cfg && cfg.light & 2 ? "Switched off: the right half behaves like a stock keyboard." :
       olState.on === 1 ? `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · on. Right-half presses held back by Intent since plug-in: ${olState.held}.` :
+      olState.on === 3 ? `Link: resting keys ${olState.rate} readings / s, a moving key every ~${(olState.mv || 0).toFixed(1)} ms · on. Right-half presses held back by Intent since plug-in: ${olState.held}.` :
       olState.on === 2 ? `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · coarse: Intent holds slow presses there, the live view and depth light stay off. Held since plug-in: ${olState.held}.` :
       `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · too slow or uneven, so the right half keeps normal behaviour.`;
     if ($("olinfo")) $("olinfo").textContent = txt;
@@ -3943,6 +4109,10 @@ const LX_TYPES = {
       ["speed", "Speed (keys per second)", "range", 0, 30, 0.5], ["top", "Position", "select", [["1", "Number row to bottom"], ["0", "F-row to bottom row"]]], ["bg", "Background", "color"], ["bgon", "Fill background", "check"]],
     def: {text: "HELLO VALORANT", font: "pixel", fill: "solid", color: "#ffffff", c2: "#ff3060", speed: 8, top: "1", bg: "#000000", bgon: false},
     draw(g, L, t) { lxDrawText(g, L, String(L.text || ""), t); }},
+  theme: {name: "Game theme (from its icon)", props: [["title", "Name", "text"], ["c1", "Colour 1", "color"], ["c2", "Colour 2", "color"], ["c3", "Colour 3", "color"],
+      ["speed", "Movement", "range", 0, 3, 0.05], ["low", "Darkest", "range", 0, 1, 0.01]],
+    def: {title: "", c1: "#ff2e4d", c2: "#ff8a5c", c3: "#3a1020", speed: 0.6, low: 0.35},
+    draw(g, L, t) { lxThemeFlow(g, [L.c1, L.c2, L.c3].map(lxHex), t * L.speed, L.low); }},
   clock: {name: "Clock", props: [["h24", "24-hour", "check"], ["secs", "Show seconds (scrolls)", "check"], ["fill", "Colour", "select", [["solid", "One colour"], ["rainbow", "Rainbow"], ["gradient", "Two-colour gradient"]]],
       ["color", "Colour", "color"], ["c2", "Second colour", "color"], ["blink", "Blinking colon", "check"], ["speed", "Scroll speed", "range", 2, 20, 0.5]],
     def: {h24: true, secs: false, fill: "solid", color: "#ffd166", c2: "#ef476f", blink: true, speed: 8},
@@ -4026,6 +4196,71 @@ function lxDrawText(g, L, text, t) {
   // scrolling: enters on the right, leaves on the left; speed 0 = still, centred
   const off = L.speed > 0 ? (t * L.speed) % (n + 16) - 16 : -(16 - n) / 2;
   lxPixelText(g, cols, off, top, x => colorAt(x));
+}
+// ---- a game's own theme: the colours of its icon flow over the board; when Auto Switch picks the game, the icon
+// lands on the keys, dissolves into those colours and the game's name runs across once
+function lxThemeFlow(g, P, T, low) {
+  lxShade(g, (x, y) => { const v = Math.sin(x * 0.045 + T) + Math.sin(y * 0.11 + T * 1.3) + Math.sin((x + y * 2.2) * 0.03 + T * 0.7);
+    let u = (v / 6 + 0.5 + T * 0.03) % 1; if (u < 0) u++; u *= P.length;
+    const i = Math.floor(u) % P.length, j = (i + 1) % P.length, w = u - Math.floor(u), s = w * w * (3 - 2 * w);
+    const k = low + (1 - low) * (0.5 + 0.5 * Math.sin(x * 0.02 - T * 0.9 + y * 0.05));
+    return [0, 1, 2].map(c => (P[i][c] + (P[j][c] - P[i][c]) * s) * k); });
+}
+const lxHexOf = c => "#" + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+// the name to show: the window title when it reads like a name, else the program name without the engine's suffixes
+function asGameName(f) {
+  const t = String(f && f.title || "").replace(/\s+/g, " ").trim();
+  if (t.length >= 2 && t.length <= 28 && /[a-z]{2}/i.test(t) && !/[\\/]|https?:/i.test(t)) return t.toUpperCase();
+  return String(f && f.exe || "GAME").replace(/(-win64|-win32)?(-shipping)?$/i, "").replace(/[_-]+/g, " ").trim().toUpperCase().slice(0, 28) || "GAME";
+}
+const LX_THEMES = new Map();
+async function lxThemeOf(f) {                     // -> {name, pal: [[r,g,b] x3], img} from the program's icon
+  if (!f || !f.icon) return null;
+  const name = asGameName(f), key = f.icon.length + ":" + f.icon.slice(-48);
+  let th = LX_THEMES.get(key);
+  if (!th) {
+    const img = new Image(); img.src = f.icon; try { await img.decode(); } catch (e) { return null; }
+    const N = 24, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(img, 0, 0, N, N);
+    const d = g.getImageData(0, 0, N, N).data, bins = Array.from({length: 12}, () => [0, 0, 0, 0]); let any = 0;
+    for (let o = 0; o < d.length; o += 4) { if (d[o + 3] < 140) continue; any++;
+      const [h, sa, v] = lxHsvOf(d[o], d[o + 1], d[o + 2]); if (sa < 0.28 || v < 0.22) continue;
+      const w = sa * v, b = bins[Math.floor(h * 12) % 12]; b[0] += w; b[1] += d[o] * w; b[2] += d[o + 1] * w; b[3] += d[o + 2] * w; }
+    let top = bins.map((b, i) => ({i, w: b[0], c: b[0] ? [b[1] / b[0], b[2] / b[0], b[3] / b[0]] : null})).filter(b => b.c && b.w > any * 0.02).sort((a, b) => b.w - a.w);
+    top = top.filter(b => b.w >= top[0].w * 0.12).slice(0, 3);
+    const led = c => { const [h, sa] = lxHsvOf(...c); return lxHsv(h, Math.max(0.6, Math.min(1, sa * 1.15)), 1); };   // LEDs: full brightness, rich colour
+    let pal = top.map(b => led(b.c));
+    if (!pal.length) pal = [[235, 235, 245], [140, 150, 255], [40, 40, 70]];                     // a grey icon: cool white
+    else if (pal.length === 1) { const [h] = lxHsvOf(...pal[0]); pal.push(lxHsv(h + 0.06, 0.55, 1), lxHsv(h - 0.03, 1, 0.35)); }
+    else if (pal.length === 2) { const [h] = lxHsvOf(...pal[0]); pal.push(lxHsv(h, 1, 0.3)); }
+    th = {pal, img}; LX_THEMES.set(key, th);
+  }
+  return {name, pal: th.pal, img: th.img};
+}
+const LX_INTRO_V = 11;                            // name: keys per second
+const lxIntroLen = th => 2.4 + (lxTextCols(th.name).length + 16) / LX_INTRO_V + 0.7;
+function lxThemeIntro(g, th, e) {                 // e: seconds since it started
+  const P = th.pal, ic = th._px || (th._px = (() => {           // the icon as 12 x 12 points: [x, y, r, g, b, dir, speed]
+    const c = document.createElement("canvas"); c.width = c.height = 12; const q = c.getContext("2d", {willReadFrequently: true}); q.drawImage(th.img, 0, 0, 12, 12);
+    const d = q.getImageData(0, 0, 12, 12).data, out = [];
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const o = (y * 12 + x) * 4; if (d[o + 3] < 120) continue;
+      out.push([x, y, d[o], d[o + 1], d[o + 2], Math.atan2(y - 5.5, x - 5.5) + (Math.random() - 0.5) * 0.9, 0.6 + Math.random() * 0.8]); }
+    return out; })());
+  g.fillStyle = "#000"; g.fillRect(0, 0, LX.W, LX.H);
+  if (e < 0.9) {                                                 // the icon arrives on the keys
+    const k = ease(e / 0.9), s = 60 * (1.5 - 0.5 * k);
+    g.globalAlpha = k; g.imageSmoothingEnabled = true; g.drawImage(th.img, 80 - s / 2, 30 - s / 2, s, s); g.globalAlpha = 1; return;
+  }
+  if (e < 2.4) {                                                 // ... and comes apart into its colours
+    const q = (e - 0.9) / 1.5, w = ease(q), cell = 5;
+    const R = w * 110; for (let i = 0; i < 3; i++) { const c = P[i % P.length], gr = g.createRadialGradient(80, 30, 0, 80, 30, Math.max(1, R * (1 - i * 0.25)));
+      gr.addColorStop(0, `rgba(${c.map(v => v | 0).join(",")},${(0.55 * w).toFixed(3)})`); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, LX.W, LX.H); }
+    for (const p of ic) { const d = w * 80 * p[6], x = 80 - 30 + p[0] * cell + Math.cos(p[5]) * d, y = 30 - 30 + p[1] * cell + Math.sin(p[5]) * d * 0.45;
+      g.fillStyle = `rgba(${p[2]},${p[3]},${p[4]},${(1 - q * q).toFixed(3)})`; g.fillRect(x, y, cell, cell); }
+    return;
+  }
+  const eb = e - 2.4, D = (lxTextCols(th.name).length + 16) / LX_INTRO_V;
+  lxThemeFlow(g, P, e * 0.6, 0.06); g.fillStyle = "rgba(0,0,0,.7)"; g.fillRect(0, 0, LX.W, LX.H);   // a dim wash of its colours behind the name
+  if (eb < D) lxDrawText(g, {font: "pixel", fill: "gradient", color: lxHexOf(P[0]), c2: lxHexOf(P[1] || P[0]), speed: LX_INTRO_V, top: "1", bgon: false}, th.name, eb);
 }
 // ---- sound: the browser's own analyser (system audio comes with a screen share; no app needed)
 async function lxConnectAudio(src) {
@@ -4585,6 +4820,34 @@ function lxDrawScreen(g, L) {
 // ---- the Intent app (Windows): screen and sound connect by themselves, no picker, no click
 const LX_APP = !!(window.mg75app && window.mg75app.isApp);
 let lxCapBusy = false, lxCapNext = 0, lxIdleSince = 0, lxPicIdle = 0;
+// System sound is captured from the output that was the Windows default when capture started (IEM, speakers ...).
+// Switch outputs (say IEMs -> MR4) and the old capture goes quiet: watch the default output and capture again.
+let lxOutName = null;
+async function lxWatchOutput() {
+  if (LX_APP || !LX.audio || !LX.audio.sys || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;   // the app is told directly (lxAudioFollow)
+  let name = null;
+  try { const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === "audiooutput" && x.deviceId === "default"); name = d ? d.label || "default" : null; } catch (e) { return; }
+  if (name === null) return;
+  if (lxOutName === null) { lxOutName = name; return; }
+  if (name === lxOutName) return;
+  lxOutName = name;
+  msg("lxmsg", `Sound output changed to ${name.replace(/^Default - /, "")}: press "Share screen + sound" again so the lighting hears it.`, "warn");
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => setTimeout(lxWatchOutput, 500));
+// the app is told the Windows default output's id directly (works without device names): capture again on a change
+let lxAudId = null;
+function lxAudioFollow(f) {
+  if (!f || !f.audio) return;
+  if (lxAudId === null) { lxAudId = f.audio; return; }
+  if (f.audio === lxAudId) return;
+  lxAudId = f.audio;
+  if (LX.audio && LX.audio.sys) {
+    try { LX.audio.stream.getAudioTracks().forEach(t => t.stop()); LX.audio.ac.close(); } catch (e) {}
+    LX.audio = null; lxCapNext = 0; lxAutoCapture();
+    msg("lxmsg", "Sound output changed: the lighting now listens to the new one.", "good");
+  }
+}
+setInterval(lxWatchOutput, 3000);
 // screen capture costs CPU while you play: capture only what the effects use. The lamp reads a 24 x 9 colour grid,
 // so 256 x 144 is plenty, and the frame rate is the highest any layer asks for (Gaming mode 10 by default,
 // 0 = no screen at all: sound only). Applied again whenever layers change.
@@ -4677,6 +4940,12 @@ function lxRender(t) {
     lxG.drawImage(lxLay, 0, 0);
   }
   lxG.globalAlpha = 1; lxG.globalCompositeOperation = "source-over";
+  if (LX.intro) {                                       // Auto Switch: the game's intro plays over the new look, then fades into it
+    const I = LX.intro; if (I.t0 == null) I.t0 = t; const e = t - I.t0, len = lxIntroLen(I.th);
+    if (e >= len) LX.intro = null;
+    else { lxLG.clearRect(0, 0, LX.W, LX.H); try { lxThemeIntro(lxLG, I.th, e); } catch (x) {}
+      lxG.globalAlpha = lxClamp((len - e) / 0.7, 0, 1); lxG.drawImage(lxLay, 0, 0); lxG.globalAlpha = 1; }
+  }
   const d = lxG.getImageData(0, 0, LX.W, LX.H).data, now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
   let k = LX.bright / 100;
   if (LX.night.on) { const {from, to} = LX.night, inNight = from > to ? (hr >= from || hr < to) : (hr >= from && hr < to); if (inNight) k *= LX.night.pct / 100; }
@@ -5048,6 +5317,111 @@ function swInit() {
   swRender();
 }
 
+// ================= feature search (sidebar) =================
+// Scroll up at the top of the tab list (or press /) and a search box slides out. It forgives typos: "triger",
+// "rapdi" and "trgiger" all find Rapid Trigger.
+const FS_WORDS = {
+  keys: "rapid trigger rt actuation point sensitivity reset release continuous dynamic deadzone dead zone top bottom travel",
+  intent: "intent trigger hesitation slow press accidental misfire deep point fast press speed velocity right half",
+  socd: "socd snap tap null bind last input wins strafe counter strafe opposite keys",
+  remap: "remap rebind key binding fn layer function layer media keys",
+  adv: "advanced keys mod tap dks dynamic keystroke toggle turbo rapid fire hold tap",
+  xbox: "xbox controller gamepad joystick stick analog lt rt board view controller view apply",
+  light: "lighting rgb led effects studio gaming mode ambient lamp screen colours colors sound music visualizer health bar hud brightness night billboard text",
+  cal: "calibration calibrate sensor noise travel", switches: "switches owlab ti he magnetic hall effect curve",
+  test: "live test depth key tester", health: "key health wear usage heatmap",
+  perf: "performance usb polling rate 8000 8k hz scan rate latency link speed", setups: "my setups profiles save load backup export import",
+  shortcut: "fn shortcut open page from keyboard", auto: "auto switch per game per app program icon theme intro game colours",
+  app: "app updates update firmware flash revert stock irok original older version downgrade"};
+let FS_IDX = null;
+function fsIndex() {
+  if (FS_IDX) return FS_IDX;
+  const out = [], seen = new Set();
+  document.querySelectorAll("#tabs button[data-tab]").forEach(b => {
+    const tab = b.dataset.tab, title = b.dataset.title || b.textContent.replace(/^\d+/, "");
+    out.push({label: title, sub: PSUB[tab] || "", tab, el: null, words: title + " " + (FS_WORDS[tab] || "")});
+    document.querySelectorAll(`section.tab[data-tab="${tab}"] h3`).forEach(h => {
+      const t = h.textContent.trim(), k = tab + "|" + t.toLowerCase(); if (!t || seen.has(k) || t.toLowerCase() === title.toLowerCase()) return; seen.add(k);
+      const panel = h.closest(".panel") || h, lede = panel.querySelector(".lede");
+      out.push({label: t, sub: title, tab, el: panel, words: t + " " + (lede ? lede.textContent.slice(0, 160) : "")});
+    });
+  });
+  out.forEach(e => { e.w = fsWords(e.words); e.lw = fsWords(e.label); });
+  return FS_IDX = out;
+}
+const fsWords = t => String(t).toLowerCase().replace(/&/g, " ").split(/[^a-z0-9]+/).filter(Boolean);
+function fsDist(a, b, max) {                        // Damerau-Levenshtein (a swap of two letters counts once), stops past max
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) { let lo = 1e9;
+    for (let j = 1; j <= b.length; j++) { const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      lo = Math.min(lo, d[i][j]); }
+    if (lo > max) return max + 1; }
+  return d[a.length][b.length];
+}
+function fsTok(q, words) {                          // how well one typed word fits the best word of an entry (0..1)
+  const tol = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0; let best = 0;
+  for (const w of words) {
+    let v = 0;
+    if (w === q) v = 1;
+    else if (q.length >= 2 && w.startsWith(q)) v = 0.9;
+    else if (tol && fsDist(q, w, tol) <= tol) v = 0.72;
+    else if (tol && q.length < w.length && fsDist(q, w.slice(0, q.length), tol) <= tol) v = 0.66;
+    else if (q.length >= 4) { let i = 0; for (const ch of w) if (ch === q[i]) i++; if (i === q.length) v = 0.4; }
+    if (v > best) best = v; if (best === 1) break;
+  }
+  return best;
+}
+function fsSearch(q) {
+  const qs = fsWords(q); if (!qs.length) return [];
+  return fsIndex().map(e => { let sum = 0;
+      for (const t of qs) { const v = Math.max(fsTok(t, e.w), fsTok(t, e.lw) * 1.15); if (!v) return null; sum += v; }
+      return {e, s: sum / qs.length + (e.el ? 0 : 0.05)}; })
+    .filter(Boolean).sort((a, b) => b.s - a.s).slice(0, 7).map(r => r.e);
+}
+const FS = {sel: 0, res: []};
+function fsOpen(focus) { $("fs").classList.add("open"); $("fsq").setAttribute("aria-expanded", "true"); if (focus) setTimeout(() => $("fsq").focus(), 60); }
+function fsClose() { $("fs").classList.remove("open"); $("fsq").value = ""; $("fsres").innerHTML = ""; $("fsq").setAttribute("aria-expanded", "false"); }
+function fsShow() {
+  const q = $("fsq").value.trim(); FS.res = fsSearch(q); FS.sel = 0;
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const hi = t => { const qs = fsWords(q); return esc(t).replace(/[A-Za-z0-9]+/g, w => qs.some(x => fsTok(x, [w.toLowerCase()]) >= 0.66) ? `<mark>${w}</mark>` : w); };
+  $("fsres").innerHTML = !q ? "" : FS.res.length ? FS.res.map((e, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${i === 0}">${hi(e.label)}<small>${esc(e.sub)}</small></button>`).join("")
+    : `<div class="none">Nothing found for “${esc(q)}”.</div>`;
+}
+function fsGo(e) {
+  if (!e) return;
+  const b = document.querySelector(`#tabs button[data-tab="${e.tab}"]`); if (b) b.click();
+  fsClose();
+  if (e.el) setTimeout(() => { e.el.scrollIntoView({behavior: RMQ.matches ? "auto" : "smooth", block: "center"}); e.el.classList.remove("fsflash"); void e.el.offsetWidth; e.el.classList.add("fsflash"); }, 80);
+}
+(function fsInit() {
+  if (!$("fs")) return;
+  const side = document.querySelector(".side");
+  side.addEventListener("wheel", ev => { if (ev.deltaY < -4 && side.scrollTop <= 0 && !$("fs").classList.contains("open")) fsOpen(false);
+    else if (ev.deltaY > 8 && $("fs").classList.contains("open") && !$("fsq").value && document.activeElement !== $("fsq")) fsClose(); }, {passive: true});
+  let ty = null;                                      // touch: pull down at the top
+  side.addEventListener("touchstart", ev => { ty = side.scrollTop <= 0 ? ev.touches[0].clientY : null; }, {passive: true});
+  side.addEventListener("touchmove", ev => { if (ty != null && ev.touches[0].clientY - ty > 40) { fsOpen(false); ty = null; } }, {passive: true});
+  $("fshint").onclick = () => fsOpen(true);
+  $("fsq").addEventListener("input", fsShow);
+  $("fsq").addEventListener("keydown", ev => {
+    const n = FS.res.length, mv = d => { FS.sel = (FS.sel + d + n) % n; $("fsres").querySelectorAll("button").forEach((x, i) => x.setAttribute("aria-selected", String(i === FS.sel))); };
+    if (ev.key === "ArrowDown" && n) { ev.preventDefault(); mv(1); }
+    else if (ev.key === "ArrowUp" && n) { ev.preventDefault(); mv(-1); }
+    else if (ev.key === "Enter") { ev.preventDefault(); fsGo(FS.res[FS.sel]); }
+    else if (ev.key === "Escape") { fsClose(); $("fsq").blur(); }
+  });
+  $("fsq").addEventListener("blur", () => setTimeout(() => { if (!$("fsq").value && document.activeElement !== $("fsq")) fsClose(); }, 200));
+  $("fsres").addEventListener("mousedown", ev => { const b = ev.target.closest("button[data-i]"); if (b) { ev.preventDefault(); fsGo(FS.res[+b.dataset.i]); } });
+  document.addEventListener("keydown", ev => {
+    const t = ev.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+    if ((ev.key === "/" && !typing && !ev.ctrlKey && !ev.metaKey) || ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k")) { ev.preventDefault(); fsOpen(true); }
+  });
+})();
 // ================= Auto Switch =================
 // Follows the window in front (Intent app: Windows tells it the program, its title and whether it is
 // fullscreen) and switches the lighting look - and, if you want, the keyboard profile (Fn + 1..4) - by rules,
@@ -5057,6 +5431,7 @@ const AS_NOT_GAMES = ["explorer", "searchhost", "shellexperiencehost", "startmen
   "mg75 studio", "electron", "obs64", "discord", "steamwebhelper", "vlc", "mpc-hc64", "potplayermini64", ...AS_BROWSERS];
 const AS_LOOKS = {                                   // built-in looks (saved looks from the Lighting tab can be used too)
   "builtin:comp": {name: "Gaming · competitive (Valorant)", make: () => [lxNew("game", {name: "Gaming mode", profile: "competitive", scr: "off", amb: LX_GPROF.competitive.amb, sat: LX_GPROF.competitive.sat})]},
+  "builtin:icon": {name: "The game's own colours (from its icon)", make: th => [lxNew("theme", th ? {name: "Theme · " + th.name.slice(0, 20), title: th.name, c1: lxHexOf(th.pal[0]), c2: lxHexOf(th.pal[1]), c3: lxHexOf(th.pal[2])} : {name: "Game theme"})]},
   "builtin:cine": {name: "Gaming · cinematic (AAA)", make: () => [lxNew("game", {name: "Gaming mode", profile: "cinematic"})]},
   "builtin:music": {name: "Music visualizer", make: () => [lxNew("solid", {color: "#05010d", name: "Background"}), lxNew("audio", {name: "Spectrum", src: "system"})]},
   "builtin:screen": {name: "Follow my screen", make: () => [lxNew("screen", {name: "Screen", mode: "edges"})]},
@@ -5068,11 +5443,11 @@ const AS_LOOKS = {                                   // built-in looks (saved lo
 const AS_DEFAULT = () => [
   {id: "r1", on: true, name: "Valorant", exe: "VALORANT-Win64-Shipping", title: "", game: false, look: "builtin:comp", profile: 0},
   {id: "r2", on: true, name: "Music and video", exe: "Spotify, AppleMusic, TIDAL, MusicBee, foobar2000, Deezer", title: "YouTube, Spotify, SoundCloud, Twitch, Netflix, Apple Music", game: false, look: "builtin:music", profile: 0},
-  {id: "r3", on: true, name: "Fullscreen games (AAA)", exe: "", title: "", game: true, look: "builtin:cine", profile: 0},
+  {id: "r3", on: true, name: "Fullscreen games (AAA)", exe: "", title: "", game: true, look: "builtin:icon", profile: 0},
   {id: "r4", on: true, name: "Everything else", exe: "*", title: "", game: false, look: "mine", profile: 0},
 ];
-const AS = {on: false, rules: AS_DEFAULT(), cur: null, focus: null, pend: null, timer: 0, manual: null, lastApp: null};
-function asSave() { try { localStorage.setItem("mg75-auto", JSON.stringify({v: 2, on: AS.on, rules: AS.rules, manual: AS.manual})); } catch (e) {} }
+const AS = {on: false, rules: AS_DEFAULT(), cur: null, focus: null, pend: null, timer: 0, manual: null, lastApp: null, intro: true};
+function asSave() { try { localStorage.setItem("mg75-auto", JSON.stringify({v: 3, on: AS.on, rules: AS.rules, manual: AS.manual, intro: AS.intro})); } catch (e) {} }
 const asList = v => String(v || "").split(",").map(x => x.trim().toLowerCase().replace(/\.exe$/, "")).filter(Boolean);
 function asIsGame(f) { const e = (f.exe || "").toLowerCase(); return !!f.fullscreen && !!e && !AS_NOT_GAMES.includes(e); }
 function asMatch(r, f) {
@@ -5099,16 +5474,20 @@ async function asApply(r) {
   const prev = AS.rules.find(x => x.id === AS.cur);
   if (!prev || prev.look === "mine") AS.manual = asSnap();     // leaving your own studio: remember it as it is now
   AS.cur = r.id; AS.pend = null;
-  const L = AS_LOOKS[r.look];
+  const L = AS_LOOKS[r.look], f = AS.focus;
+  const wantIntro = AS.intro && f && asIsGame(f) && r.look !== "own" && !asList(r.exe).includes("*");   // games only, not the catch-all
+  const th = f && f.icon && (wantIntro || r.look === "builtin:icon") ? await lxThemeOf(f).catch(() => null) : null;
+  if (AS.cur !== r.id) return;                                  // another window took over while the icon was read
   if (r.look === "mine") { if (AS.manual) { LX.layers = JSON.parse(JSON.stringify(AS.manual.layers)); LX.sel = null; LX.on = AS.manual.on; if (!LX.on) lxStop(); for (const x of LX.layers) if (x.type === "media") lxGet(x.id).then(bl => bl && lxLoadMedia(x, bl)); } }
   else if (r.look === "own" || (L && !L.make)) { LX.on = false; lxStop(); }
-  else if (L) { const hud = LX.layers.filter(x => x.type === "hud" && x.rect); LX.layers = []; LX.sel = null; L.make(); LX.layers.push(...hud); LX.on = true; }   // a picked health bar stays
+  else if (L) { const hud = LX.layers.filter(x => x.type === "hud" && x.rect); LX.layers = []; LX.sel = null; L.make(th); LX.layers.push(...hud); LX.on = true; }   // a picked health bar stays
   else if (r.look && r.look.startsWith("look:")) {
     let looks = {}; try { looks = JSON.parse(localStorage.getItem("mg75-looks") || "{}"); } catch (e) {}
     const l = looks[r.look.slice(5)];
     if (l) { LX.layers = JSON.parse(JSON.stringify(l)); LX.sel = null; LX.on = true; for (const x of LX.layers) if (x.type === "media") lxGet(x.id).then(bl => bl && lxLoadMedia(x, bl)); }
   }
   if ($("lxon")) $("lxon").checked = LX.on;
+  LX.intro = th && wantIntro && LX.on ? {th, t0: null} : null;
   lxSave(); lxRenderList();
   if (r.profile >= 1 && r.profile <= 4 && dev && status & 32 && profile !== r.profile - 1) {
     try { await stockSend([0x51, 0, r.profile - 1]); profile = r.profile - 1; setTimeout(() => { reloadActions().then(loadCal).catch(() => {}); }, 900); } catch (e) {}
@@ -5162,8 +5541,11 @@ function asRender() {
 function asInit() {
   if (!$("asrules")) return;
   try { const s = JSON.parse(localStorage.getItem("mg75-auto") || "null"); if (s) { AS.on = !!s.on; if (Array.isArray(s.rules) && s.rules.length) AS.rules = s.rules; AS.manual = s.manual || null;
-    if (!s.v) for (const r of AS.rules) if (r.id === "r4" && r.exe === "*" && r.look === "own") r.look = "mine"; } } catch (e) {}   // the first default turned the studio off for every other program
+    if (!s.v) for (const r of AS.rules) if (r.id === "r4" && r.exe === "*" && r.look === "own") r.look = "mine";
+    if ((s.v || 0) < 3) for (const r of AS.rules) if (r.id === "r3" && r.game && r.look === "builtin:cine") r.look = "builtin:icon";   // games get their own colours
+    if (s.intro === false) AS.intro = false; } } catch (e) {}   // the first default turned the studio off for every other program
   $("ason").checked = AS.on;
+  if ($("asintro")) { $("asintro").checked = AS.intro; $("asintro").onchange = () => { AS.intro = $("asintro").checked; asSave(); }; }
   $("ason").onchange = () => {
     AS.on = $("ason").checked;
     if (AS.on) { AS.manual = {on: LX.on, layers: LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))}; AS.cur = null; if (AS.focus) asOnFocus(AS.focus); }
@@ -5174,7 +5556,7 @@ function asInit() {
   $("asadd").onclick = () => { AS.rules.splice(Math.max(0, AS.rules.length - 1), 0, {id: "r" + Date.now().toString(36), on: true, name: "New rule", exe: "", title: "", game: false, look: "builtin:cine", profile: 0}); asSave(); asRender(); };
   $("asreset").onclick = () => { AS.rules = AS_DEFAULT(); AS.cur = null; asSave(); asRender(); };
   asRender();
-  if (LX_APP && window.mg75app.onFocus) { window.mg75app.onFocus(asOnFocus); window.mg75app.focusNow().then(f => f && f.exe && asOnFocus(f)).catch(() => {}); }
+  if (LX_APP && window.mg75app.onFocus) { window.mg75app.onFocus(f => { lxAudioFollow(f); asOnFocus(f); }); window.mg75app.focusNow().then(f => f && f.exe && asOnFocus(f)).catch(() => {}); }
 }
 
 // ================= App & updates =================
@@ -5436,12 +5818,23 @@ function upRender() {
       <div class="upstate">${fwState}</div>
       ${fwNew && fw.notes ? `<div class="upnotes">${esc(fw.notes)}</div>` : ""}
       <div class="btns">${fwNew ? `<button id="upfw">Flash keyboard (build ${fw.build})</button>` : ""}${dev && fw && !fwNew ? `<button class="ghost small" id="upfw">Flash build ${fw.build} again</button>` : ""}</div>
-      <p class="label">Takes about a minute. Keep the cable in; your settings, calibration and profiles stay on the keyboard.</p></div>
+      <p class="label">Takes about a minute. Keep the cable in; your settings, calibration and profiles stay on the keyboard.</p>
+      ${u && u.firmwares && u.firmwares.length ? `<details class="upmore"><summary>Other firmware: older Intent builds, IROK's original</summary>
+        ${u.firmwares.map(f => `<div class="uprow"><div><b>${esc(f.name)}</b>${f.kind === "intent" && kbBuild === f.build ? ` <span class="chip">on the keyboard</span>` : f.kind === "stock" && dev && !kbBuild ? ` <span class="chip">on the keyboard</span>` : ""}<div class="label">${esc(f.notes)}</div></div>
+          <button class="ghost small" data-fwid="${esc(f.id)}" ${dev ? "" : "disabled"}>Flash</button></div>`).join("")}</details>` : ""}</div>
   </div>`;
   const c = $("upcheck"); if (c) c.onclick = async () => { c.disabled = true; c.textContent = "Checking…"; try { appUpd = await window.mg75app.checkUpdates(); } catch (e) {} upRender(); };
   const r = $("uprestart"); if (r) r.onclick = () => window.mg75app.restart();
   const a = $("upapp"); if (a) a.onclick = upInstallApp;
-  const f = $("upfw"); if (f) f.onclick = upFlash;
+  const f = $("upfw"); if (f) f.onclick = () => upFlash();
+  el.querySelectorAll("[data-fwid]").forEach(b => b.onclick = () => {
+    const fw = (appUpd.firmwares || []).find(x => x.id === b.dataset.fwid); if (!fw) return;
+    if (fw.kind === "stock") {                     // a real choice: say what it means, then do it on the second press
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Press again to flash IROK's firmware"; b.classList.remove("ghost");
+        msg("upmsg", "IROK's original firmware has no Intent Trigger, Xbox controller, lighting studio, switch profiles or right-half features: they stop working until you flash Intent again, the same way.", "warn"); return; }
+    }
+    upFlash(fw);
+  });
 }
 async function upInstallApp() {
   ufxOpen("app"); UFX.text = "Preparing";
@@ -5450,17 +5843,17 @@ async function upInstallApp() {
   if (res && res.ok) ufxFinish(true, `Intent ${appUpd && appUpd.latest ? appUpd.latest.core : ""} installed`, res.pageOnly ? "Reloading the page…" : "Restarting Intent…");
   else ufxFinish(false, "Update stopped", (res && res.error ? res.error + ". " : "") + "Nothing was changed: the current version keeps running.", [["Close", ufxClose], ["Try again", () => { ufxClose(); upInstallApp(); }]]);
 }
-async function upFlash() {
-  const want = appUpd && appUpd.firmware && appUpd.firmware.build;
+async function upFlash(fw) {                    // fw: an entry of appUpd.firmwares, or nothing = the newest Intent
+  const want = fw ? fw.build : appUpd && appUpd.firmware && appUpd.firmware.build, stock = !!(fw && fw.kind === "stock");
   ufxOpen("fw"); UFX.text = "Getting ready"; UFX.sub = "Keep the keyboard plugged in until this says it's done.";
   const wasOn = LX.on; fwUpdating = Date.now(); LX.on = false; lxStop(); await sleep(300);
   try { if (dev && dev.opened) await dev.close(); } catch (e) {}
   dev = null; document.body.classList.remove("live");
-  const res = await window.mg75app.flashKeyboard();
+  const res = await window.mg75app.flashKeyboard(fw ? fw.id : undefined);
   if (!res || (!res.ok && !res.unknown)) {                  // the updater itself reported an error
     fwUpdating = 0; LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;
     ufxFinish(false, "Flashing stopped", `${res && res.error ? res.error + ". " : ""}The keyboard is safe: its update mode lives in a part of the chip that flashing never touches. If it doesn't type now, it's waiting in update mode: press Try again.`,
-      [["Try again", () => { ufxClose(); upFlash(); }], ["Close", () => { ufxClose(); connect(true); }]]);
+      [["Try again", () => { ufxClose(); upFlash(fw); }], ["Close", () => { ufxClose(); connect(true); }]]);
     return;
   }
   // done, or the updater closed before its last message could be read: either way the keyboard has the final word
@@ -5471,13 +5864,13 @@ async function upFlash() {
   fwUpdating = 0;
   if (back) { await sleep(600); await readBuild(); }
   LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;          // the studio comes back as it was
-  const newOk = back && (!want || kbBuild === want);
-  if (newOk) ufxFinish(true, `Keyboard updated: build ${kbBuild}`, "Checked: the keyboard is running the new firmware. Your settings stayed.", [["Done", () => { ufxClose(); upRender(); }]]);
+  const newOk = back && (stock ? !kbBuild : !want || kbBuild === want);
+  if (newOk) ufxFinish(true, stock ? "IROK's original firmware is back" : `Keyboard updated: build ${kbBuild}`, stock ? "Checked: the keyboard runs IROK's firmware. Flash Intent from this tab whenever you want it back." : "Checked: the keyboard is running the new firmware. Your settings stayed.", [["Done", () => { ufxClose(); upRender(); }]]);
   else if (!back) ufxFinish(false, "The keyboard didn't come back", "Unplug it and plug it back in. If it doesn't type, it's waiting in update mode: press Try again.",
-    [["Try again", () => { ufxClose(); upFlash(); }], ["Close", ufxClose]]);
+    [["Try again", () => { ufxClose(); upFlash(fw); }], ["Close", ufxClose]]);
   else ufxFinish(false, res.ok ? `Flashed, but the keyboard reports build ${kbBuild || "older than 44"}` : `Not flashed: the keyboard still runs build ${kbBuild || "older than 44"}`,
     res.ok ? "Try flashing once more." : "The updater closed before it finished. Press Try again and leave its window alone until this screen says it's done.",
-    [["Try again", () => { ufxClose(); upFlash(); }], ["Close", () => { ufxClose(); upRender(); }]]);
+    [["Try again", () => { ufxClose(); upFlash(fw); }], ["Close", () => { ufxClose(); upRender(); }]]);
 }
 function upInit() {
   if (!$("upbody")) return;

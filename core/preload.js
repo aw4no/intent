@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld("mg75app", {
   info: () => ipcRenderer.invoke("app:info"),
   checkUpdates: () => ipcRenderer.invoke("upd:check"),
   installApp: () => ipcRenderer.invoke("upd:install"),
-  flashKeyboard: () => ipcRenderer.invoke("upd:flash"),
+  flashKeyboard: id => ipcRenderer.invoke("upd:flash", id),
   onProgress: cb => on("upd:progress", cb),
   onOpen: cb => on("upd:open", cb),
   restart: () => ipcRenderer.invoke("app:restart"),

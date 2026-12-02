@@ -95,6 +95,9 @@ module.exports = function start(ctx) {
       const m = JSON.parse((await get("update.json")).toString("utf8"));
       upd.latest = m; upd.checked = Date.now();
       upd.firmware = m.firmware && m.firmware.file && m.firmware.sha256 ? {build: m.firmware.build, notes: m.firmware.notes || "", size: m.firmware.size || 0} : null;
+      // every firmware you can put on the keyboard: the newest Intent, older Intent builds, IROK's original
+      upd.firmwares = (Array.isArray(m.firmwares) ? m.firmwares : []).filter(f => f && f.id && f.file && f.sha256)
+        .map(f => ({id: f.id, name: f.name || f.id, kind: f.kind || "intent", build: f.build || 0, notes: f.notes || "", size: f.size || 0}));
       const inst = installedCore();
       upd.appNew = !!(m.core && m.files && newer(m.core, running.core) && !(inst && !newer(m.core, inst)));
       if (inst && newer(inst, running.core) && !upd.appNew) state("ready", {restart: true});      // installed, waiting for a restart
@@ -232,13 +235,16 @@ while (((Get-Date) - $t0).TotalMinutes -lt 8) {
   Start-Sleep -Milliseconds 100
 }
 Say @{stage='timeout'}`;
-  async function flash() {
-    const fwm = upd.latest && upd.latest.firmware; if (!fwm || !fwm.file) return {ok: false, error: "no firmware in the update"};
-    const fp = path.join(ud, "firmware", `Intent-firmware-build${fwm.build}.exe`);
+  async function flash(id) {
+    const list = (upd.latest && upd.latest.firmwares) || [];
+    const fwm = id ? list.find(f => f.id === id) : upd.latest && upd.latest.firmware;
+    if (!fwm || !fwm.file || !fwm.sha256) return {ok: false, error: id ? "that firmware isn't in the update list" : "no firmware in the update"};
+    const fp = path.join(ud, "firmware", (fwm.kind === "stock" ? "IROK-original" : `Intent-firmware-build${fwm.build}`) + "-" + fwm.sha256.slice(0, 8) + ".exe");
     let have = false; try { have = sha(fs.readFileSync(fp)) === fwm.sha256; } catch (e) {}
     if (!have) {
-      progress({kind: "fw", phase: "download", p: 0, text: `Downloading firmware build ${fwm.build}`});
-      const b = await get(fwm.file, got => progress({kind: "fw", phase: "download", p: fwm.size ? Math.min(1, got / fwm.size) : 0.5, text: `Downloading firmware build ${fwm.build}`}));
+      const what = fwm.kind === "stock" ? "IROK's original firmware" : `firmware build ${fwm.build}`;
+      progress({kind: "fw", phase: "download", p: 0, text: `Downloading ${what}`});
+      const b = await get(fwm.file, got => progress({kind: "fw", phase: "download", p: fwm.size ? Math.min(1, got / fwm.size) : 0.5, text: `Downloading ${what}`}));
       if (sha(b) !== fwm.sha256) throw new Error("the firmware download arrived damaged (checksum)");
       fs.mkdirSync(path.dirname(fp), {recursive: true}); fs.writeFileSync(fp, b);
     }
@@ -284,7 +290,7 @@ Say @{stage='timeout'}`;
     progress({kind: "fw", phase: "done", p: 1, text: "Download and CRC Verify succeed!"});
     return {ok: true};
   }
-  function guarded(fn) { return async () => { if (busy) return {ok: false, error: "an update is already running"}; busy = fn().catch(e => { progress({kind: fn === flash ? "fw" : "app", phase: "error", text: e.message}); return {ok: false, error: e.message}; }).finally(() => { busy = null; }); return busy; }; }
+  function guarded(fn) { return async (...a) => { if (busy) return {ok: false, error: "an update is already running"}; busy = fn(...a).catch(e => { progress({kind: fn === flash ? "fw" : "app", phase: "error", text: e.message}); return {ok: false, error: e.message}; }).finally(() => { busy = null; }); return busy; }; }
   const doInstall = guarded(installApp), doFlash = guarded(flash);
 
   // ---------------- focused app (Auto Switch) ----------------
@@ -301,18 +307,29 @@ public static class MgFg {
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+ // the default sound output (what "system sound" means right now): Windows' own device id
+ [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDevEnumCom {}
+ [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface IMMDevEnum { int EnumAudioEndpoints(); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDev dev); }
+ [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface IMMDev { int Activate(); int OpenPropertyStore(); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
+ public static string DefOut() {
+  try { IMMDevEnum e = (IMMDevEnum)(new MMDevEnumCom()); IMMDev d; if (e.GetDefaultAudioEndpoint(0, 0, out d) != 0 || d == null) return ""; string id; d.GetId(out id); return id ?? ""; }
+  catch { return ""; }
+ }
 }
 '@
-$last=''; $lastH=[IntPtr]::Zero; $name=''
+$last=''; $lastH=[IntPtr]::Zero; $name=''; $exePath=''; $aud=''; $n=0
 while ($true) {
+  if (($n % 3) -eq 0) { $aud=[MgFg]::DefOut() }; $n++
   $h=[MgFg]::GetForegroundWindow()
   if ($h -ne [IntPtr]::Zero) {
-    if ($h -ne $lastH) { $procId=0; [void][MgFg]::GetWindowThreadProcessId($h,[ref]$procId); $name=''; try { $name=(Get-Process -Id $procId).ProcessName } catch {}; $lastH=$h }
+    if ($h -ne $lastH) { $procId=0; [void][MgFg]::GetWindowThreadProcessId($h,[ref]$procId); $name=''; $exePath=''; try { $pr=Get-Process -Id $procId; $name=$pr.ProcessName; $exePath=$pr.Path } catch {}; $lastH=$h }
     $sb=New-Object System.Text.StringBuilder 512; [void][MgFg]::GetWindowText($h,$sb,512)
     $r=New-Object MgFg+RECT; [void][MgFg]::GetWindowRect($h,[ref]$r)
     $b=[System.Windows.Forms.Screen]::FromHandle($h).Bounds
     $full=[int](($r.L -le $b.Left) -and ($r.T -le $b.Top) -and ($r.R -ge $b.Right) -and ($r.B -ge $b.Bottom))
-    $line=$name + [char]9 + $sb.ToString().Replace([string][char]9,' ') + [char]9 + $full
+    $line=$name + [char]9 + $sb.ToString().Replace([string][char]9,' ') + [char]9 + $full + [char]9 + $exePath + [char]9 + $aud
     if ($line -ne $last) { [Console]::Out.WriteLine($line); [Console]::Out.Flush(); $last=$line }
   }
   Start-Sleep -Milliseconds 600
@@ -327,10 +344,19 @@ while ($true) {
     fw.on("error", () => { fw = null; });              // no PowerShell: Auto Switch gets no focus events
     fw.on("exit", () => { fw = null; if (!quitting) { setTimeout(startFocusWatch, fwBackoff); fwBackoff = Math.min(60000, fwBackoff * 2); } });
   }
-  function onFocusLine(l) {
-    const [exe, title, full] = l.split("\t"); if (exe === undefined) return;
+  // each program's own icon (for Auto Switch's "the game's own theme"), read once per program
+  const icons = new Map();
+  async function iconOf(p) {
+    if (!p) return null;
+    if (icons.has(p)) return icons.get(p);
+    let u = null; try { const im = await app.getFileIcon(p, {size: "large"}); u = im && !im.isEmpty() ? im.toDataURL() : null; } catch (e) {}
+    icons.set(p, u); return u;
+  }
+  async function onFocusLine(l) {
+    const [exe, title, full, exePath, audio] = l.split("\t"); if (exe === undefined) return;
     fwBackoff = 2000;
-    focus = {exe: exe || "", title: title || "", fullscreen: full === "1", at: Date.now()};
+    focus = {exe: exe || "", title: title || "", fullscreen: full === "1", path: exePath || "", audio: audio || "", at: Date.now()};
+    focus.icon = await iconOf(focus.path);
     send("focus:changed", focus);
   }
   if (process.env.MG75_FAKE_FOCUS) ipcMain.handle("focus:fake", (e, l) => onFocusLine(l));   // build-machine tests
@@ -360,7 +386,7 @@ while ($true) {
     ipcMain.handle("app:info", () => ({core: upd.core, page: upd.page, upd, focus}));
     ipcMain.handle("upd:check", () => check(true));
     ipcMain.handle("upd:install", () => doInstall());
-    ipcMain.handle("upd:flash", () => doFlash());
+    ipcMain.handle("upd:flash", (e, id) => doFlash(typeof id === "string" ? id : undefined));
     ipcMain.handle("app:restart", () => { quitting = true; app.relaunch(); app.exit(0); });
     ipcMain.handle("focus:now", () => focus);
     if (settings.firstRun) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); settings.firstRun = false; saveSettings(); }
@@ -389,7 +415,10 @@ while ($true) {
         const c = await check(true);
         console.log("SELFTEST-CHECK", JSON.stringify({state: c.state, appNew: c.appNew, latest: c.latest && c.latest.core, fw: c.firmware && c.firmware.build}));
         const fl = await doFlash();
-        console.log("SELFTEST-FLASH", JSON.stringify({ok: fl.ok, error: fl.error, file: fs.existsSync(path.join(ud, "firmware", `Intent-firmware-build${c.firmware.build}.exe`))}));
+        const fwFiles = () => { try { return fs.readdirSync(path.join(ud, "firmware")); } catch (e) { return []; } };
+        console.log("SELFTEST-FLASH", JSON.stringify({ok: fl.ok, error: fl.error, file: fwFiles().some(n => n.startsWith(`Intent-firmware-build${c.firmware.build}-`))}));
+        const st = await doFlash("stock");
+        console.log("SELFTEST-STOCK", JSON.stringify({ok: st.ok, error: st.error, file: fwFiles().some(n => n.startsWith("IROK-original-")), offered: (upd.firmwares || []).map(f => f.id).join(",")}));
         const inst = await doInstall();
         await new Promise(r => setTimeout(r, 4000));
         const now = await win.webContents.executeJavaScript(`({url: location.href, marker: !!document.getElementById("selftest-marker"), studio: !!document.getElementById("lxlayers")})`);
