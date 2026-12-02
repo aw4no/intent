@@ -312,6 +312,11 @@ body:not(.live) .stagebar{display:none}
 #lxprev{width:100%;max-width:960px;aspect-ratio:16/6;display:block;margin-top:14px;background:#050507;border:1px solid var(--line2)}
 .lxq button{margin:0 6px 6px 0}
 .lxprevw{position:relative}
+.savebox{position:relative}
+.savedlist{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:280px;max-width:420px;padding:12px 14px;background:var(--panel,#0b0b0d);border:1px solid var(--line2);box-shadow:0 12px 30px rgb(0 0 0 / 60%);font-size:12.5px;line-height:1.5;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .2s,transform .2s}
+.savedlist.show{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+.savedlist.good{border-color:var(--on)}.savedlist.bad{border-color:var(--bad)}
+.savedlist ul{margin:6px 0 0;padding-left:16px}.savedlist li{margin:2px 0;color:var(--dim)}
 .lxperf{position:absolute;right:10px;bottom:8px;font-size:11px;opacity:.7;font-variant-numeric:tabular-nums;pointer-events:none}
 .lxoff{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:8px 10px 8px 14px;background:rgb(0 0 0 / 82%);border:1px solid var(--warn,#ffb020);color:var(--ink);font-size:12.5px;white-space:nowrap;backdrop-filter:blur(4px)}
 .lxoff.hide{display:none}
@@ -1277,6 +1282,7 @@ function parseStatus(b, keepCfg) {
   const c = b.slice(8, 36);
   if (!keepCfg || !cfg) cfg = {enabled: c[0], ver: c[1], speed: u16(c, 2), deep: u16(c, 4), arm: u16(c, 6), travel: u16(c, 8), span0: u16(c, 10),
          light: c[12], bright: c[13], spread: c[14], curve: c[15], mask: Array.from(c.slice(16, 27)), poll: c[27] || 1};
+  if (!savedCfg && cfg) savedCfg = JSON.parse(JSON.stringify(cfg));    // what the keyboard had when we found it
   const d = b.slice(36, 48);
   if (b[56] !== profile && keys.length) { profile = b[56]; reloadActions().then(loadCal).catch(() => {}); }
   profile = b[56]; if ($("sbprof")) $("sbprof").textContent = "Fn + " + (profile + 1);
@@ -1424,7 +1430,7 @@ async function applyCfg() {
   try {
     const r = await intReq(1, cfgBytes());
     if (r[5] === 1) msg("smsg", "The keyboard refused these values (the top zone must be shallower than the deep point).", "bad");
-    else { parseStatus(r); msg("smsg", "Applied. Press Save to keep it after unplugging.", ""); renderState(); }
+    else { parseStatus(r); msg("smsg", "Applied. Press Save to keep it after unplugging.", ""); renderState(); savePending(); }
   } catch (e) { msg("smsg", e.message, "bad"); }
 }
 for (const k of ["enabled", "speed", "deep", "arm", "travel", "span0", "curve", "light", "bright", "spread", "kfon", "drifton", "lifton", "liftspeed", "righton"]) $(k).addEventListener("input", scheduleApply);
@@ -1448,16 +1454,64 @@ async function liveLift() {
 $("liftuse").onclick = () => { $("liftspeed").value = Math.max(1, Math.min(300, +$("liftuse").dataset.v || 30)); liftLbl(); scheduleApply(); };
 for (const k of ["act", "rtp", "rtr"]) $(k).addEventListener("input", labels);
 $("owlab").onclick = () => { $("travel").value = 3400; $("curve").checked = true; $("span0").value = 1200; scheduleApply(); };
+// ---- what Save to keyboard is about to keep (and then did keep): the Intent settings compared with the last save
+let savedCfg = null;
+function cfgView(c) {                            // every saved setting, as the page names it
+  const on = v => v ? "on" : "off", mmv = v => (v / 1000).toFixed(2) + " mm", lift = liftGet(c);
+  return {
+    "Intent Trigger": on(c.enabled), "Fast above": c.speed + " mm/s", "Slow presses fire at": mmv(c.deep), "Top zone": mmv(c.arm),
+    "Intent on lift": on(c.curve & 8), "Lift counts as fast above": lift ? lift + " mm/s" : "same as press",
+    "Total travel (default switch)": mmv(c.travel), "Scale to each key's calibration": on(c.curve & 1), "Range for uncalibrated keys": String(c.span0),
+    "Kalman smoothing": on(!(c.curve & 2)), "Warm-up compensation": on(!(c.curve & 4)), "Right half live stream": on(!(c.light & 2)),
+    "Glow on key press": on(c.light & 1), "Glow brightness": Math.round(c.bright / 2.55) + " %", "Glow spread": String(c.spread), "Polling": String(c.poll),
+  };
+}
+function cfgChanges(a, b) {                      // -> ["Slow presses fire at: 1.00 mm → 1.40 mm", ...]
+  if (!a || !b) return [];
+  const va = cfgView(a), vb = cfgView(b), out = [];
+  for (const k of Object.keys(vb)) if (va[k] !== vb[k]) out.push(`${k}: ${va[k]} → ${vb[k]}`);
+  const name = i => { const k = keys.find(k => k.map === i); return k ? keyName(k) : "key " + i; }, plus = [], minus = [];
+  for (let i = 0; i < 81; i++) {
+    const B = i >> 3, bit = 1 << (i & 7); if (B === 10 && bit !== 1) continue;            // byte 10 bits 1-7 hold the lift speed
+    const wa = !(a.mask[B] & bit), wb = !(b.mask[B] & bit); if (wa !== wb) (wb ? plus : minus).push(name(i));
+  }
+  const few = l => l.length > 8 ? l.slice(0, 8).join(", ") + ` and ${l.length - 8} more` : l.join(", ");
+  if (plus.length) out.push(`Intent turned on for ${few(plus)}`);
+  if (minus.length) out.push(`Intent turned off for ${few(minus)}`);
+  return out;
+}
+function savePending() {                         // the button shows how many changes aren't on the keyboard yet
+  if (!cfg || !savedCfg) return;
+  readCfgInputs();
+  const ch = cfgChanges(savedCfg, cfg), b = $("save");
+  b.textContent = ch.length ? `Save to keyboard (${ch.length})` : "Save to keyboard";
+  b.title = ch.length ? "Not saved yet:\n" + ch.join("\n") : "Everything is saved on the keyboard.";
+}
+function saveReport(title, lines, kind) {        // a small list under the button: what was saved
+  let el = $("savedlist"); if (!el) { el = document.createElement("div"); el.id = "savedlist"; el.setAttribute("role", "status"); $("save").parentNode.appendChild(el); }
+  el.className = "savedlist " + (kind || "");
+  el.innerHTML = `<b>${title}</b>` + (lines.length ? `<ul>${lines.map(l => `<li>${l.replace(/</g, "&lt;")}</li>`).join("")}</ul>` : "");
+  clearTimeout(el._t); el.classList.add("show"); el._t = setTimeout(() => el.classList.remove("show"), lines.length ? 9000 : 4000);
+  el.onclick = () => el.classList.remove("show");
+}
 $("save").onclick = async () => {
-  try { readCfgInputs(); await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
-    msg("smsg", r[5] === 0 ? "Saved on the keyboard." : "Saving failed. Your settings still work until you unplug.", r[5] === 0 ? "good" : "bad"); parseStatus(r); renderState(); }
+  try {
+    readCfgInputs(); const ch = cfgChanges(savedCfg, cfg);
+    await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
+    if (r[5] === 0) {
+      savedCfg = JSON.parse(JSON.stringify(cfg));
+      msg("smsg", ch.length ? `Saved ${ch.length} change${ch.length > 1 ? "s" : ""} on the keyboard.` : "Saved on the keyboard.", "good");
+      saveReport(ch.length ? "Saved on the keyboard" : "Saved: nothing had changed since the last save", ch, "good");
+    } else { msg("smsg", "Saving failed. Your settings still work until you unplug.", "bad"); saveReport("Not saved", ["The keyboard didn't accept the save. Your changes still work until you unplug: press Save again."], "bad"); }
+    parseStatus(r); renderState(); savePending();
+  }
   catch (e) { msg("smsg", e.message, "bad"); }
 };
 $("relearn").onclick = async () => { await intReq(3); msg("smsg", "Rest points cleared. Let go of all keys for a second.", ""); };
 function setMask(on) {
   for (const k of selected) if (k.map >= 0) { const B = k.map >> 3, bit = 1 << (k.map & 7); cfg.mask[B] = on ? cfg.mask[B] & ~bit : cfg.mask[B] | bit; }
   drawKb(); clearTimeout(applyTimer); applyTimer = setTimeout(async () => {
-    try { const r = await intReq(1, cfgBytes()); parseStatus(r); msg("smsg", "Applied. Press Save to keep it.", ""); drawKb(); } catch (e) { msg("smsg", e.message, "bad"); }
+    try { const r = await intReq(1, cfgBytes()); parseStatus(r); msg("smsg", "Applied. Press Save to keep it.", ""); drawKb(); savePending(); } catch (e) { msg("smsg", e.message, "bad"); }
   }, 50);
 }
 $("maskon").onclick = () => setMask(true); $("maskoff").onclick = () => setMask(false);
