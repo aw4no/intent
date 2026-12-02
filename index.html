@@ -312,6 +312,7 @@ body:not(.live) .stagebar{display:none}
 #lxprev{width:100%;max-width:960px;aspect-ratio:16/6;display:block;margin-top:14px;background:#050507;border:1px solid var(--line2)}
 .lxq button{margin:0 6px 6px 0}
 .lxprevw{position:relative}
+body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !important}
 .savebox{position:relative}
 .savedlist{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:280px;max-width:420px;padding:12px 14px;background:var(--panel,#0b0b0d);border:1px solid var(--line2);box-shadow:0 12px 30px rgb(0 0 0 / 60%);font-size:12.5px;line-height:1.5;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .2s,transform .2s}
 .savedlist.show{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
@@ -2949,13 +2950,20 @@ const FX_ANIM = {
 // one loop draws the board: animation frames at ~30 fps, camera moves, and any change (selection, live travel)
 function fxLoop(ts) {
   FX.raf = 0;
+  if (!pageActive()) { BD.dirty = true; return; }               // in the background (game in front, minimised, other tab): no drawing at all
   const a = FX_ANIM[FX.tab], anim = !!(a && !RMQ.matches && BD.ctx);
   if (anim && ts - FX.last >= (FX.tab === "perf" ? 15 : 33)) {   // perf: every screen refresh (60/144/240 Hz)
     FX.last = ts; a.frame((ts - FX.t0) / 1000, FX.st); BD.dirty = true; }
   render(ts);
   if (anim || camA.from || BD.dirty || MORPH.busy()) FX.raf = requestAnimationFrame(fxLoop);
 }
-function ensureLoop() { if (!FX.raf && typeof requestAnimationFrame === "function") FX.raf = requestAnimationFrame(fxLoop); }
+function ensureLoop() { if (!FX.raf && typeof requestAnimationFrame === "function" && pageActive()) FX.raf = requestAnimationFrame(fxLoop); }
+// in front or not: everything you look at (the 3D board, previews, gauges, live readings) pauses while the page or app
+// isn't the window you're using; only the work you'd notice keeps going: lighting sent to the keyboard, Auto Switch,
+// an update in progress. Coming back resumes it all where it was.
+function pageActive() { return !document.hidden && document.hasFocus(); }
+const onActivity = () => { if (pageActive()) { ensureLoop(); document.body.classList.remove("idle"); } else document.body.classList.add("idle"); };
+window.addEventListener("focus", onActivity); window.addEventListener("blur", onActivity); document.addEventListener("visibilitychange", onActivity);
 function fxStart(tab) {
   if (FX.tab === tab && FX.started) return;
   FX.started = true; fxClear(); FX.tab = tab; FX.t0 = performance.now(); FX.st = {};
@@ -4117,7 +4125,7 @@ function lxDrawGame(g, L, t) {
   if (LX.audio && LX.audio.anT) lxGameAudio(LX.audio, L, P, t, st);
   const M = L.music != null ? +L.music : P.music || 0;
   const S = M > 0 && LX.audio && LX.audio.anT ? scUpdate(LX.audio, st.sc || (st.sc = scNew()), t) : null;
-  if (S && t - (st.scShown || 0) > 0.4) { st.scShown = t; const el = document.getElementById("lxscore"); if (el && LX.sel === L.id) el.innerHTML = scReadout(L); }
+  if (S && t - (st.scShown || 0) > 0.4 && pageActive()) { st.scShown = t; const el = document.getElementById("lxscore"); if (el && LX.sel === L.id) el.innerHTML = scReadout(L); }
   // sound effects alive right now
   st.fx = st.fx.filter(s => t - s.t0 < (s.kind === "boom" ? 1.6 : s.kind === "shot" ? 0.22 : 0.35)).slice(-12);
   const fx = st.fx.map(s => {
@@ -4461,7 +4469,7 @@ function lxDrawHud(g, L, t) {
     g.fillStyle = `rgba(${Math.round(c[0] * 0.8)},${Math.round(c[1] * 0.15)},${Math.round(c[2] * 0.2)},${(0.55 * p).toFixed(3)})`;
     g.fillRect(0, 0, W, y0); g.fillRect(0, y0 + LX.U, W, LX.H - y0 - LX.U);
   }
-  if (t - st.seen > 0.4) { st.seen = t; const el = document.getElementById("lxhudv"); if (el && LX.sel === L.id) el.textContent = `Reading: ${Math.round(st.v * 100)} %`; }
+  if (t - st.seen > 0.4 && pageActive()) { st.seen = t; const el = document.getElementById("lxhudv"); if (el && LX.sel === L.id) el.textContent = `Reading: ${Math.round(st.v * 100)} %`; }
 }
 // the picker: a still of the screen, drag a box around the bar
 function lxHudPick(L) {
@@ -4552,12 +4560,21 @@ function lxDrawScreen(g, L) {
 }
 // ---- the Intent app (Windows): screen and sound connect by themselves, no picker, no click
 const LX_APP = !!(window.mg75app && window.mg75app.isApp);
-let lxCapBusy = false, lxCapNext = 0;
+let lxCapBusy = false, lxCapNext = 0, lxIdleSince = 0;
+function lxReleaseCapture() {
+  if (LX.cap) LX.cap.stop();
+  if (LX.audio) { LX.audio.stream.getTracks().forEach(t => t.stop()); try { LX.audio.ac.close(); } catch (e) {} LX.audio = null; }
+}
 function lxNeeds() {
   const on = LX.layers.filter(L => L.on);
   return {screen: on.some(L => L.type === "game" || L.type === "screen" || L.type === "hud"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
 }
 async function lxAutoCapture() {
+  if (LX_APP) {                                  // nothing needs the screen or sound for 10 s: let go of them (the app takes them back when needed)
+    const n0 = LX.on ? lxNeeds() : {screen: false, sys: false, mic: false}, idle = !n0.screen && !n0.sys && !n0.mic;
+    if (idle && (LX.cap || LX.audio)) { if (!lxIdleSince) lxIdleSince = performance.now(); else if (performance.now() - lxIdleSince > 10000) { lxReleaseCapture(); lxIdleSince = 0; } }
+    else lxIdleSince = 0;
+  }
   if (!LX_APP || !LX.on || lxCapBusy || performance.now() < lxCapNext) return;
   const n = lxNeeds(), haveSys = LX.audio && LX.audio.sys;
   if (!((n.screen && !LX.cap) || (n.sys && !haveSys) || (n.mic && !LX.audio))) return;
@@ -4655,7 +4672,7 @@ function lxSend() {
 }
 function lxTick() {
   const t = (performance.now() - LX.t0) / 1000;
-  const show = currentTab === "light" && !document.hidden;
+  const show = currentTab === "light" && pageActive();          // the preview only while you're looking
   if (!LX.on && !show) return;
   const t0 = performance.now();
   try { lxRender(t); if (LX.on) lxSend(); if (show) lxPreview(); } catch (e) {}      // one bad frame never stops the studio
@@ -4713,7 +4730,7 @@ function lxOffNote() {                         // say it plainly when what you s
   const r = typeof AS !== "undefined" && AS.on && AS.rules.find(x => x.id === AS.cur);
   $("lxofft").textContent = r && r.look === "own" ? `Preview only: Auto Switch ("${r.name}") gave the keyboard its own lighting.` : fwBusy() ? "Preview only: paused while the keyboard is flashed." : "Preview only: the studio is off, the keyboard shows its own lighting.";
 }
-setInterval(lxOffNote, 500);
+setInterval(() => { if (pageActive()) lxOffNote(); }, 500);
 function lxSave() {
   try { localStorage.setItem("mg75-lighting", JSON.stringify({on: LX.on, fps: LX.fps, bright: LX.bright, gamma: LX.gamma, sharp: LX.sharp, night: LX.night, nextId: LX.nextId,
     layers: LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))})); } catch (e) {}
