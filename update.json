@@ -1,40 +1,50 @@
 {
- "core": "1.1.11",
- "page": 49,
- "notes": "Intent 1.1.11 + firmware build 49: stability. If the keyboard ever hits an internal fault it now restarts itself in about a second instead of freezing with a key repeating, and Intent shows a code to report. The aw4no easter egg now runs on the keyboard itself, so Intent no longer talks to the keyboard in the background.",
+ "core": "1.1.12",
+ "page": 50,
+ "notes": "Intent 1.1.12 + firmware build 50: if a chip's crystal has become slow to start, the keyboard now waits for it instead of running that chip 30 times too slow (a possible cause of a dead right half). The Intent tab checks the link to the second chip when it sends nothing.",
  "files": {
   "core.js": "62fef6431c2a3044de540152032900e9259f22926abd489d491bf3ff07e2e208",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "4cf129b37e6bbaef9c0dd73de68dc5afa7285b3121f10081296f28c45f1f01f5",
+  "index.html": "39496fbd72a04aea09bdfd55b2c0d0c2e0557ee4f45bdb8e55f5ab5015042f84",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "07975141176745066b5cbd952f0d6730ceb8d072f48ea56597b7511498f82169"
+  "version.json": "d58c43ac338300d3990ad1becc8855c6add44da530f71f0e49a22938dc358669"
  },
  "sizes": {
   "core.js": 33243,
   "preload.js": 838,
-  "index.html": 498546,
+  "index.html": 500116,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
  },
  "firmware": {
-  "build": 49,
+  "build": 50,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "a9f62cb70bac6e19d5855f6fae09dedc4b80fe499d3cac5a285e13d018e5b29a",
+  "sha256": "299196348a54047a758b538274dca6166d5f150a968e78c56edb11438a3cbd7e",
   "size": 5323264,
-  "notes": "Build 49: restarts itself after an internal fault instead of freezing (and records where); aw4no easter egg built into the keyboard."
+  "notes": "Build 50: waits up to ~1 s for each chip's crystal (stock gave up after ~12 ms and ran at 8 MHz); link check for the second chip."
  },
  "firmwares": [
   {
+   "id": "intent-50",
+   "name": "Intent build 50 (newest)",
+   "kind": "intent",
+   "build": 50,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "299196348a54047a758b538274dca6166d5f150a968e78c56edb11438a3cbd7e",
+   "size": 5323264,
+   "notes": "Build 50: waits up to ~1 s for each chip's crystal (stock gave up after ~12 ms and ran at 8 MHz); link check for the second chip."
+  },
+  {
    "id": "intent-49",
-   "name": "Intent build 49 (newest)",
+   "name": "Intent build 49",
    "kind": "intent",
    "build": 49,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build49-updater.exe",
    "sha256": "a9f62cb70bac6e19d5855f6fae09dedc4b80fe499d3cac5a285e13d018e5b29a",
    "size": 5323264,
-   "notes": "Build 49: restarts itself after an internal fault instead of freezing (and records where); aw4no easter egg built into the keyboard."
+   "notes": "Build 49: restart instead of freezing."
   },
   {
    "id": "intent-48",
@@ -47,16 +57,6 @@
    "notes": "Build 48: depth glow fix, Owlab curve."
   },
   {
-   "id": "intent-47",
-   "name": "Intent build 47",
-   "kind": "intent",
-   "build": 47,
-   "file": "firmware/Intent-build47-updater.exe",
-   "sha256": "333924cbef323a630dc4557d0305c1e57b41101aeec5fffde5c4f30e0243a4ed",
-   "size": 5323264,
-   "notes": "Build 47: Xbox controller re-detected by Windows."
-  },
-  {
    "id": "intent-46",
    "name": "Intent build 46",
    "kind": "intent",
@@ -64,7 +64,7 @@
    "file": "firmware/Intent-build46-updater.exe",
    "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
    "size": 5323264,
-   "notes": "Build 46: full Intent on the right half when moving keys get fast readings."
+   "notes": "Build 46: full Intent on the right half."
   },
   {
    "id": "intent-45",

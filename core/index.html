@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intent · MG75 V2 · build 49</title>
+<title>Intent · MG75 V2 · build 50</title>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -451,7 +451,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 49</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 50</span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -3159,6 +3159,23 @@ const ST_OR = 64, est = k => !!k && (own(k) || (!!(status & ST_OR) && k.map >= O
 // Intent on the right half (7..=, U..\, J..Enter, M../, Space, Fn, right Ctrl, arrows, the nav keys) needs the
 // second chip's live depth stream: without it those keys fire like a stock keyboard. Say so where it matters.
 const RIGHT_KEYS = "7–=, U–\\, J–Enter, M–/, Space, the right Ctrl and Fn, the arrows and the keys above them";
+// link doctor (build 50+): when the second chip sends nothing, look at the wire itself: does its frame buffer on
+// this chip change, does the DMA that receives it move? Silent = the second chip isn't running its program.
+const LD = {at: 0, busy: false, text: "Checking the link…"};
+function linkDoctor() {
+  if ((kbBuild || 0) < 50) return "Flash build 50 for a link check.";
+  if (!LD.busy && performance.now() - LD.at > 3000) { LD.busy = true; LD.at = performance.now();
+    (async () => { try {
+      const a = await readMem(0x20000E98, 96), da = await readMem(0x40020050, 24); await sleep(300);
+      const b = await readMem(0x20000E98, 96), db = await readMem(0x40020050, 24);
+      const fr = a.some((v, i) => v !== b[i]), dm = da.some((v, i) => v !== db[i]), blank = b.every(v => v === 0) || b.every(v => v === 255);
+      LD.text = fr ? "Link check: data <b>is arriving</b> from the second chip but isn't understood (it may be running at the wrong speed). Tell Claude: \"frames change\"."
+        : dm ? "Link check: the receiver is running but <b>no data arrives</b>. Tell Claude: \"DMA moves, frame still\"."
+        : `Link check: <b>completely silent</b>${blank ? " (empty buffer)" : ""}: the second chip isn't sending at all. Tell Claude: "silent".`;
+    } catch (e) { LD.text = "Link check failed: " + e.message; } finally { LD.busy = false; } })();
+  }
+  return LD.text;
+}
 function intRightShow() {
   const el = $("intright"); if (!el || !cfg) return;
   if (!(status & ST_FILTER) || !olState) { el.className = "intright"; el.textContent = ""; return; }
@@ -3174,6 +3191,7 @@ function intRightShow() {
   if (olState.on === 3) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): <b>Intent active, like the left half</b> · a moving key gets a reading every ~${(olState.mv || 0).toFixed(1)} ms · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
   if (olState.on === 1) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): Intent active · ${olState.rate.toLocaleString()} readings/s · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
   el.className = "intright warn";
+  if (!olState.rate) { el.className = "intright warn"; el.innerHTML = `<b>The second chip sends nothing</b> (${RIGHT_KEYS} don't reach the keyboard). ${linkDoctor()}`; return; }
   el.innerHTML = `<b>Intent is paused on the right half</b> (${RIGHT_KEYS}). The second chip is sending ${olState.rate.toLocaleString()} readings/s with gaps up to ${olState.gap.toFixed(0)} ms; Intent needs 400/s and gaps under 25 ms to time a press there, so those keys fire like a stock keyboard.${(kbBuild || 0) < 46 ? " Firmware build 46 works with slower streams (and runs full Intent when the keys you move get fast readings): flash it on the App &amp; Updates tab." : " That's too slow even for the coarse mode (it needs 10 readings/s and gaps under 150 ms)."}`;
 }
 async function readLink() {
