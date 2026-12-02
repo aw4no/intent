@@ -1,19 +1,19 @@
 {
- "core": "1.1.2",
+ "core": "1.1.3",
  "page": 44,
- "notes": "Intent 1.1.2: the keyboard now shows the studio when you pick a quick start, the preview says plainly when the keyboard is showing its own lighting, Auto Switch's \"Everything else\" brings back your own studio instead of turning it off, the studio comes back after flashing, and Gaming mode renders about 40 % faster. Also includes 1.1.1's flashing fix.",
+ "notes": "Intent 1.1.3: no more dim keys from Gaming mode (or any layer) while it waits for your screen or sound: the keys stay dark and the preview says what it's waiting for, with a button to connect. A black screen now gives black keys. Includes 1.1.1 and 1.1.2.",
  "files": {
   "core.js": "36c22edc3a28331fe16005b0ed3043ab165d7c3916872e55241f78fc2fbbe021",
   "preload.js": "08ee6d6ff485f4a341a91d6abbfda70c51e07750604254b4cc14edca435a2714",
-  "index.html": "37468e0d17fe5e01cefd1e7496607ea875c35dcba74392ac36213f388665bce5",
+  "index.html": "b693e00fdf0bad4d7fb0cd8092f990737142c1a1d09623931f73bb4e2a7e9f3f",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "7e56d33a918163b248260b0b1f203d751ed601be35e1d67bf92d49ee5bd85bc3"
+  "version.json": "737d06fa56f65eac208ed0617ea030cc3c0fb6f524413cddbe89b514f73b6a75"
  },
  "sizes": {
   "core.js": 29443,
   "preload.js": 834,
-  "index.html": 433215,
+  "index.html": 434724,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30

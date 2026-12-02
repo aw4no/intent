@@ -4077,6 +4077,10 @@ function lxDrawGame(g, L, t) {
   //    the colour around it towards white-hot, a shriek washes everything pale, the soundtrack makes it breathe.
   //    Over a black screen the effects fall back to their own colours (amber fire, white flash).
   if (lxAmbient(L, P, st)) {
+    L._wait = null;
+    // a black screen (loading, a paused video, the monitor off) gives black keys: the faint night floor is only for dark scenes with something in them
+    let zmax = 0; for (let i = 0; i < st.z.length; i++) if (st.z[i] > zmax) zmax = st.z[i];
+    st.flo = (st.flo ?? 1) + ((zmax > 10 ? 1 : 0) - (st.flo ?? 1)) * 0.1; P.floor *= st.flo;
     const z = st.z, img = lxImg || (lxImg = g.createImageData(LX.W, LX.H)), d = img.data, sh = st.shriek > 0.02 ? st.shriek : 0, own = L.fxcol !== "classic";
     // the soundtrack's mood, as per-frame numbers (all 0 when the score reader is off)
     const w = S ? {calm: S.w.calm * M, beauty: S.w.beauty * M, tension: S.w.tension * M, battle: S.w.battle * M} : {calm: 0, beauty: 0, tension: 0, battle: 0};
@@ -4144,8 +4148,8 @@ function lxDrawGame(g, L, t) {
     g.putImageData(img, 0, 0);
     return;
   }
-  // no screen yet: the sound effects in their own colours over black
-  const c = lxTextCols("SHARE"); lxPixelText(g, c, -(16 - c.length) / 2, 1, () => "rgba(255,255,255,0.22)");
+  // no screen yet: the keys stay dark (only sound effects, if there is sound); the preview notice says what's missing
+  L._wait = LX.audio ? "screen" : "both";
   for (const f of fx) {
     const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.4), a = f.a.toFixed(3);
     const col = f.kind === 0 ? "255,130,30" : f.kind === 1 ? "255,235,190" : "60,235,255";
@@ -4382,7 +4386,8 @@ function lxHudRead(L) {                              // 0..1: how full the bar i
 function lxDrawHud(g, L, t) {
   const st = L._st || (L._st = {v: 1, trail: 1, hold: 0, lastV: 1, beat: 0, seen: 0}), row = +L.row || 0, y0 = row * LX.U;
   const raw = lxHudRead(L);
-  if (raw == null) { const c = lxTextCols(L.rect ? "SCREEN?" : "PICK BAR"); lxPixelText(g, c, -(16 - c.length) / 2, 1, () => "rgba(255,255,255,0.25)"); return; }
+  if (raw == null) { L._wait = L.rect ? "screen" : "bar"; return; }   // nothing on the keys while it waits
+  L._wait = null;
   // the bar drops at once, refills smoothly; a 2-frame median kills single-frame flicker (hit flashes, UI fades)
   st.hist = (st.hist || []).concat([raw]).slice(-3); const v = st.hist.slice().sort((a, b) => a - b)[1] ?? raw;
   if (v < st.v) { if (st.v - v > 0.01 && st.trail <= st.v + 0.001) { st.trail = st.v; st.hold = t; } st.v = v; } else st.v += (v - st.v) * 0.25;
@@ -4434,7 +4439,8 @@ function lxHudPick(L) {
 }
 function lxDrawAudio(g, L, t) {
   const A = LX.audio;
-  if (!A) { const c = lxTextCols("SOUND?"); lxPixelText(g, c, -(16 - c.length) / 2, 1, () => "rgba(255,255,255,0.25)"); return; }
+  if (!A) { L._wait = "sound"; return; }                    // dark keys until there's sound; the preview notice says so
+  L._wait = null;
   A.an.getByteFrequencyData(A.f);
   const sr = A.ac.sampleRate, bin = f => Math.min(A.f.length - 1, Math.round(f / (sr / 2) * A.f.length)), lv = [];
   for (let b = 0; b < 16; b++) {                   // 16 log bands, 40 Hz .. 16 kHz
@@ -4476,7 +4482,7 @@ function lxUseScreen(stream) {
 const lxSmall = document.createElement("canvas"); lxSmall.width = 32; lxSmall.height = 12;
 const lxSG = lxSmall.getContext("2d", {willReadFrequently: true});
 function lxDrawScreen(g, L) {
-  const f = LX.cap && LX.cap.frame; if (!f) return;
+  const f = LX.cap && LX.cap.frame; L._wait = f ? null : "screen"; if (!f) return;
   const fw = f.displayWidth || f.videoWidth || f.codedWidth, fh = f.displayHeight || f.videoHeight || f.codedHeight; if (!fw || !fh) return;
   try {
     if (L.mode === "ambient") { lxSG.drawImage(f, 0, 0, 1, 1); const d = lxSG.getImageData(0, 0, 1, 1).data, c = lxBoost([d[0], d[1], d[2]], L.sat); g.fillStyle = `rgb(${c.join(",")})`; g.fillRect(0, 0, LX.W, LX.H); return; }
@@ -4639,6 +4645,15 @@ const lxStudioActive = () => LX.layers.some(L => L.on);
 // ---- editor
 function lxOffNote() {                         // say it plainly when what you see isn't what the keyboard shows
   const el = $("lxoff"); if (!el) return;
+  const w = LX.on && LX.layers.find(L => L.on && L._wait);
+  if (w) {                                       // a layer is on but has nothing to show yet: its keys stay dark until then
+    el.classList.remove("hide");
+    const what = {both: "your screen and sound", screen: "your screen", sound: "sound", bar: "a health bar to be picked"}[w._wait] || "input";
+    $("lxofft").textContent = `${w.name} is waiting for ${what}: its keys stay dark until then.`;
+    $("lxofftn").textContent = w._wait === "bar" ? "Pick the bar" : w._wait === "sound" ? "Connect sound" : LX_APP ? "Connect now" : "Share screen + sound";
+    $("lxofftn").dataset.act = w._wait; $("lxofftn").dataset.id = w.id; return;
+  }
+  $("lxofftn").textContent = "Show it on the keyboard"; $("lxofftn").dataset.act = "";
   const show = !LX.on && LX.layers.some(L => L.on);
   el.classList.toggle("hide", !show); if (!show) return;
   const r = typeof AS !== "undefined" && AS.on && AS.rules.find(x => x.id === AS.cur);
@@ -4736,7 +4751,12 @@ function lxInit() {
   for (const L of LX.layers) for (const [k, v] of Object.entries(LX_TYPES[L.type].def)) if (L[k] === undefined) L[k] = JSON.parse(JSON.stringify(v));
   for (const L of LX.layers) if (L.type === "media") lxGet(L.id).then(bl => bl && lxLoadMedia(L, bl).then(lxRenderList)).catch(() => {});
   $("lxon").checked = LX.on;
-  $("lxofftn").onclick = () => { LX.on = true; $("lxon").checked = true; lxSave(); lxOffNote(); };
+  $("lxofftn").onclick = () => {
+    const a = $("lxofftn").dataset.act, L = LX.layers.find(x => x.id === $("lxofftn").dataset.id);
+    if (a === "bar" && L) return lxHudPick(L);
+    if (a === "sound") return L && L.type === "game" ? lxConnectBoth().then(lxOffNote) : lxConnectAudio(L && L.src).then(lxOffNote);
+    if (a) return (LX_APP ? (lxCapNext = 0, lxAutoCapture()) : lxConnectBoth()).then(lxOffNote);
+    LX.on = true; $("lxon").checked = true; lxSave(); lxOffNote(); };
   $("lxon").onchange = () => { LX.on = $("lxon").checked; lxSave(); if (!LX.on) lxStop();
     if (LX.on && dev && !(status & 128)) msg("lxmsg", "The studio needs the build 42 firmware or newer: update the keyboard first.", "warn");
     else msg("lxmsg", LX.on ? "Streaming to the keyboard. It keeps running while this page is open, even behind your game." : "Stopped. The keyboard is back on its own lighting.", LX.on ? "good" : ""); };
