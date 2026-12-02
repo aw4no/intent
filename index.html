@@ -312,6 +312,8 @@ body:not(.live) .stagebar{display:none}
 #lxprev{width:100%;max-width:960px;aspect-ratio:16/6;display:block;margin-top:14px;background:#050507;border:1px solid var(--line2)}
 .lxq button{margin:0 6px 6px 0}
 .lxprevw{position:relative}
+.intright{font-size:12.5px;line-height:1.45;margin-top:8px}.intright:empty{display:none}
+.intright.ok{color:var(--dim)}.intright.warn{color:var(--warn,#ffb020);border-left:2px solid var(--warn,#ffb020);padding-left:10px}
 body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !important}
 .savebox{position:relative}
 .savedlist{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:280px;max-width:420px;padding:12px 14px;background:var(--panel,#0b0b0d);border:1px solid var(--line2);box-shadow:0 12px 30px rgb(0 0 0 / 60%);font-size:12.5px;line-height:1.5;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .2s,transform .2s}
@@ -538,6 +540,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
       <div><h3>Intent Trigger</h3><div class="label" id="state">—</div></div>
       <input type="checkbox" class="switch" id="enabled" aria-label="Intent Trigger on or off">
     </div>
+    <div class="intright" id="intright" role="status"></div>
     <div class="gaugewrap" style="margin-top:10px">
       <svg viewBox="0 0 300 175" class="gauge" aria-label="Speed of your last press">
         <path id="gslow" fill="none" stroke="#ff2e4d" stroke-width="16" opacity=".9"/>
@@ -2981,6 +2984,17 @@ let rightLive = false, olState = null;
 const depthOK = k => !!k && (own(k) || (rightLive && k.map >= 0));
 // keys the firmware keeps a noise / warm-up / bottom-out estimate for: this chip's, plus the right half with build 39
 const ST_OR = 64, est = k => !!k && (own(k) || (!!(status & ST_OR) && k.map >= OWN && k.map < 81));
+// Intent on the right half (7..=, U..\, J..Enter, M../, Space, Fn, right Ctrl, arrows, the nav keys) needs the
+// second chip's live depth stream: without it those keys fire like a stock keyboard. Say so where it matters.
+const RIGHT_KEYS = "7–=, U–\\, J–Enter, M–/, Space, the right Ctrl and Fn, the arrows and the keys above them";
+function intRightShow() {
+  const el = $("intright"); if (!el || !cfg) return;
+  if (!(status & ST_FILTER) || !olState) { el.className = "intright"; el.textContent = ""; return; }
+  if (cfg.light & 2) { el.className = "intright warn"; el.innerHTML = `<b>Intent is off on the right half</b> (${RIGHT_KEYS}): "Right half live stream" is switched off on the Calibration tab, so those keys fire like a stock keyboard.`; return; }
+  if (olState.on) { el.className = "intright ok"; el.innerHTML = `Right half (${RIGHT_KEYS}): Intent active · ${olState.rate.toLocaleString()} readings/s · ${olState.held} slow press${olState.held === 1 ? "" : "es"} held back there since plug-in`; return; }
+  el.className = "intright warn";
+  el.innerHTML = `<b>Intent is paused on the right half</b> (${RIGHT_KEYS}). The second chip is sending ${olState.rate.toLocaleString()} readings/s with gaps up to ${olState.gap.toFixed(0)} ms; Intent needs 400/s and gaps under 25 ms to time a press there, so those keys fire like a stock keyboard until the stream is steady. Try another USB port (straight on the motherboard, not a hub or front panel) and Reconnect.`;
+}
 async function readLink() {
   if (!(status & ST_FILTER)) { rightLive = false; return; }
   try {
@@ -2991,6 +3005,7 @@ async function readLink() {
       olState.on ? `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · on. Right-half presses held back by Intent since plug-in: ${olState.held}.` :
       `Link: ${olState.rate} readings / s, longest gap ${olState.gap.toFixed(1)} ms · too slow or uneven, so the right half keeps normal behaviour.`;
     if ($("olinfo")) $("olinfo").textContent = txt;
+    intRightShow();
     if ($("pol")) $("pol").textContent = olState.rate ? `${olState.rate.toLocaleString()}${olState.on && !(cfg.light & 2) ? "" : " · off"}` : "—";
   } catch (e) { rightLive = false; }
 }
@@ -3412,7 +3427,7 @@ async function poll(gen) {
     if (currentTab === "keys" || currentTab === "cal" || currentTab === "intent") { await liveSel(); }
     if (currentTab === "perf") vizPerf();
     if (!calSess && (currentTab === "health" || (pollN++ % 40) === 0)) await readHealth();
-    if ((pollN % 12) === 0) await readLink();
+    if ((pollN % 12) === 0 || (currentTab === "intent" && (pollN % 4) === 0)) await readLink();
     if (currentTab === "cal") { await liveAll(); if (!calSess && calN++ % 30 === 0) await calQuick(); }   // (no slow full re-read while following a calibration)
     if (currentTab === "cal" && !calSess && status & 32 && (pollN % 4) === 0) await sensorInfo();
     if (currentTab === "perf") { showPerf(); const n = (await readMem(INT_RAM + 343, 1))[0];
@@ -3946,10 +3961,11 @@ const LX_TYPES = {
   game: {name: "Gaming mode (screen + sound)", props: [["connect", "", "button", "Share screen + sound"],
       ["profile", "Style", "select", [["cinematic", "Cinematic (AAA / story games)"], ["competitive", "Competitive (shooters: footstep hints)"]]],
       ["amb", "Ambient light", "range", 0, 1, 0.01], ["sat", "Colour richness", "range", 0.8, 2, 0.05], ["sens", "Sound sensitivity", "range", 0.5, 2, 0.05],
+      ["scr", "Screen colours", "select", [["off", "Off: sound only (lightest on CPU)"], ["5", "On, 5 times a second (light)"], ["10", "On, 10 times a second"], ["20", "On, 20 times a second (smoothest)"]]],
       ["music", "Follow the soundtrack's mood", "range", 0, 1, 0.05], ["score", "", "info"],
       ["fxcol", "Effect colours", "select", [["screen", "From the screen (ambient lamp)"], ["classic", "Fixed (amber fire, white flash)"]]],
       ["dir", "Light on the side the sound comes from", "check"], ["shriek", "High-pitched sound = white glow", "check"]],
-    def: {profile: "cinematic", amb: 0.85, sat: 1.5, music: 1, sens: 1, fxcol: "screen", dir: true, shriek: true},
+    def: {profile: "cinematic", scr: "10", amb: 0.85, sat: 1.5, music: 1, sens: 1, fxcol: "screen", dir: true, shriek: true},
     draw(g, L, t) { lxDrawGame(g, L, t); }},
   hud: {name: "Game HUD on the keys (health bar)", props: [["connect", "", "button", "Choose screen"], ["pick", "", "pick", "Pick the bar on screen"], ["hudv", "", "info"],
       ["row", "Show it on", "select", [["0", "F-row"], ["1", "Number row"], ["2", "Tab row"], ["5", "Bottom row"]]], ["color", "Bar colour", "color"],
@@ -4008,7 +4024,7 @@ async function lxConnectAudio(src) {
   try {
     let stream;
     if (src === "mic") stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
-    else { stream = await navigator.mediaDevices.getDisplayMedia({video: {width: {max: 480}, height: {max: 270}, frameRate: {max: 30}}, audio: {suppressLocalAudioPlayback: false}, systemAudio: "include"});
+    else { stream = await navigator.mediaDevices.getDisplayMedia({video: lxCapVideo(), audio: {suppressLocalAudioPlayback: false}, systemAudio: "include"});
       if (!stream.getAudioTracks().length) { stream.getTracks().forEach(x => x.stop()); throw new Error('no sound in that share. Pick "Entire screen" and tick "Also share system audio"'); }
       if (!LX.cap) lxUseScreen(stream); }
     lxStartAudio(stream); LX.audio.sys = src !== "mic";
@@ -4031,8 +4047,8 @@ function lxStartAudio(stream) {
 // one share for both: the screen's colours and its sound (Gaming mode)
 async function lxConnectBoth() {
   try {
-    const st = await navigator.mediaDevices.getDisplayMedia({video: {width: {max: 480}, height: {max: 270}, frameRate: {max: 30}}, audio: {suppressLocalAudioPlayback: false}, systemAudio: "include"});
-    lxUseScreen(st);
+    const st = await navigator.mediaDevices.getDisplayMedia({video: lxCapVideo(), audio: {suppressLocalAudioPlayback: false}, systemAudio: "include"});
+    if (lxNeeds().screen) lxUseScreen(st); else st.getVideoTracks().forEach(t => t.stop());   // sound only: the picture is dropped at once
     if (st.getAudioTracks().length) { lxStartAudio(st); LX.audio.sys = true; msg("lxmsg", LX_APP ? "Screen and sound connected by the app." : "Screen and sound connected. Go play.", "good"); }
     else msg("lxmsg", 'Screen connected, but no sound: share again, pick "Entire screen" and tick "Also share system audio".', "warn");
   } catch (e) { msg("lxmsg", "Not connected: " + (e.message || e.name), "bad"); }
@@ -4138,7 +4154,7 @@ function lxDrawGame(g, L, t) {
   //    An explosion makes the screen's colour flare up from below (pulled a little towards fire), a shot flashes
   //    the colour around it towards white-hot, a shriek washes everything pale, the soundtrack makes it breathe.
   //    Over a black screen the effects fall back to their own colours (amber fire, white flash).
-  if (lxAmbient(L, P, st)) {
+  if (L.scr !== "off" && lxAmbient(L, P, st)) {
     L._wait = null;
     // a black screen (loading, a paused video, the monitor off) gives black keys: the faint night floor is only for dark scenes with something in them
     let zmax = 0; for (let i = 0; i < st.z.length; i++) if (st.z[i] > zmax) zmax = st.z[i];
@@ -4211,7 +4227,7 @@ function lxDrawGame(g, L, t) {
     return;
   }
   // no screen yet: the keys stay dark (only sound effects, if there is sound); the preview notice says what's missing
-  L._wait = LX.audio ? "screen" : "both";
+  L._wait = L.scr === "off" ? (LX.audio ? null : "sound") : LX.audio ? "screen" : "both";
   for (const f of fx) {
     const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.4), a = f.a.toFixed(3);
     const col = f.kind === 0 ? "255,130,30" : f.kind === 1 ? "255,235,190" : "60,235,255";
@@ -4526,20 +4542,20 @@ function lxDrawAudio(g, L, t) {
 }
 // ---- screen: frames read straight from the capture track (keeps working while the page is behind your game)
 async function lxConnectScreen() {
-  try { const s = await navigator.mediaDevices.getDisplayMedia({video: {width: {max: 480}, height: {max: 270}, frameRate: {max: 30}}, audio: false}); lxUseScreen(s); msg("lxmsg", "Screen connected.", "good"); }
+  try { const s = await navigator.mediaDevices.getDisplayMedia({video: lxCapVideo(), audio: false}); lxUseScreen(s); msg("lxmsg", "Screen connected.", "good"); }
   catch (e) { msg("lxmsg", "Screen not connected: " + (e.message || e.name), "bad"); }
   lxRenderProps();
 }
 function lxUseScreen(stream) {
   if (LX.cap) LX.cap.stop();
   const tr = stream.getVideoTracks()[0]; if (!tr) return;
-  const cap = {frame: null, alive: true, stop() { this.alive = false; tr.stop(); if (this.frame && this.frame.close) this.frame.close(); LX.cap = null; }};
+  const cap = {frame: null, alive: true, track: tr, fps: 0, stop() { this.alive = false; tr.stop(); if (this.frame && this.frame.close) this.frame.close(); LX.cap = null; }};
   if (window.MediaStreamTrackProcessor) {
     const rd = new MediaStreamTrackProcessor({track: tr}).readable.getReader();
     (async () => { while (cap.alive) { const {value, done} = await rd.read(); if (done) break; if (cap.frame) cap.frame.close(); cap.frame = value; } })().catch(() => {});
   } else { const v = document.createElement("video"); v.muted = true; v.srcObject = stream; v.play(); cap.frame = v; }
   tr.addEventListener("ended", () => { cap.alive = false; LX.cap = null; lxRenderProps(); });
-  LX.cap = cap;
+  LX.cap = cap; lxCapTune();
 }
 const lxSmall = document.createElement("canvas"); lxSmall.width = 32; lxSmall.height = 12;
 const lxSG = lxSmall.getContext("2d", {willReadFrequently: true});
@@ -4560,20 +4576,38 @@ function lxDrawScreen(g, L) {
 }
 // ---- the Intent app (Windows): screen and sound connect by themselves, no picker, no click
 const LX_APP = !!(window.mg75app && window.mg75app.isApp);
-let lxCapBusy = false, lxCapNext = 0, lxIdleSince = 0;
+let lxCapBusy = false, lxCapNext = 0, lxIdleSince = 0, lxPicIdle = 0;
+// screen capture costs CPU while you play: capture only what the effects use. The lamp reads a 24 x 9 colour grid,
+// so 256 x 144 is plenty, and the frame rate is the highest any layer asks for (Gaming mode 10 by default,
+// 0 = no screen at all: sound only). Applied again whenever layers change.
+function lxCapFps() {
+  let f = 0;
+  for (const L of LX.layers) if (L.on) f = Math.max(f, L.type === "game" ? (L.scr === "off" ? 0 : +L.scr || 10) : L.type === "screen" ? 20 : L.type === "hud" ? 10 : 0);
+  return f;
+}
+const lxCapVideo = () => ({width: {max: 256}, height: {max: 144}, frameRate: {max: Math.max(5, lxCapFps() || 10)}});
+function lxCapTune() {                           // keep a running capture at the smallest size and rate that's needed
+  const tr = LX.cap && LX.cap.track; if (!tr || !tr.applyConstraints) return;
+  const want = Math.max(5, lxCapFps() || 5);
+  if (LX.cap.fps === want) return; LX.cap.fps = want;
+  tr.applyConstraints({width: {max: 256}, height: {max: 144}, frameRate: {max: want}}).catch(() => {});
+}
 function lxReleaseCapture() {
   if (LX.cap) LX.cap.stop();
   if (LX.audio) { LX.audio.stream.getTracks().forEach(t => t.stop()); try { LX.audio.ac.close(); } catch (e) {} LX.audio = null; }
 }
 function lxNeeds() {
   const on = LX.layers.filter(L => L.on);
-  return {screen: on.some(L => L.type === "game" || L.type === "screen" || L.type === "hud"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
+  return {screen: on.some(L => (L.type === "game" && L.scr !== "off") || L.type === "screen" || L.type === "hud"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
 }
 async function lxAutoCapture() {
   if (LX_APP) {                                  // nothing needs the screen or sound for 10 s: let go of them (the app takes them back when needed)
-    const n0 = LX.on ? lxNeeds() : {screen: false, sys: false, mic: false}, idle = !n0.screen && !n0.sys && !n0.mic;
-    if (idle && (LX.cap || LX.audio)) { if (!lxIdleSince) lxIdleSince = performance.now(); else if (performance.now() - lxIdleSince > 10000) { lxReleaseCapture(); lxIdleSince = 0; } }
+    const n0 = LX.on ? lxNeeds() : {screen: false, sys: false, mic: false}, idle = !n0.screen && !n0.sys && !n0.mic, now = performance.now();
+    if (idle && (LX.cap || LX.audio)) { if (!lxIdleSince) lxIdleSince = now; else if (now - lxIdleSince > 10000) { lxReleaseCapture(); lxIdleSince = 0; } }
     else lxIdleSince = 0;
+    // the sound is still used but the picture isn't (e.g. Valorant, sound only): drop just the picture
+    if (!n0.screen && LX.cap && !idle) { if (!lxPicIdle) lxPicIdle = now; else if (now - lxPicIdle > 10000) { LX.cap.stop(); lxPicIdle = 0; } }
+    else lxPicIdle = 0;
   }
   if (!LX_APP || !LX.on || lxCapBusy || performance.now() < lxCapNext) return;
   const n = lxNeeds(), haveSys = LX.audio && LX.audio.sys;
@@ -4732,6 +4766,7 @@ function lxOffNote() {                         // say it plainly when what you s
 }
 setInterval(() => { if (pageActive()) lxOffNote(); }, 500);
 function lxSave() {
+  if (typeof lxCapTune === "function") lxCapTune();
   try { localStorage.setItem("mg75-lighting", JSON.stringify({on: LX.on, fps: LX.fps, bright: LX.bright, gamma: LX.gamma, sharp: LX.sharp, night: LX.night, nextId: LX.nextId,
     layers: LX.layers.map(L => Object.fromEntries(Object.entries(L).filter(([k]) => !k.startsWith("_"))))})); } catch (e) {}
 }
@@ -5013,7 +5048,7 @@ const AS_BROWSERS = ["chrome", "msedge", "firefox", "opera", "brave", "vivaldi",
 const AS_NOT_GAMES = ["explorer", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "lockapp", "textinputhost",
   "mg75 studio", "electron", "obs64", "discord", "steamwebhelper", "vlc", "mpc-hc64", "potplayermini64", ...AS_BROWSERS];
 const AS_LOOKS = {                                   // built-in looks (saved looks from the Lighting tab can be used too)
-  "builtin:comp": {name: "Gaming · competitive (Valorant)", make: () => [lxNew("game", {name: "Gaming mode", profile: "competitive", amb: LX_GPROF.competitive.amb, sat: LX_GPROF.competitive.sat})]},
+  "builtin:comp": {name: "Gaming · competitive (Valorant)", make: () => [lxNew("game", {name: "Gaming mode", profile: "competitive", scr: "off", amb: LX_GPROF.competitive.amb, sat: LX_GPROF.competitive.sat})]},
   "builtin:cine": {name: "Gaming · cinematic (AAA)", make: () => [lxNew("game", {name: "Gaming mode", profile: "cinematic"})]},
   "builtin:music": {name: "Music visualizer", make: () => [lxNew("solid", {color: "#05010d", name: "Background"}), lxNew("audio", {name: "Spectrum", src: "system"})]},
   "builtin:screen": {name: "Follow my screen", make: () => [lxNew("screen", {name: "Screen", mode: "edges"})]},
