@@ -1,19 +1,19 @@
 {
- "core": "1.1.16",
- "page": 53,
- "notes": "Intent 1.1.16 + firmware build 51: the second chip reports on itself (its clock, start-up and key scanning) through the data it already sends; the Intent tab's link check shows it.",
+ "core": "1.1.17",
+ "page": 54,
+ "notes": "Intent 1.1.17: Gaming mode no longer leaves the keyboard in a dim white haze. A constant high-pitched sound fades out after a couple of seconds instead of washing the board white for as long as it lasts, and frequent sharp sounds give softer flashes.",
  "files": {
   "core.js": "1676b1bc1aca841aff17fe36511fa47e7b180c2797fb1bd7c2688b2b4357e8ca",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "96d10c16a249723a92892ed83ead6fed8b603d5afbab5662c818608e86d865be",
+  "index.html": "60558448411a62fcaf29b71189d84e029f89728b799bfe5feb81eca0e428f2cf",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "e54b79605f8c73b298df71e6badf8e64b69c8c22500082c06e2b4f07216f5354"
+  "version.json": "7964ab40c9aefedd69be350a009d63c3c6e55e41abb4008b301095002a505c09"
  },
  "sizes": {
   "core.js": 32812,
   "preload.js": 838,
-  "index.html": 501737,
+  "index.html": 502616,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

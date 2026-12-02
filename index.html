@@ -4370,8 +4370,12 @@ function lxGameAudio(A, L, P, t, st) {
   // gunshot / sharp impact: three or more bands jump together
   const jumps = r.filter(v => v > 3.2 / sens).length;
   if (!st.armS && r[1] < 1.6 && r[2] < 1.6) st.armS = true;
+  st.shotR = (st.shotR || 0) * Math.exp(-(t - (st.shotT || t)) / 2); st.shotT = t;          // flashes per ~2 s, decaying
   if (st.armS && jumps >= 3 && db > -62 && t - st.lastS > 0.06) {
-    st.fx.push({kind: "shot", t0: t, x, k: lxClamp((Math.log10(r[2]) - 0.4) * 0.9 + 0.5, 0.35, 1)}); st.lastS = t; st.armS = false; st.n.shot++;
+    // a steady stream of sharp sounds (a fast song, rain, typing) would otherwise blur into a constant white haze
+    // with Softness on: the more often it flashes, the softer each flash
+    const busy = 1 / (1 + Math.max(0, st.shotR - 2) * 0.5);
+    st.fx.push({kind: "shot", t0: t, x, k: lxClamp((Math.log10(r[2]) - 0.4) * 0.9 + 0.5, 0.35, 1) * busy}); st.lastS = t; st.armS = false; st.n.shot++; st.shotR++;
   }
   // explosion: the bass jumps hard (alone or with the rest)
   if (!st.armB && r[0] < 1.8) st.armB = true;
@@ -4392,9 +4396,15 @@ function lxGameAudio(A, L, P, t, st) {
   // shriek: a lasting high tone that dominates
   A.an.getByteFrequencyData(A.f);
   const fb = f => Math.min(A.f.length - 1, Math.round(f / (sr2 / 2) * A.f.length)), peak = (a, b) => { let m = 0; for (let k = fb(a); k <= fb(b); k++) if (A.f[k] > m) m = A.f[k]; return m / 255; };
-  const hp = peak(2500, 8000), lp = peak(60, 1500), shrill = L.shriek && hp > 0.72 / sens && hp > lp * 1.05;
+  const hp = peak(2500, 8000), lp = peak(60, 1500);
+  // a high tone that never stops (a game's background hiss, a whine, bright music) is background, not an event:
+  // it must stand out from the last few seconds, and even a real one fades after ~2.5 s. Before, it held the whole
+  // board in a dim white wash for as long as it lasted.
+  st.hpAvg = st.hpAvg == null ? hp : st.hpAvg + (hp - st.hpAvg) * 0.012;
+  const shrill = L.shriek && hp > 0.72 / sens && hp > lp * 1.05 && hp > st.hpAvg + 0.1;
   st.hiN = shrill ? (st.hiN || 0) + 1 : 0;
-  const target = st.hiN >= 4 ? lxClamp((hp - 0.72 / sens) * 4 + 0.6, 0, 1) : 0;
+  const held = st.hiN * 0.033, tire = held > 2.5 ? Math.max(0, 1 - (held - 2.5) / 1.5) : 1;
+  const target = st.hiN >= 4 ? lxClamp((hp - 0.72 / sens) * 4 + 0.6, 0, 1) * tire : 0;
   st.shriek += (target - st.shriek) * (target > st.shriek ? 0.45 : 0.07);
   // the soundtrack: a slow level for the ambient "swell"
   const lv = lxClamp((db + 70) / 45, 0, 1); st.lvl += (lv - st.lvl) * 0.05;
