@@ -206,6 +206,7 @@ code{background:var(--well);border:1px solid var(--line);padding:1px 6px;font-si
 .stage .read{position:absolute;right:14px;top:12px;font-size:11px;color:var(--dim);z-index:6;text-align:right;pointer-events:none;max-width:60%}
 .stage .hint{position:absolute;right:14px;top:30px;font-size:11px;color:var(--faint);z-index:6;pointer-events:none}
 .kbc{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tabs .group.kbhide{display:none}
 .kbx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .chips2d{position:absolute;left:0;right:0;bottom:44px;height:130px;opacity:0;pointer-events:none}
 .stage[data-scene=perf] .chips2d{opacity:0}
@@ -413,10 +414,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 .btnlike{display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--line2);padding:6px 12px}
 /*AE64:css*/
 /* AE64 Pro */
-body:not(.ae64) .aeonly,body:not(.ae64) .aeopt{display:none!important}
-body.ae64 section.tab:not([data-aeall]) > :not(.aeonly){display:none!important}
-body.ae64 #tabs button[data-tab]:not([data-ae]),body.ae64 #tabs .group.aehide{display:none!important}
-body.ae64 .mgonly,body.ae64 .chips2d,body.ae64 .lxrow[data-id=glow]{display:none!important}
+body.ae64 .chips2d,body.ae64 .lxrow[data-id=glow]{display:none!important}
 body.ae64.aeintent .aeneed{display:none}
 .aebar{height:6px;border:1px solid var(--line2);margin-top:10px}.aebar span{display:block;height:100%;width:0;background:var(--on);transition:width .2s}
 .aelog{list-style:none;margin:10px 0 0;padding:0;font:13px var(--mono)}
@@ -452,25 +450,25 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
   <nav class="nav" role="tablist" id="tabs" aria-label="Pages">
     <div class="group"><span>Trigger</span><em>how a press fires</em></div>
-    <button role="tab" data-tab="keys" data-ae="" data-title="Actuation &amp; Rapid Trigger" aria-selected="false"><i>01</i>Actuation &amp; RT</button>
-    <button role="tab" data-tab="intent" data-ae="" data-title="Intent Trigger" aria-selected="true"><i>02</i>Intent Trigger</button>
-    <button role="tab" data-tab="socd" data-ae="" data-title="SOCD" aria-selected="false"><i>03</i>SOCD</button>
+    <button role="tab" data-tab="keys" data-dev="mg75 ae64" data-title="Actuation &amp; Rapid Trigger" aria-selected="false"><i>01</i>Actuation &amp; RT</button>
+    <button role="tab" data-tab="intent" data-dev="mg75 ae64" data-title="Intent Trigger" aria-selected="true"><i>02</i>Intent Trigger</button>
+    <button role="tab" data-tab="socd" data-dev="mg75 ae64" data-title="SOCD" aria-selected="false"><i>03</i>SOCD</button>
     <div class="group"><span>Keymap</span><em>what a key does</em></div>
-    <button role="tab" data-tab="remap" data-ae="" data-title="Remap &amp; Fn Layer" aria-selected="false"><i>04</i>Remap &amp; Fn</button>
-    <button role="tab" data-tab="adv" data-ae="" data-title="Advanced Keys" aria-selected="false"><i>05</i>Advanced Keys</button>
-    <button role="tab" data-tab="xbox" data-ae="" data-title="Xbox Controller" aria-selected="false"><i>06</i>Xbox Controller</button>
-    <button role="tab" data-tab="light" data-ae="" data-title="Lighting" aria-selected="false"><i>07</i>Lighting</button>
+    <button role="tab" data-tab="remap" data-dev="mg75 ae64" data-title="Remap &amp; Fn Layer" aria-selected="false"><i>04</i>Remap &amp; Fn</button>
+    <button role="tab" data-tab="adv" data-dev="mg75 ae64" data-title="Advanced Keys" aria-selected="false"><i>05</i>Advanced Keys</button>
+    <button role="tab" data-tab="xbox" data-dev="mg75 ae64" data-title="Xbox Controller" aria-selected="false"><i>06</i>Xbox Controller</button>
+    <button role="tab" data-tab="light" data-dev="mg75 ae64" data-title="Lighting" aria-selected="false"><i>07</i>Lighting</button>
     <div class="group"><span>Sensor</span><em>signal quality</em></div>
-    <button role="tab" data-tab="cal" data-ae="" data-title="Calibration &amp; Sensor" aria-selected="false"><i>08</i>Calibration</button>
-    <button role="tab" data-tab="switches" data-ae="" data-title="Switches" aria-selected="false"><i>09</i>Switches</button>
-    <button role="tab" data-tab="test" data-ae="" data-title="Live Test" aria-selected="false"><i>10</i>Live Test</button>
-    <button role="tab" data-tab="health" data-title="Key Health" aria-selected="false"><i>11</i>Key Health</button>
+    <button role="tab" data-tab="cal" data-dev="mg75 ae64" data-title="Calibration &amp; Sensor" aria-selected="false"><i>08</i>Calibration</button>
+    <button role="tab" data-tab="switches" data-dev="mg75 ae64" data-title="Switches" aria-selected="false"><i>09</i>Switches</button>
+    <button role="tab" data-tab="test" data-dev="mg75 ae64" data-title="Live Test" aria-selected="false"><i>10</i>Live Test</button>
+    <button role="tab" data-tab="health" data-dev="mg75" data-title="Key Health" aria-selected="false"><i>11</i>Key Health</button>
     <div class="group"><span>System</span><em>device &amp; profiles</em></div>
-    <button role="tab" data-tab="perf" data-ae="" data-title="Performance &amp; USB" aria-selected="false"><i>12</i>Performance &amp; USB</button>
-    <button role="tab" data-tab="setups" data-ae="" data-title="My Setups" aria-selected="false"><i>13</i>My Setups</button>
-    <button role="tab" data-tab="shortcut" data-title="Fn Shortcut" aria-selected="false"><i>14</i>Fn Shortcut</button>
-    <button role="tab" data-tab="auto" data-ae="" data-title="Auto Switch" aria-selected="false"><i>15</i>Auto Switch</button>
-    <button role="tab" data-tab="app" data-ae="" data-title="App &amp; Updates" aria-selected="false"><i>16</i>App &amp; Updates</button>
+    <button role="tab" data-tab="perf" data-dev="mg75 ae64" data-title="Performance &amp; USB" aria-selected="false"><i>12</i>Performance &amp; USB</button>
+    <button role="tab" data-tab="setups" data-dev="mg75 ae64" data-title="My Setups" aria-selected="false"><i>13</i>My Setups</button>
+    <button role="tab" data-tab="shortcut" data-dev="mg75" data-title="Fn Shortcut" aria-selected="false"><i>14</i>Fn Shortcut</button>
+    <button role="tab" data-tab="auto" data-dev="mg75 ae64" data-title="Auto Switch" aria-selected="false"><i>15</i>Auto Switch</button>
+    <button role="tab" data-tab="app" data-dev="mg75 ae64" data-title="App &amp; Updates" aria-selected="false"><i>16</i>App &amp; Updates</button>
   </nav>
   <div class="sidefoot">Owlab Ti HE tuned · custom firmware</div>
 </aside>
@@ -604,14 +602,14 @@ body.ae64 #advtype option[value=turbo]{display:none}
 
 <!-- My setups -->
 <section class="tab hide" data-tab="setups" id="profiles"><!--AE64:panel-->
-  <div class="panel aeonly">
+  <div data-only="ae64" class="panel">
     <h3>Onboard profiles</h3>
     <p class="lede">The AE64 Pro keeps four complete setups (keys, travel, Intent Trigger, lighting, controller). Pick one, rename it. Auto Switch can change them for you.</p>
     <div id="aeprofs"></div>
     <p class="msg" id="aeprofmsg"></p>
   </div>
 <!--/AE64-->
-  <div class="panel">
+  <div class="panel" data-only="mg75">
     <h3>Saved setups</h3>
     <p class="lede">Everything in one click: Intent, actuation, Rapid Trigger, SOCD, remaps, advanced keys, Xbox map, lighting and polling rate. Calibration stays as the keyboard has it: it belongs to your switches as they are today, not to a setup (a backup is kept with each setup; restore it on the Calibration page if you ever need it).</p>
     <p class="label">Onboard: put up to four setups on <b>Fn + 1, 2, 3, 4</b> with the menu next to Load. Switching works without this page. Each slot keeps its keys, actuation, Rapid Trigger, advanced keys, Intent and SOCD; the Xbox map and lighting colour are shared.</p>
@@ -629,15 +627,15 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- Intent -->
-<section class="tab" data-tab="intent" data-aeall=""><!--AE64:panel-->
-  <div class="aeonly"><p class="msg warn aeneed">Intent Trigger needs the Intent firmware on the AE64 Pro: install it on <b>App &amp; Updates</b> (one click).</p></div>
+<section class="tab" data-tab="intent"><!--AE64:panel-->
+  <div data-only="ae64"><p class="msg warn aeneed">Intent Trigger needs the Intent firmware on the AE64 Pro: install it on <b>App &amp; Updates</b> (one click).</p></div>
 <!--/AE64-->
   <div class="panel" id="pIntentLive">
     <div class="row">
       <div><h3>Intent Trigger</h3><div class="label" id="state">—</div></div>
       <input type="checkbox" class="switch" id="enabled" aria-label="Intent Trigger on or off">
     </div>
-    <div class="intright mgonly aemg" id="intright" role="status"></div>
+    <div class="intright" data-only="mg75" id="intright" role="status"></div>
     <div class="gaugewrap" style="margin-top:10px">
       <svg viewBox="0 0 300 214" class="gauge" aria-label="Speed of your last press">
         <path id="gtrack" class="g-track"/>
@@ -669,7 +667,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
           <input type="range" id="speed" min="5" max="300" step="1"></div>
         <div class="slider"><div class="row"><span>Slow presses fire at</span><b id="deepv"></b></div>
           <input type="range" id="deep" min="300" max="3000" step="50"></div>
-        <div class="slider mgonly aemg"><div class="row"><span>Top zone (timing starts here)</span><b id="armv"></b></div>
+        <div class="slider" data-only="mg75"><div class="row"><span>Top zone (timing starts here)</span><b id="armv"></b></div>
           <input type="range" id="arm" min="40" max="300" step="10"></div>
         <button class="small" id="wizstart" style="margin-top:12px">Tune to my presses</button>
       </div>
@@ -701,7 +699,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- Actuation & RT -->
-<section class="tab hide" data-tab="keys" data-aeall="">
+<section class="tab hide" data-tab="keys">
   <div class="panel viz">
     <h3>How a key is read</h3>
     <svg viewBox="0 0 680 270" aria-label="Switch cross-section and Rapid Trigger diagram">
@@ -801,7 +799,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- SOCD -->
-<section class="tab hide" data-tab="socd" data-aeall="">
+<section class="tab hide" data-tab="socd">
   <div class="panel viz">
     <h3>What the PC sees when two keys overlap</h3>
     <svg viewBox="0 0 680 200" aria-label="SOCD timeline">
@@ -840,7 +838,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- Remap -->
-<section class="tab hide" data-tab="remap" data-aeall="">
+<section class="tab hide" data-tab="remap">
   <div class="panel" id="pRemap">
     <h3>Remap</h3>
     <p class="lede">Select one or more keys and choose what they send (base layer). Remapped keys show a *.</p>
@@ -851,11 +849,11 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <button class="ghost small" id="remapreset">Back to default</button>
     </div>
     <hr class="sep">
-    <div class="row mgonly aemg"><div><b>Function row</b><div class="label" id="frowstate">—</div></div></div>
-    <div class="btns mgonly aemg" style="margin-top:8px"><button class="small" id="frowf">F1–F12 (media on Fn)</button><button class="ghost small" id="frowm">Media keys (F-keys on Fn)</button></div>
+    <div class="row" data-only="mg75"><div><b>Function row</b><div class="label" id="frowstate">—</div></div></div>
+    <div class="btns" data-only="mg75" style="margin-top:8px"><button class="small" id="frowf">F1–F12 (media on Fn)</button><button class="ghost small" id="frowm">Media keys (F-keys on Fn)</button></div>
     <p class="msg" id="rmsg"></p>
   </div><!--AE64:panel-->
-  <div class="panel aeonly" id="aepMacros">
+  <div data-only="ae64" class="panel" id="aepMacros">
     <h3>Macros</h3>
     <p class="lede">Record up to 16 macros on the keyboard. To play one, remap a key to "Macro n" (it's in the list above, under AE64 Pro).</p>
     <div class="row" style="justify-content:flex-start;gap:8px">
@@ -871,7 +869,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 <!--/AE64--></section>
 
 <!-- Advanced keys -->
-<section class="tab hide" data-tab="adv" data-aeall="">
+<section class="tab hide" data-tab="adv">
   <div class="panel" id="pAdv">
     <h3>Give one key a special job</h3>
     <p class="lede">Select a key on the board (two for Snappy), pick a type, fill it in and apply. Keys with a job show its tag on the board. Advanced keys skip Intent and SOCD.</p>
@@ -918,11 +916,11 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <table><thead><tr><th>Key</th><th>Type</th><th>Setting</th></tr></thead><tbody id="advlist"></tbody></table>
     <p class="label" style="margin-top:10px">These use IROK's own engines in the keyboard. If one acts differently from what's described, tell me which and how.</p>
   </div><!--AE64:panel-->
-  <div class="aeonly"><p class="label">On the AE64 Pro these run in its own firmware. It has no Turbo key; everything else here works the same.</p></div>
+  <div data-only="ae64"><p class="label">On the AE64 Pro these run in its own firmware. It has no Turbo key; everything else here works the same.</p></div>
 <!--/AE64--></section>
 
 <!-- Xbox controller -->
-<section class="tab hide" data-tab="xbox" data-aeall="">
+<section class="tab hide" data-tab="xbox">
   <div class="panel">
     <div class="row">
       <div><h3>Xbox controller</h3><p class="lede" style="margin:0">The keyboard also shows up in Windows as an Xbox 360 controller. Mapped keys work like a real pad, analog by how deep you press.</p></div>
@@ -981,8 +979,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- Calibrate -->
-<section class="tab hide" data-tab="switches" data-aeall=""><!--AE64:panel-->
-  <div class="panel aeonly" id="aepSw">
+<section class="tab hide" data-tab="switches"><!--AE64:panel-->
+  <div data-only="ae64" class="panel" id="aepSw">
     <div class="row"><div><h3>Switches</h3><div class="label" id="aeswnow">Reading…</div></div><button id="aeowlab" type="button">Set all keys to Owlab Ti HE</button></div>
     <p class="lede" style="margin-top:12px">Owlab Ti HE: 3.34 mm of travel, magnet curve from its datasheet. Calibrate after a change.</p>
     <p class="msg" id="aeswmsg"></p>
@@ -992,8 +990,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <h3>Put a switch on keys</h3>
     <p class="label" id="swselinfo"></p>
     <div class="row" style="flex-wrap:nowrap;gap:8px;margin-top:8px"><select id="swpick" style="flex:1"></select><button class="small" id="swapply">Apply to selected</button></div>
-    <p class="label mgonly aemg" id="swsub">Each key then measures in millimetres of its own switch: actuation, Rapid Trigger, Intent, lift, lighting and the analog pad. Up to 3 custom switches at once, plus the default. Recalibrate keys after a switch swap.</p>
-    <p class="label aeopt">The AE64 Pro reads each key's depth with its switch's travel and magnet curve: actuation, Rapid Trigger, Intent, lift and the analog pad all follow it. Any mix of switches. Calibrate the keys after a switch swap.</p>
+    <p class="label" data-only="mg75" id="swsub">Each key then measures in millimetres of its own switch: actuation, Rapid Trigger, Intent, lift, lighting and the analog pad. Up to 3 custom switches at once, plus the default. Recalibrate keys after a switch swap.</p>
+    <p class="label" data-only="ae64">The AE64 Pro reads each key's depth with its switch's travel and magnet curve: actuation, Rapid Trigger, Intent, lift and the analog pad all follow it. Any mix of switches. Calibrate the keys after a switch swap.</p>
     <p class="msg" id="swmsg"></p>
   </div>
   <div class="panel wide">
@@ -1003,8 +1001,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div class="asgrid">
         <label class="lxf"><span>Name</span><input type="text" id="swname" maxlength="40" placeholder="e.g. Gateron Jade Pro"></label>
         <label class="lxf"><span>Total travel (mm)</span><input type="number" id="swtravel" min="1" max="6" step="0.05"></label>
-        <label class="lxf mgonly aemg"><span>How the reading grows with depth</span><select id="swcurve"></select></label>
-        <label class="lxf aeopt"><span>Magnet curve (coefficient)</span><input type="number" id="aeswcoef" min="1000" max="65535" step="100"></label>
+        <label class="lxf" data-only="mg75"><span>How the reading grows with depth</span><select id="swcurve"></select></label>
+        <label class="lxf" data-only="ae64"><span>Magnet curve (coefficient)</span><input type="number" id="aeswcoef" min="1000" max="65535" step="100"></label>
         <label class="lxf wide"><span>Note (optional)</span><input type="text" id="swnote" maxlength="200" placeholder="where the numbers came from"></label>
       </div>
       <div id="swkrow" class="asgrid hide" style="margin-top:8px">
@@ -1019,7 +1017,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     </div>
     <div id="swlist"></div>
   </div>
-  <div class="panel wide mgonly aemg">
+  <div class="panel wide" data-only="mg75">
     <h3>Default switch (keys without their own)</h3>
     <div class="slider"><div class="row"><span>Total travel</span><b id="travelv"></b></div>
           <input type="range" id="travel" min="2000" max="4000" step="50"></div>
@@ -1030,13 +1028,13 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
 </section>
 
-<section class="tab hide" data-tab="cal" data-aeall=""><!--AE64:panel-->
-  <div class="panel aeonly" id="aepCal">
+<section class="tab hide" data-tab="cal"><!--AE64:panel-->
+  <div data-only="ae64" class="panel" id="aepCal">
     <div class="row"><div><h3>Calibration</h3><div class="label" id="aecalnow">—</div></div><button id="aecalbtn" type="button">Calibrate</button></div>
     <div class="aebar hide" id="aecalbar"><span id="aecalfill"></span></div>
     <p class="msg" id="aecalmsg">Teaches the keyboard each key's top and bottom. Do it after changing the switch profile.</p>
   </div>
-  <div class="panel aeonly">
+  <div data-only="ae64" class="panel">
     <div class="row"><h3>Key check</h3><div class="btns" style="margin:0"><button class="small" id="aecheck" type="button">Check all keys</button><button class="ghost small hide" id="aefixtab" type="button">Put Tab back</button></div></div>
     <p class="lede">Finds keys that can't type: not mapped, not calibrated, actuation past the switch's travel, or an advanced key in the way.</p>
     <ul class="aelog" id="aechecklist"></ul>
@@ -1064,7 +1062,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="cap"><b>Analogy:</b> it is like zeroing a kitchen scale. The magnet's field gets much stronger as it nears the sensor, so the reading is a curve, not a straight line. Calibration records two points per key (resting = 0 mm, fully pressed = 3.4 mm); every depth in between is read off the curve between them.</p>
   </div>
   <div class="cols">
-    <div class="panel mgonly aemg" id="pCal">
+    <div class="panel" data-only="mg75" id="pCal">
       <h3>Calibrate</h3>
       <ol>
         <li>Press <b>Start</b>. Keys stop typing while calibrating.</li>
@@ -1078,14 +1076,14 @@ body.ae64 #advtype option[value=turbo]{display:none}
         <ul id="calreml"></ul>
       </div>
     </div>
-    <div class="panel mgonly aemg">
+    <div class="panel" data-only="mg75">
       <h3>Keep it</h3>
       <p class="lede">Backed up in this page after every calibration, and inside every saved setup. After a firmware update, restore instead of calibrating again. Each key keeps where it rests today; only its saved travel is restored, so an old backup can't leave keys stuck or dead.</p>
       <div class="btns"><button class="ghost" id="calbackup">Back up now</button><button id="calrestore">Restore saved calibration</button></div>
       <p class="label" id="calinfo"></p>
     </div>
   </div>
-  <div class="panel wide mgonly aemg">
+  <div class="panel wide" data-only="mg75">
       <h3>Sensor processing</h3>
       <div class="row"><div><b>Kalman smoothing</b><div class="label">Averages out sensor noise for the depth light, the live view and Intent on lift; your presses always use the reading itself (straight from the sensor), so they are never delayed. Each key learns its own noise (shown on the board above), so quiet keys react to the tiniest movement and noisy ones are filtered harder.</div></div><input type="checkbox" class="switch" id="kfon" aria-label="Kalman smoothing"></div>
       <hr class="sep">
@@ -1098,7 +1096,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- Lighting -->
-<section class="tab hide" data-tab="light" data-aeall="">
+<section class="tab hide" data-tab="light">
   <div class="panel" id="pStudio">
     <div class="row">
       <div><h3>Lighting Studio</h3><p class="lede" style="margin:0">Stack effects like layers in a photo editor: scrolling text, GIFs and videos, your music, your screen, the time of day. They're drawn in high resolution over the real key positions, so text and video glide smoothly from key to key. The switch streams them to the keyboard. The key press glow is the top layer and runs inside the keyboard itself.</p></div>
@@ -1137,12 +1135,12 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="label" id="lxnote">Runs while this page is open, also behind a fullscreen game. Close the page and the keyboard goes back to its own lighting by itself. Music and screen use the browser's own screen share (pick "Entire screen" and tick "Also share system audio"). For no clicks at all and a start with Windows, use the Intent app.</p>
     <p class="msg" id="lxmsg"></p>
   </div><!--AE64:panel-->
-  <div class="panel aeonly">
+  <div data-only="ae64" class="panel">
     <div class="row"><div><h3>Key press glow</h3><p class="lede" style="margin:0">On top of the studio: a key lights up white the deeper you press it.</p></div>
       <input type="checkbox" class="switch" id="aeglow" aria-label="Key press glow"></div>
     <p class="msg warn hide" id="aenolive">Live lighting needs the Intent firmware v0.19 or newer on the AE64 Pro (App &amp; Updates). Until then the keyboard shows its own lighting.</p>
   </div>
-  <div class="panel aeonly">
+  <div data-only="ae64" class="panel">
     <div class="row"><div><h3>Side lights</h3><p class="lede" style="margin:0">The 38 LEDs round the edge of the AE64 Pro. With the studio on, they follow the edges of its picture.</p></div>
       <input type="checkbox" class="switch" id="aesdlive" aria-label="Studio on the side lights"></div>
     <div class="cols" style="margin-top:10px">
@@ -1152,7 +1150,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <div class="btns"><button class="ghost small" id="aesdfind" type="button">Find LED 1</button></div>
     <p class="msg" id="aesdmsg"></p>
   </div>
-  <div class="panel aeonly">
+  <div data-only="ae64" class="panel">
     <h3>The keyboard's own lighting</h3>
     <p class="lede">What the AE64 Pro shows when the studio isn't sending (the app closed, or the studio off).</p>
     <p class="label" style="margin:8px 0 4px">Keys</p>
@@ -1185,13 +1183,13 @@ body.ae64 #advtype option[value=turbo]{display:none}
 <!--/AE64--></section>
 
 <!-- Test -->
-<section class="tab hide" data-tab="test" data-aeall=""><!--AE64:panel-->
-  <div class="panel aeonly wide">
+<section class="tab hide" data-tab="test"><!--AE64:panel-->
+  <div data-only="ae64" class="panel wide">
     <h3>Live test</h3>
     <p class="lede">Press keys: the board above sinks with each one. Every press Intent judged is listed with where it really fired.</p>
     <ul class="aelog" id="aelog"></ul>
   </div>
-  <div class="panel aeonly wide" id="aepRec">
+  <div data-only="ae64" class="panel wide" id="aepRec">
     <div class="row"><div><h3>Signal recorder</h3><div class="label" id="aerecnow">Select one key on the board.</div></div>
       <div class="btns" style="margin:0"><button class="small" id="aerec" type="button">Record 4 s</button><button class="ghost small" id="aerecsave" type="button" disabled>Save as file</button></div></div>
     <p class="lede">What the AE64 itself measures on one key, as fast as it can be read: the raw magnet reading (white) and the depth its firmware works out from it (red). Press the key slowly and partway, then fast, while it records. If the red line sits flat and then jumps while the white one moves smoothly, the keyboard's own depth is what fools Intent, and Intent can work from the raw reading instead.</p>
@@ -1211,14 +1209,14 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div><b id="ltravel">—</b><span>fired at mm</span></div>
     </div>
   </div>
-  <div class="panel mgonly aemg" id="pDoc">
+  <div class="panel" data-only="mg75" id="pDoc">
     <h3>Key doctor</h3>
     <p class="lede">A key that won't type? Select it on the board and press it. This shows what the keyboard thinks of it, and why a press didn't reach the PC.</p>
     <table><tbody id="kdoc"><tr><td class="label">Select a key.</td></tr></tbody></table>
     <p class="label" style="margin-top:10px">Last presses that did not reach the PC (any key):</p>
     <table><tbody id="kdrops"><tr><td class="label">none yet</td></tr></tbody></table>
   </div>
-  <div class="panel mgonly aemg">
+  <div class="panel" data-only="mg75">
     <div class="row"><h3>Press log</h3><button class="ghost small" id="diag">Save diagnostics file</button></div>
     <p class="label">If something still looks wrong: hold the key that misbehaves, press Save diagnostics file, keep holding for 3 seconds, and send me the file.</p>
     <p class="msg" id="dmsg"></p>
@@ -1228,7 +1226,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 
 <!-- Performance -->
 <section class="tab hide" data-tab="perf"><!--AE64:panel-->
-  <div class="panel aeonly">
+  <div data-only="ae64" class="panel">
     <h3>Polling and USB</h3>
     <div class="cols">
       <label class="label">Polling rate <select id="aerate" style="width:100%" aria-label="Polling rate"></select></label>
@@ -1241,7 +1239,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="msg" id="aedevmsg"></p>
   </div>
 <!--/AE64-->
-  <div class="panel viz">
+  <div class="panel viz" data-only="mg75">
     <h3>Inside the keyboard</h3>
     <svg viewBox="0 0 700 300" aria-label="Keyboard hardware and signal path">
       <!-- MCU B -->
@@ -1276,7 +1274,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="cap">Inside chip A, the keyboard decides presses from the sensor reading itself, untouched. Kalman smoothing (each key with its own noise level) feeds the light, the live view and Intent on lift; warm-up compensation moves each key's rest point; then Intent, Rapid Trigger and SOCD decide what to send.</p>
     <p class="cap"><b>Analogy:</b> two chefs and one waiter. Each chip "cooks" its half of the keyboard: it reads every magnet thousands of times a second and cleans up the readings. Chip A is also the waiter: it carries every key press to your PC over USB, up to 8000 times a second.</p>
   </div>
-  <div class="panel wide">
+  <div class="panel wide" data-only="mg75">
     <h3>Telemetry</h3>
     <div class="perf" style="margin-top:10px">
       <div><b id="pspeed">—</b><span>USB link</span></div>
@@ -1291,7 +1289,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="label" style="margin-top:12px">Noise is how much a key's reading wobbles while nobody touches it. A clean port stays well under 12. At 12 or more the noise guard switches on by itself: it checks a press is still there one scan later (adds at most 0.25 ms) so electrical spikes can't type or light keys.</p>
     
   </div>
-  <div class="cols">
+  <div class="cols" data-only="mg75">
     <div class="panel">
       <h3>Polling rate</h3>
       <div class="row" style="justify-content:flex-start;margin-top:8px">
@@ -1326,7 +1324,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
 </section>
 
-<section class="tab hide" data-tab="auto" data-aeall="">
+<section class="tab hide" data-tab="auto">
   <div class="panel wide">
     <div class="row"><div><h3>Auto Switch</h3><p class="lede" style="margin:0">The lighting (and, if you like, the keyboard profile) follows the program in front: Valorant gets competitive gaming, YouTube or Spotify the music visualizer, any fullscreen game the cinematic mode. Rules are checked top to bottom; the first match wins.</p></div>
       <input type="checkbox" class="switch" id="ason" aria-label="Auto Switch on or off"></div>
@@ -1343,8 +1341,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
 </section>
 
-<section class="tab hide" data-tab="app" data-aeall=""><!--AE64:panel-->
-  <div class="panel aeonly wide" id="aepFw">
+<section class="tab hide" data-tab="app"><!--AE64:panel-->
+  <div data-only="ae64" class="panel wide" id="aepFw">
     <h3>AE64 Pro firmware</h3>
     <div class="label" id="aefwnow">—</div>
     <div id="aefwneed" class="hide">
@@ -2121,7 +2119,13 @@ const AE = window.AE = {
   on: false, t: null, info: null, ready: false, busy: false, paused: false, connecting: false, live: 0, streaming: false, sending: false,
   out: new Uint8Array(6 * 15 * 3), view: new Uint8Array(6 * 15 * 3), side: new Uint8Array(38 * 3), sideView: new Uint8Array(38 * 3), depth: new Uint16Array(64), intent: null, fnLayer: 2, gp: null,
   KEYS, CELLS, filters: [FILTER, BOOT], isAE: d => !!d && d.vendorId === 0x1ca6,
+  id: "ae64", name: "AE64 Pro",
+  dock: {cal: ["aepCal"], test: ["pLive"]},                 // its own calibration beside the board
 };
+AE.match = d => AE.isAE(d) && d.collections.some(c => c.usagePage === 0xffb0);
+// which switch a key has, for the Switches animation (null = the default, Owlab Ti HE)
+AE.swGroup = k => { const t = k.aeTravel; if (!t) return null; const r = t.switchId + ":" + t.range + ":" + t.coefficient; return r === "12400:3340:20200" ? null : r; };
+(window.KB_PENDING = window.KB_PENDING || []).push(AE);   // the page's KB picks it up (this script runs first)
 let busyOp = false, readerGen = 0, lastSeq = -1, lastLift = -1, base = [], fnc = [];
 const saveT = {};
 const keyOf = idx => keys.find(k => k.idx === idx);          // the page's key object for an MG75-style key index
@@ -2169,13 +2173,7 @@ function enterMode() {
   if (tag) { tag.dataset.mg = tag.dataset.mg || tag.innerHTML; tag.innerHTML = `INTENT · AE64 PRO <span style="opacity:.55">FW ${FW_VERSION.split(".").slice(0, 2).join(".")}</span> · <b id="stagelbl">SYSTEM</b>`; }
   selected.clear(); keys = []; dev = null;
   stageGeom(GEO_AE, "ae64");
-  document.querySelectorAll("#tabs .group").forEach(gr => {
-    let n = gr.nextElementSibling, any = false;
-    while (n && !n.classList.contains("group")) { if (n.matches("button[data-ae]")) any = true; n = n.nextElementSibling; }
-    gr.classList.toggle("aehide", !any);
-  });
-  const cur = document.querySelector(`#tabs button[data-tab="${currentTab}"]`);
-  if (!cur || !cur.hasAttribute("data-ae")) document.querySelector('#tabs button[data-tab="intent"]').click();
+  kbShow("ae64");
 }
 AE.leaveMode = function () {
   if (!AE.on) return;
@@ -2185,9 +2183,8 @@ AE.leaveMode = function () {
   document.querySelector(".side h1 small").textContent = "for MG75 V2";
   document.querySelector(".devcard .nm").textContent = "IROK MG75 V2";
   const tag = document.querySelector("#view3d .tag"); if (tag && tag.dataset.mg) tag.innerHTML = tag.dataset.mg;
-  document.querySelectorAll("#tabs .group.aehide").forEach(gr => gr.classList.remove("aehide"));
   selected.clear(); keys = []; xb = null; pairs = [];
-  stageGeom(GEO_MG75, "mg75");
+  stageGeom(GEO_MG75, "mg75"); kbShow("mg75");
 };
 
 async function afterConnect(auto) {
@@ -3103,9 +3100,32 @@ async function ensureDev() {
 // reopened, so a hiccup never loses a change. Reopening is rate-limited: a keyboard that keeps not answering
 // puts the page in "link down" (one quiet probe every 2.5 s) instead of a drop / reconnect loop.
 // ---------- requests
-const AEON = () => typeof AE === "object" && AE.on;   // an AE64 Pro is connected: ae64.js answers instead of the MG75
+// ---------- keyboards
+// The MG75 V2 is built in. Every other keyboard plugs in through an adapter (ae64.js, ...) that registers itself
+// with KB.add(adapter): {id, name, on, filters, match(device), connect(device, auto), leaveMode(), disconnected(device),
+// replugged(device), and the answers the pages ask for (intReq, stock, loadKeys, liveKey, sample, ...)}.
+// Each side-bar tab says which keyboards it is for (data-dev="mg75"), each keyboard-specific bit of a page too
+// (data-only="ae64"); body[data-dev] is the keyboard on screen (the MG75's pages until another one connects).
+const KB = {adapters: [], add(a) { this.adapters.push(a); kbStyle(); }};
+const X = () => KB.adapters.find(a => a.on) || null;          // the adapter answering now; null = the MG75
+const XON = () => !!X();
+function kbStyle() {
+  const ids = ["mg75", ...KB.adapters.map(a => a.id)];
+  let el = document.getElementById("kbstyle"); if (!el) { el = document.createElement("style"); el.id = "kbstyle"; document.head.appendChild(el); }
+  el.textContent = ids.map(id => `body[data-dev="${id}"] [data-only]:not([data-only~="${id}"]),body[data-dev="${id}"] #tabs button[data-dev]:not([data-dev~="${id}"]){display:none!important}`).join("\n");
+}
+function kbShow(id) {                                          // the side bar and pages for this keyboard
+  document.body.dataset.dev = id;
+  document.querySelectorAll("#tabs .group").forEach(gr => {
+    let n = gr.nextElementSibling, any = false;
+    while (n && !n.classList.contains("group")) { if (n.matches("button[data-tab]") && (n.dataset.dev || "").split(" ").includes(id)) any = true; n = n.nextElementSibling; }
+    gr.classList.toggle("kbhide", !any); });
+  const cur = document.querySelector(`#tabs button[data-tab="${currentTab}"]`);
+  if (!cur || !(cur.dataset.dev || "").split(" ").includes(id)) document.querySelector('#tabs button[data-tab="intent"]').click();
+}
+document.body.dataset.dev = "mg75"; for (const a of window.KB_PENDING || []) KB.add(a); kbStyle();
 function intReq(op, payload, timeout) {
-  if (AEON()) return AE.intReq(op, payload, timeout);
+  if (XON()) return X().intReq(op, payload, timeout);
   return serial(async () => {
     const out = new Uint8Array(64); out.set(MAGIC); out[4] = op; if (payload) out.set(payload, 8);
     for (let attempt = 0; ; attempt++) {
@@ -3154,14 +3174,14 @@ async function relink() {
   catch (e) { msg("cmsg", "Reconnect failed: " + e.message, "bad"); }
 }
 function stockSend(bytes) {            // IROK's own command; replies are not INT1 and are ignored
-  if (AEON()) return AE.stock(bytes);
+  if (XON()) return X().stock(bytes);
   // 0x21/0x32/0x44 are handled in the keyboard's main loop from a single buffer: leave it time
   const gap = [0x21, 0x32, 0x44].includes(bytes[0]) ? 100 : 30;
   return serial(async () => { await ensureDev(); const out = new Uint8Array(64); out.set(bytes); await sendOut(out); await sleep(gap); });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function readMem(addr, len) {
-  if (AEON()) throw new Error("not on the AE64 Pro");
+  if (XON()) throw new Error("not on the AE64 Pro");
   const out = new Uint8Array(len); let done = 0;
   while (done < len) {
     const n = Math.min(48, len - done), a = addr + done;
@@ -3189,7 +3209,7 @@ function parseStatus(b, keepCfg) {
   if (!savedCfg && cfg) savedCfg = JSON.parse(JSON.stringify(cfg));    // what the keyboard had when we found it
   const d = b.slice(36, 48);
   if (b[56] !== profile && keys.length) { profile = b[56]; reloadActions().then(loadCal).catch(() => {}); }
-  profile = b[56]; if ($("sbprof")) $("sbprof").textContent = AEON() ? "Profile " + (profile + 1) : "Fn + " + (profile + 1);
+  profile = b[56]; if ($("sbprof")) $("sbprof").textContent = XON() ? "Profile " + (profile + 1) : "Fn + " + (profile + 1);
   link = {speed: b[57], scan: u16(b, 58) * 10, lat: u16(b, 60), latMin: u16(b, 62), clk: (b[52] | b[53] << 8 | b[54] << 16 | b[55] << 24) >>> 0};
   showStrip();
   return {row: d[0], col: d[1], kind: d[2], age: d[3], speed: u16(d, 4), travel: u16(d, 6), passed: u16(d, 8), deferred: u16(d, 10), hpos: b[51]};
@@ -3220,7 +3240,7 @@ function travelUm(counts, range, k) {
 
 // ---------- keyboard
 async function loadKeys() {
-  if (AEON()) return AE.loadKeys();
+  if (XON()) return X().loadKeys();
   const idx = await readMem(KEYIDX, 90), map = await readMem(KEYMAP, 162);
   keys = [];
   for (let r = 0; r < 15; r++) for (let c = 0; c < 6; c++) {
@@ -3234,7 +3254,7 @@ async function loadKeys() {
   try { await loadXbox(); } catch (e) {}
 }
 async function loadCal() {
-  if (AEON()) return AE.loadCal();
+  if (XON()) return X().loadCal();
   for (const k of keys) {
     if (!k.idx) continue;
     const b = await readMem(CAL + k.r * 450 + k.c * 75, 75);
@@ -3253,7 +3273,7 @@ async function loadCal() {
   drawKb(); listSocd(); listAdv();
 }
 function keyName(k) {
-  if (AEON()) { const n = AE.keyName(k); if (n) return n; }
+  if (XON()) { const n = X().keyName(k); if (n) return n; }
   const a = k.action, code = a[0], type = a[3];
   if (type === 4 && MEDIA[a[0] | a[1] << 8]) return MEDIA[a[0] | a[1] << 8].replace("Volume ", "Vol ").replace("Previous track", "Prev").replace("Next track", "Next").replace("Play / pause", "Play") + "*";
   const g = GEO[k.r * 6 + k.c], def = g ? g[2] : (HID[k.idx] || ("#" + k.idx));
@@ -3353,7 +3373,7 @@ const liftLbl = () => { const v = +$("liftspeed").value; $("liftv").textContent 
 ["liftspeed", "speed"].forEach(id => $(id).addEventListener("input", liftLbl));
 const lifts = {n: -1, list: []};
 async function liveLift() {
-  if (AEON()) return;
+  if (XON()) return;
   if (!(status & 32)) return;
   const b = await readMem(0x2001B300 + 1442, 4), v = u16(b, 0), n = u16(b, 2);
   if (lifts.n >= 0 && n !== lifts.n && v > 0) { lifts.list.push(v); if (lifts.list.length > 15) lifts.list.shift(); if (wiz && wiz.mode === "lift") wizPress(v, "lift"); }
@@ -3469,7 +3489,7 @@ $("applyrt").onclick = async () => {
 const SOCD_FLASH = 0x0803E040, SOCD_NAMES = ["Last pressed wins", "Neutral", "First key wins", "Second key wins", "Deeper key wins"];
 let pairs = [];                                     // [[mapA, mapB, mode]]
 async function loadPairs() {
-  if (AEON()) return AE.loadPairs();
+  if (XON()) return X().loadPairs();
   const b = await readMem(SOCD_FLASH, 24);
   pairs = [];
   if (b[0] === 0x53 && b[1] === 0x4f && b[2] === 0x43 && b[3] === 0x31)
@@ -3528,7 +3548,7 @@ const MEDIA = {0xE9: "Volume up", 0xEA: "Volume down", 0xE2: "Mute", 0xCD: "Play
   sel.append(g1, g2);
 })();
 // action u32 as 4 bytes: keyboard key [code, mods, 0, 0]; media (consumer) [usage lo, usage hi, 0, 4]
-function actionFor(v) { if (String(v).startsWith("a") && typeof AE === "object") return AE.actionFor(v); if (String(v).startsWith("m")) { const u = +v.slice(1); return [u & 255, u >> 8, 0, 4]; } return [+v, 0, 0, 0]; }
+function actionFor(v) { if (String(v).startsWith("a") && XON()) return X().actionFor(v); if (String(v).startsWith("m")) { const u = +v.slice(1); return [u & 255, u >> 8, 0, 4]; } return [+v, 0, 0, 0]; }
 async function writeLayer(layer, list, actOf) {
   for (let i = 0; i < list.length; i += 12) {
     const part = list.slice(i, i + 12), p = [0x20, layer];
@@ -3536,7 +3556,7 @@ async function writeLayer(layer, list, actOf) {
   }
 }
 async function reloadActions() {
-  if (AEON()) return AE.reloadActions();
+  if (XON()) return X().reloadActions();
   await sleep(400);
   const base = PROFILES + profile * 0x2000;
   const l0 = await readMem(base + LAYER0, 360), l1 = await readMem(base + 2 * LAYER0, 360), l2 = await readMem(base + 3 * LAYER0, 360);
@@ -3588,14 +3608,14 @@ $("remapset").onclick = async () => {
 $("remapreset").onclick = async () => {
   if (!needSel("rmsg")) return;
   const list = [...selected].filter(k => k.idx !== 255);
-  if ($("remaplayer").value === "fn") { await writeLayer(2, list, () => [255, 255, 255, 255]); await reloadActions(); return msg("rmsg", AEON() ? "Fn layer cleared for these keys." : "Fn layer back to IROK's defaults for these keys.", "good"); }
+  if ($("remaplayer").value === "fn") { await writeLayer(2, list, () => [255, 255, 255, 255]); await reloadActions(); return msg("rmsg", XON() ? "Fn layer cleared for these keys." : "Fn layer back to IROK's defaults for these keys.", "good"); }
   await remap(list, k => [k.idx, 0, 0, 0]);
   msg("rmsg", "Back to default.", "good");
 };
 
 // ---------- Fn layer name for the deck
 function fnName(k) {
-  if (AEON()) { const n = AE.fnName(k); if (n) return n; }
+  if (XON()) { const n = X().fnName(k); if (n) return n; }
   const a = k.fn || [255, 255, 255, 255];
   if (a.every(x => x === 255)) return "";
   if (a[3] === 4) { const n = MEDIA[a[0] | a[1] << 8]; return n ? n.replace("Volume ", "Vol ").replace("Play / pause", "Play").replace("Previous track", "Prev").replace("Next track", "Next") : "media"; }
@@ -3712,7 +3732,7 @@ XT.forEach((n, i) => { const o = document.createElement("option"); o.value = i; 
 $("xtarget").value = 11;
 [["xstart", um2mm], ["xfull", um2mm]].forEach(([id, f]) => { $(id).oninput = () => $(id + "v").textContent = f(+$(id).value); $(id).oninput(); });
 async function loadXbox() {
-  if (AEON()) return AE.loadXbox();
+  if (XON()) return X().loadXbox();
   if (!(status & ST_FILTER)) { xb = null; $("xstate").textContent = "NEEDS NEW FIRMWARE"; return; }
   const b = await readMem(GPR, 116);
   xb = {map: Array.from(b.slice(0, 81)), mode: b[81], trial: b[82], start: u16(b, 84), full: u16(b, 86), on: b[88], conf: b[89], rpt: b.slice(96, 116)};
@@ -3726,7 +3746,7 @@ function showXstate() {
   c.textContent = !xb.mode && !xb.on ? "OFF" : xb.mode && !xb.on ? "RESTART NEEDED" : !xb.mode && xb.on ? "TURNING OFF AT RESTART" : xb.conf ? "ACTIVE" : "WAITING FOR WINDOWS";
 }
 async function liveXbox() {
-  if (AEON()) return;
+  if (XON()) return;
   if (!xb || !xb.on) return;
   const r = await readMem(GPR + 96, 20), s16 = o => { const v = r[o] | r[o + 1] << 8; return v > 32767 ? v - 65536 : v; };
   const set = (id, x, y) => { $(id).setAttribute("cx", 60 + (id === "xrs" ? 120 : 0) + x / 32767 * 33); $(id).setAttribute("cy", 62 - y / 32767 * 33); };
@@ -4767,13 +4787,12 @@ const fxEl = (tag, attrs, text) => {
 // ---- the dock: each tab's controls for the selected keys move next to the board
 const DOCK = {intent: ["pIntentLive"], keys: ["pAct", "pRT"], socd: ["pPair"], remap: ["pRemap"], adv: ["pAdv"],
   xbox: ["pXmap"], light: [], switches: ["pSwApply"], cal: ["pCal"], test: ["pDoc", "pLive"]};
-const DOCK_AE = {cal: ["aepCal"], test: ["pLive"]};          // the AE64 Pro docks its own calibration
 const SWBOX = {intent: "INTENT · DRAG THE ZONES", keys: "ACTUATION · DRAG THE LINE", cal: "SENSOR · MAGNET OVER HALL CHIP", test: "LIVE · SELECTED KEY"};
 const dockHome = {};
 function dockTab(tab) {
   const dock = $("dock"), box = $("dockpanels"); if (!dock) return;
   for (const [id, ph] of Object.entries(dockHome)) { const el = $(id); if (el && el.parentNode === box) ph.parentNode.insertBefore(el, ph); }
-  const ids = connected() ? ((AEON() && DOCK_AE[tab]) || DOCK[tab] || []) : [];
+  const ids = connected() ? ((XON() && X().dock && X().dock[tab]) || DOCK[tab] || []) : [];
   for (const id of ids) {
     const el = $(id); if (!el) continue;
     if (!dockHome[id]) { const ph = document.createComment("dock:" + id); el.parentNode.insertBefore(ph, el); dockHome[id] = ph; }
@@ -4852,7 +4871,7 @@ function stageScene() {
     MORPH.iT = setTimeout(() => { if (currentTab === "xbox" && !BD.padView) MORPH.set(0); }, 2400); }
   else if (!enter) { if (MORPH.target && !MORPH.iT) MORPH.set(0); }
   st.dataset.scene = scene; BD.scene = scene; $("stagelbl").textContent = lbl;
-  const dk = (connected() ? (AEON() ? "ae:" : "on:") : "off:") + currentTab;
+  const dk = (connected() ? (XON() ? X().id + ":" : "on:") : "off:") + currentTab;
   if (dockedFor !== dk) { dockedFor = dk; dockTab(currentTab); }
   fxStart(connected() ? currentTab : "offline");
   BD.xray = scene === "switch" || scene === "perf" || scene === "macro"; setCam(scene); invalidate();
@@ -5173,8 +5192,7 @@ const FX_ANIM = {
   switches: {frame(t, st) {
       if (!st.grp || t - st.at > 1) { st.at = t; st.grp = {}; const ids = [];
         for (const k of keys) { if (!k.idx) continue;
-          const r = AEON() ? (k.aeTravel ? k.aeTravel.switchId + ":" + k.aeTravel.range + ":" + k.aeTravel.coefficient : "") : String(k.swSlot || 0);
-          const def = AEON() ? r.startsWith("12400:3340:20200") : r === "0"; if (def) continue;
+          const r = XON() ? X().swGroup(k) : k.swSlot ? String(k.swSlot) : null; if (r == null) continue;     // null = the default switch
           let i = ids.indexOf(r); if (i < 0) { ids.push(r); i = ids.length - 1; } st.grp[k.r * 6 + k.c] = i; } }
       const COL = ["255,46,77", "90,190,255", "160,255,120", "255,200,60", "200,140,255"], k0 = [...selected][0], [cx, cy] = cen(k0 ? k0.r * 6 + k0.c : cellOfName("G"));
       const r = ((t % 2.6) / 2.6) * 520;
@@ -5336,7 +5354,7 @@ function vizKeys() {
 }
 function vizCal() {
   if (!$("vzccurve")) return;
-  if (AEON()) return AE.vizCal();
+  if (XON()) return X().vizCal();
   const k = [...selected][0] || keys.find(x => x.range), top = k && k.range ? k.top : 1000, bot = k && k.range ? k.bottom : 2200;
   const lo = Math.min(top, bot) - 100, hi = Math.max(top, bot) + 100;
   const cx = um => 230 + um / 3400 * 420, cy = c => 196 - (c - lo) / (hi - lo) * 160, cAt = um => top + F(um) / F(3400) * (bot - top);
@@ -5398,7 +5416,7 @@ function vizPerf() {
 let fa = null;
 [["famargin", v => (v / 1000).toFixed(2) + " mm"], ["fafloor", v => (v / 1000).toFixed(2) + " mm"]].forEach(([id, f]) => { $(id).oninput = () => { $(id + "v").textContent = f(+$(id).value); if (fa && fa.done) faShow(); }; $(id).oninput(); });
 async function faSample() {                     // travel (um) of every key on this chip, from the filtered depth
-  if (AEON()) return AE.faSample();
+  if (XON()) return X().faSample();
   const d = await readMem(DEPTH, 180), rf = await readMem(INT_RAM + 172, 162), kx = status & 32 ? await readMem(0x2001B300, 162) : null, out = {};
   for (const k of keys) {
     if (!k.idx || !(own(k) || (est(k) && depthOK(k))) || !k.range || k.idx === 255) continue;
@@ -5481,7 +5499,7 @@ function autoRtFor(k, mad) {
   return Math.max(+$("arfloor").value, Math.min(1000, Math.ceil(um / 10) * 10));
 }
 async function autoRt(list) {
-  if (AEON()) return AE.autoRt(list);
+  if (XON()) return X().autoRt(list);
   if (!(status & 32)) return msg("kmsg", "Auto RT needs the newest firmware (it learns each key's noise).", "bad");
   const nm = await readMem(0x2001B300 + 680, 162), out = [];
   for (const k of list) { if (!est(k)) continue; const v = autoRtFor(k, u16(nm, 2 * k.map)); if (v) out.push([k, v]); }
@@ -5693,7 +5711,7 @@ let polling = false;
 // (which reads the same reply channel) never gets the page's replies mixed into its own.
 let pollGen = 0;
 const inFront = () => !document.hidden && document.hasFocus();
-function startPoll() { if (AEON()) return; const g = ++pollGen; polling = true; poll(g); }
+function startPoll() { if (XON()) return; const g = ++pollGen; polling = true; poll(g); }
 async function poll(gen) {
   if (gen !== pollGen) return;                       // a newer loop took over (Reconnect pressed)
   if (!dev) { polling = false; return; }
@@ -5763,7 +5781,7 @@ async function liveAll() {
   }
 }
 async function liveKey() {
-  if (AEON()) return AE.liveKey();
+  if (XON()) return X().liveKey();
   const k = [...selected][0];
   if (!k) { $("mkey").textContent = "Select one key on the board."; return; }
   if (!depthOK(k)) { selUm = null; $("mkey").textContent = keyName(k) + " is read by the second chip, and its stream is not live right now: the live graph needs a left-half key until it is (see Calibration > Right half)."; return; }
@@ -5851,13 +5869,13 @@ function onVerdict(kind, speed, um, ms, k) {
   if (kind === 6) { needle(speed, false); $("vkind").textContent = "LET GO"; $("vkind").className = "vbig slow";
     $("vdetail").textContent = `${k ? keyName(k) : "key"} · ${speed ? speed + " mm/s" : "very slow"} · let go at ${(um / 1000).toFixed(2)} mm before it fired: nothing was sent`; return; }
   if (kind === 5 && !speed) return;
-  const fast = kind === 1, caught = kind === 2 && AEON();  // AE64 v0.22: held, then fired the moment it sped up
+  const fast = kind === 1, caught = kind === 2 && XON();  // adapters: held, then fired the moment it sped up
   needle(speed, fast || caught);
   GHIST.push({v: speed, fast: fast || caught}); if (GHIST.length > 12) GHIST.shift(); gDots();
   $("vkind").textContent = fast ? "FAST" : caught ? "CAUGHT UP" : "SLOW"; $("vkind").className = "vbig " + (fast || caught ? "fast" : "slow");
   const at = um ? (um / 1000).toFixed(2) : k ? (k.act / 1000).toFixed(2) : "?";
   $("vdetail").textContent = `${k ? keyName(k) : "key"} · ${speed} mm/s · ` + (fast ? `fired at ${at} mm` : caught ? `held at the actuation point, fired at ${at} mm when it sped up` : `held until ${(cfg.deep / 1000).toFixed(2)} mm`) +
-    (ms != null ? (AEON() ? ` · decided ${ms.toFixed(2)} ms after the actuation point` : ` · ${ms.toFixed(1)} ms from the top`) : "");
+    (ms != null ? (XON() ? ` · decided ${ms.toFixed(2)} ms after the actuation point` : ` · ${ms.toFixed(1)} ms from the top`) : "");
   $("lspeed").textContent = speed; $("lkind").textContent = KIND[kind] || kind; $("ltravel").textContent = (um / 1000).toFixed(2);
 }
 
@@ -5881,7 +5899,7 @@ function wizLine(slow, fast) {
   return {...best, thr};
 }
 async function wizLift(on) {                      // AE64: line to the top while measuring, back after
-  if (!AEON() || !wiz || wiz.mode !== "press" || !cfg) return;
+  if (!XON() || !wiz || wiz.mode !== "press" || !cfg) return;
   const keep = cfg.speed;
   try { if (on) { wiz.keep = keep; cfg.speed = 1000; } else if (wiz.keep) cfg.speed = wiz.keep; await intReq(1, cfgBytes()); }
   catch (e) { msg("smsg", e.message, "bad"); }
@@ -5893,7 +5911,7 @@ function wizShow() {
   const slowStep = wiz.step === "slow", L = wiz.mode === "lift", done = wiz.step === "done";
   $("wiztitle").textContent = done ? (L ? "Your lifts" : "Your presses") : L ? (slowStep ? `1 / 2 · Hold W, A, S or D, then let go SLOWLY` : "2 / 2 · Now let go FAST") : slowStep ? "1 / 2 · Press a key SLOWLY" : "2 / 2 · Now press it FAST";
   $("wiztext").textContent = done ? wiz.result : L ? (slowStep ? `Like a finger relaxing off a key without meaning to release. ${WN} times (a left-half key).` : `Like snapping off a strafe key to stop. ${WN} times.`)
-    : slowStep ? `The way you rest on a key or creep a movement key, partway or all the way down. ${WN} times.${AEON() ? " Nothing fires fast while you do this." : ""}` : `A quick tap, the way you press in a fight. ${WN} times.`;
+    : slowStep ? `The way you rest on a key or creep a movement key, partway or all the way down. ${WN} times.${XON() ? " Nothing fires fast while you do this." : ""}` : `A quick tap, the way you press in a fight. ${WN} times.`;
   const cur = done ? [] : wiz[wiz.step];
   $("wizdots").innerHTML = done ? "" : Array.from({length: WN}, (_, i) => `<i class="${i < cur.length ? (slowStep ? "slow" : "on") : ""}"></i>`).join("");
   const pos = v => (gx(Math.min(v, GMAX)) * 100).toFixed(2) + "%";
@@ -5908,7 +5926,7 @@ function wizShow() {
 }
 function wizPress(v, src, kind) {
   if (!wiz || wiz.step === "done" || (src || "press") !== wiz.mode) return;
-  if (!v && !(AEON() && wiz.mode === "press" && kind)) return;   // AE64: 0 = slower than it can measure, a real sample
+  if (!v && !(XON() && wiz.mode === "press" && kind)) return;   // AE64: 0 = slower than it can measure, a real sample
   wiz[wiz.step].push(Math.min(1000, v || 0));
   if (wiz[wiz.step].length >= WN) {
     if (wiz.step === "slow") wiz.step = "fast";
@@ -5948,7 +5966,7 @@ $("wizapply").onclick = async () => {
 // ---------- performance
 function showStrip() {
   if (!cfg) return;
-  if (AEON()) { $("sblink").textContent = "USB"; $("sbpoll").textContent = AE.rate ? AE.rate + " Hz" : "—"; return; }
+  if (XON()) { $("sblink").textContent = "USB"; $("sbpoll").textContent = X().rate ? X().rate + " Hz" : "—"; return; }
   $("sblink").textContent = link.speed === 0 ? "High speed" : "Full speed";
   $("sbpoll").textContent = link.speed === 0 ? (8000 >> ((cfg.poll || 1) - 1)) + " Hz" : "1000 Hz";
 }
@@ -7275,7 +7293,7 @@ function lxRender(t) {
   const d = lxG.getImageData(0, 0, LX.W, LX.H).data, now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
   let k = LX.bright / 100;
   if (LX.night.on) { const {from, to} = LX.night, inNight = from > to ? (hr >= from || hr < to) : (hr >= from && hr < to); if (inNight) k *= LX.night.pct / 100; }
-  if (typeof AE === "object" && AE.on) AE.sample(d, k);
+  if (XON()) X().sample(d, k);
   for (const R of lxRects()) {
     let r = 0, g = 0, b = 0, n = 0;
     // sharp: each LED reads the middle of its key (crisp letters on the staggered rows); smooth: the whole key (soft video)
@@ -7298,13 +7316,13 @@ function lxRender(t) {
 function lxGrb(o, at, from) { for (let i = 0; i < 48; i += 3) { o[at + i] = LX.out[from + i + 1]; o[at + i + 1] = LX.out[from + i]; o[at + i + 2] = LX.out[from + i + 2]; } }
 // tell the keyboard the studio stopped: it hands the LEDs back at once (and clears what the studio drew)
 function lxStop() {
-  if (typeof AE === "object" && AE.on) { AE.stop(); LX.streaming = false; return; }
+  if (XON()) { X().stop(); LX.streaming = false; return; }
   if (!LX.streaming || !dev || !dev.opened || !(status & 128)) { LX.streaming = false; return; }
   LX.streaming = false;
   serial(async () => { try { const o = new Uint8Array(64); o.set(MAGIC); o[4] = 11; o[9] = 2; await dev.sendReport(0, o); } catch (e) {} });
 }
 function lxSend() {
-  if (typeof AE === "object" && AE.on && AE.send()) return;          // an AE64 Pro is connected: it takes the frame
+  if (XON() && X().send()) return;          // an AE64 Pro is connected: it takes the frame
   if (fwBusy()) return;                                        // a firmware update has the keyboard
   if (LX.streaming && !lxStudioActive()) return lxStop();
   if (!dev || !dev.opened || LX.busy || !(status & 128) || !lxStudioActive()) return;   // nothing to show: the keyboard's own lighting
@@ -7341,7 +7359,7 @@ function lxStartTimer() {
 }
 function lxPreview() {
   const c = $("lxprev"); if (!c) return;
-  if (typeof AE === "object" && AE.preview(c)) return;
+  if (XON() && X().preview(c)) return;
   const g = c.getContext("2d"), s = c.width / LX.W;
   g.fillStyle = "#050507"; g.fillRect(0, 0, c.width, c.height);
   for (const R of lxRects()) { const o = R.i * 3;              // each key, lit by its one LED in the middle
@@ -7542,13 +7560,13 @@ function swSlopes(sw) {                         // -> 4 integer slopes the firmw
   return k.map(v => Math.max(1, Math.min(255, Math.round(v))));
 }
 function swName(k) {
-  if (AEON()) return AE.swName(k);
+  if (XON()) return X().swName(k);
   if (!k || !k.swSlot) return "";
   const id = swSlots[k.swSlot - 1], sw = swLib.find(x => x.id === id);
   return sw ? sw.name : `switch ${k.swSlot}`;
 }
 async function swRead() {                       // what the keyboard holds: slots + which key uses which
-  if (AEON()) return;                            // the AE64 Pro: each key's own switch record (ae64.js)
+  if (XON()) return;                            // the AE64 Pro: each key's own switch record (ae64.js)
   for (const k of keys) { k.sw = null; k.swSlot = 0; }
   if (!(status & 64) || (kbBuild || 0) < 44) return;        // older builds have no switch profiles there
   try {
@@ -7573,14 +7591,14 @@ async function swWrite() {                      // slots + per-key map -> keyboa
   await swRead(); drawKb(); swRender();
 }
 function swCurvePath(sw, w, h) {                // SVG path: reading (0..1) against depth (0..travel)
-  if (AEON() && sw !== SW_DEFAULT_ID) return AE.swPath(Math.round(sw.travel * 1000), sw.aeCoef || 20200, w, h);
+  if (XON() && sw !== SW_DEFAULT_ID) return X().swPath(Math.round(sw.travel * 1000), sw.aeCoef || 20200, w, h);
   const k = sw === SW_DEFAULT_ID ? CURVE : swSlopes(sw), T = sw === SW_DEFAULT_ID ? (cfg && cfg.travel) || 3400 : Math.round(sw.travel * 1000);
   const Fk = um => { let f = 0, k2 = 0; while (um > 0) { const s = Math.min(um, 1000); f += s * k[Math.min(k2, 3)]; um -= s; k2++; } return f; }, ft = Fk(T);
   let d = ""; for (let i = 0; i <= 40; i++) { const um = T * i / 40; d += (i ? "L" : "M") + (i / 40 * w).toFixed(1) + "," + (h - Fk(um) / ft * h).toFixed(1); }
   return d;
 }
 function swRender() {
-  if (AEON()) return AE.swRender();
+  if (XON()) return X().swRender();
   const el = $("swlist"); if (!el) return;
   const used = id => keys.filter(k => k.swSlot && swSlots[k.swSlot - 1] === id).length;
   const defUsed = keys.filter(k => k.idx && k.map >= 0 && !k.swSlot).length;
@@ -7601,7 +7619,7 @@ function swWire(el) {                           // Edit / Share / delete on the 
     a.download = sw.name.replace(/[^\w.-]+/g, "_") + ".mg75switch.json"; a.click(); });
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     const id = b.dataset.del;
-    if (AEON() ? AE.swInUse(swLib.find(x => x.id === id)) : keys.some(k => k.swSlot && swSlots[k.swSlot - 1] === id)) return msg("swmsg", "Keys still use this switch: put another switch on them first.", "warn");
+    if (XON() ? X().swInUse(swLib.find(x => x.id === id)) : keys.some(k => k.swSlot && swSlots[k.swSlot - 1] === id)) return msg("swmsg", "Keys still use this switch: put another switch on them first.", "warn");
     swLib = swLib.filter(x => x.id !== id); swSlots = swSlots.map(x => x === id ? null : x); swSaveLib(); swRender(); });
 }
 function swEdit(sw) {
@@ -7614,12 +7632,12 @@ function swEdit(sw) {
 function swFormData() {
   return {id: $("swform").dataset.id || "sw" + Date.now().toString(36), name: $("swname").value.trim() || "My switch", travel: Math.min(6, Math.max(1, +$("swtravel").value || 3.5)),
     curve: $("swcurve").value, k: [0, 1, 2, 3].map(i => +$("swk" + i).value || 1), note: $("swnote").value.trim(),
-    ...(AEON() ? {aeCoef: Math.max(1000, Math.min(65535, Math.round(+$("aeswcoef").value || 20200)))} : {})};
+    ...(XON() ? {aeCoef: Math.max(1000, Math.min(65535, Math.round(+$("aeswcoef").value || 20200)))} : {})};
 }
 function swFormDraw() {
-  const d = swFormData(); $("swkrow").classList.toggle("hide", d.curve !== "custom" || AEON());
+  const d = swFormData(); $("swkrow").classList.toggle("hide", d.curve !== "custom" || XON());
   $("swprev").setAttribute("d", swCurvePath(d, 240, 110));
-  $("swprevl").textContent = AEON() ? `${d.travel} mm total travel · magnet curve ${d.aeCoef}` : `${d.travel} mm total travel · slopes ${swSlopes(d).join(" / ")}`;
+  $("swprevl").textContent = XON() ? `${d.travel} mm total travel · magnet curve ${d.aeCoef}` : `${d.travel} mm total travel · slopes ${swSlopes(d).join(" / ")}`;
 }
 function swInit() {
   if (!$("swlist")) return;
@@ -7631,7 +7649,7 @@ function swInit() {
   $("swsave").onclick = async () => {
     const d = swFormData(), i = swLib.findIndex(x => x.id === d.id), old = i >= 0 ? swLib[i] : null;
     if (i >= 0) swLib[i] = d; else swLib.push(d);
-    if (AEON()) { swSaveLib(); $("swform").classList.add("hide"); return AE.swSaved(old, d); }
+    if (XON()) { swSaveLib(); $("swform").classList.add("hide"); return X().swSaved(old, d); }
     swSaveLib(); $("swform").classList.add("hide");
     if (swSlots.includes(d.id) && dev) { try { await swWrite(); msg("swmsg", `"${d.name}" updated on the keyboard too.`, "good"); } catch (e) { msg("swmsg", e.message, "bad"); } }
     else msg("swmsg", `"${d.name}" saved. Select keys and apply it.`, "good");
@@ -7647,7 +7665,7 @@ function swInit() {
   };
   $("swapply").onclick = async () => {
     if (!selected.size) return msg("swmsg", "Select keys on the board first.", "warn");
-    if (AEON()) return AE.swApply($("swpick").value);
+    if (XON()) return X().swApply($("swpick").value);
     if (!(status & 64) || (kbBuild || 0) < 44) return msg("swmsg", "Switch profiles need firmware build 44 or newer: flash it on the App & Updates tab.", "bad");
     const id = $("swpick").value, list = [...selected].filter(k => k.map >= 0);
     let slot = 0;
@@ -7845,7 +7863,7 @@ async function asApply(r) {
   if ($("lxon")) $("lxon").checked = LX.on;
   LX.intro = th && wantIntro && LX.on ? {th, t0: null} : null;
   lxSave(); lxRenderList();
-  if (r.profile >= 1 && r.profile <= 4 && typeof AE === "object" && AE.on) AE.setProfile(r.profile - 1);
+  if (r.profile >= 1 && r.profile <= 4 && XON()) X().setProfile(r.profile - 1);
   if (r.profile >= 1 && r.profile <= 4 && dev && status & 32 && profile !== r.profile - 1) {
     try { await stockSend([0x51, 0, r.profile - 1]); profile = r.profile - 1; setTimeout(() => { reloadActions().then(loadCal).catch(() => {}); }, 900); } catch (e) {}
   }
@@ -8266,20 +8284,24 @@ function upInit() {
 async function connect(auto) {
   try {
     if (!navigator.hid) throw new Error("This browser has no WebHID. Use Chrome or Edge on a computer.");
-    const AEON = typeof AE === "object";
     const all = auto ? await navigator.hid.getDevices()
-                     : await navigator.hid.requestDevice({filters: [{vendorId: 0x2F81, usagePage: 0xFF01}, ...(AEON ? [AE.filters[0]] : [])]});
-    // an Everglide AE64 Pro: the same app, its own panels (ae64.js). An MG75 plugged in too wins on auto-connect.
-    const mgs = all.filter(d => d.vendorId === 0x2F81), aes = AEON ? all.filter(d => AE.isAE(d) && d.collections.some(c => c.usagePage === 0xFFB0)) : [];
-    if ((!auto || !mgs.length) && aes.length && (!auto || !AE.t)) {
-      if (auto && AE.busy) return;
-      msg("cmsg", "Reading the AE64 Pro…", ""); await AE.connect(aes[0], auto); return;
+                     : await navigator.hid.requestDevice({filters: [{vendorId: 0x2F81, usagePage: 0xFF01}, ...KB.adapters.flatMap(a => a.filters.slice(0, 1))]});
+    // another keyboard: the same app, its own adapter and pages. An MG75 plugged in too wins on auto-connect.
+    const mgs = all.filter(d => d.vendorId === 0x2F81);
+    for (const a of KB.adapters) {
+      const ds = all.filter(d => a.match(d));
+      if (ds.length && (!auto || !mgs.length) && (!auto || !a.t)) {
+        if (auto && a.busy) return;
+        for (const b of KB.adapters) if (b !== a && b.on) b.leaveMode();
+        msg("cmsg", `Reading the ${a.name}…`, ""); await a.connect(ds[0], auto); return;
+      }
     }
     const list = mgs;
     if (auto && !list.length) return;
     const nd = list.find(d => d.collections.some(c => c.usagePage === 0xFF01)) || list[0];
     if (!nd) return;
-    if (AEON && AE.on) AE.leaveMode();
+    for (const a of KB.adapters) if (a.on) a.leaveMode();
+    kbShow("mg75");
     if (!nd.opened) await nd.open();
     if (!hooked.has(nd)) { hooked.add(nd); nd.addEventListener("inputreport", onReport); }      // once per device object
     dev = nd; linkDown = false; relinkLog = []; fails = 0;
@@ -8299,13 +8321,13 @@ async function connect(auto) {
 }
 $("connect").onclick = () => { fwUpdating = 0; connect(false); };
 connect(true);          // opens by itself when this browser already has permission (e.g. from Fn + F)
-if (window.mg75app && window.mg75app.isApp) setInterval(() => { if (!dev && !fwBusy() && !(typeof AE === "object" && (AE.t || AE.busy || AE.paused || AE.connecting))) connect(true); }, 3000);
+if (window.mg75app && window.mg75app.isApp) setInterval(() => { if (!dev && !fwBusy() && !KB.adapters.some(a => a.t || a.busy || a.paused || a.connecting)) connect(true); }, 3000);
 navigator.hid && navigator.hid.addEventListener("disconnect", e => {
-  if (typeof AE === "object" && AE.disconnected(e.device)) return;
+  if (KB.adapters.some(a => a.disconnected(e.device))) return;
   if (e.device === dev) { dev = null; linkDown = false; relinkLog = []; document.body.classList.remove("live"); $("devst").textContent = "unplugged"; msg("cmsg", "Keyboard unplugged. It reconnects here by itself when you plug it back in.", "warn"); }
 });
 navigator.hid && navigator.hid.addEventListener("connect", async e => {
-  if (typeof AE === "object" && !dev && await AE.replugged(e.device)) return;
+  if (!dev) for (const a of KB.adapters) if (await a.replugged(e.device)) return;
   if (dev || fwBusy() || e.device.vendorId !== 0x2F81 || !e.device.collections.some(c => c.usagePage === 0xFF01) || !keys.length) return;
   try { await sleep(800); await ensureDev(); const r = await intReq(0); parseStatus(r); showCfg(); renderState();
     linkDown = false; relinkLog = []; fails = 0; $("devst").textContent = "connected · Intent firmware"; document.body.classList.add("live");

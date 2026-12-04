@@ -1,19 +1,19 @@
 {
- "core": "1.1.29",
- "page": 66,
- "notes": "Intent 1.1.29: AE64 side lights (38 LEDs) follow the lighting studio, north/south key LEDs and side lights in the keyboard's own lighting, brightness and speed fixed to 0-100 %. AE64 firmware v0.25.",
+ "core": "1.1.30",
+ "page": 67,
+ "notes": "Intent 1.1.30: each keyboard gets its own side bar and pages: an MG75 shows the MG75's tabs, an AE64 Pro the AE64's. Keyboards now plug in through one adapter interface.",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "afc8ed0585f4c303a5cd6cf99b5a5b3754aec505d256db50119e0c8eae53b9bc",
+  "index.html": "5cafc6cfdefab34147eff3f0264bac9eccceb78bb7d147c0f62a434e40c97b62",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "caa7dbfe635bf957b25c61f10c3f6e2ecf84cc3ea64e52d820d4976087b821c9"
+  "version.json": "381284f956a3d72ed59e95e7fd3a6c47e5a7e25b1ea627fd198410ce573aeaaa"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 990547,
+  "index.html": 992249,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
