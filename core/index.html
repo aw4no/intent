@@ -726,7 +726,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div class="btns"><button id="applyrt" class="small">Apply Rapid Trigger</button></div>
     </div>
   </div>
-  <div class="panel mgonly aemg">
+  <div class="panel">
     <div class="row"><div><h3>Find my actuation</h3><p class="lede" style="margin:0">One click, about 10 seconds: measures each key's noise and how far your resting fingers push it, then sets the shallowest actuation that won't fire by accident.</p></div>
       <button id="fastart">Find my actuation</button></div>
     <div id="fawiz" class="wiz hide" style="margin-top:14px">
@@ -746,7 +746,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <p class="msg" id="famsg"></p>
     </div>
   </div>
-  <div class="panel mgonly aemg">
+  <div class="panel">
     <h3>Auto Rapid Trigger</h3>
     <p class="lede">Sets each key's RT sensitivity to the smallest distance that is still safely above that key's own sensor noise. Quiet keys go finer than you could safely set by hand; noisy keys get just enough margin not to chatter.</p>
     <div class="cols">
@@ -2437,6 +2437,38 @@ AE.liveKey = function () {
   $("ma").style.left = (k.act / T * 100) + "%"; $("md").style.left = ((cfg ? cfg.deep : 1000) / T * 100) + "%";
   traceBuf.push(um); if (traceBuf.length > 300) traceBuf.shift(); drawTrace(T, k.act);
 };
+// Find my actuation: every calibrated key's travel right now, in um (the page keeps the largest per phase)
+AE.faSample = async function () {
+  const out = {};
+  for (let row = 1; row <= 5; row++) { const v = await AE.t.sensorRow("route", row);
+    for (const k of keys) { const a = aeKey(k); if (a.row !== row || k.idx === 255 || !k.calOk) continue; out[k.idx] = v[a.col] <= 6000 ? v[a.col] : 0; } }
+  return out;
+};
+// Auto Rapid Trigger: the AE64 doesn't keep a noise figure, so Intent measures it: 2 s hands off, every key's
+// peak-to-peak wobble at rest; sensitivity = that wobble x the margin (never finer than the floor)
+AE.autoRt = async function (list) {
+  if (!list.length) return;
+  msg("kmsg", "Measuring each key's sensor noise: hands off the keyboard for 2 seconds…", "warn");
+  const lo = {}, hi = {}, t0 = performance.now();
+  while (performance.now() - t0 < 2000) {
+    const s = await AE.faSample();
+    for (const [id, um] of Object.entries(s)) { lo[id] = Math.min(lo[id] ?? um, um); hi[id] = Math.max(hi[id] ?? um, um); }
+  }
+  const margin = +$("armargin").value / 10, floor = +$("arfloor").value, out = [], touched = [];
+  for (const k of list) {
+    if (!(k.idx in lo)) continue;
+    const p2p = hi[k.idx] - lo[k.idx];
+    if (hi[k.idx] > 400 || p2p > 300) { touched.push(k); continue; }            // pressed or brushed while measuring
+    out.push([k, Math.max(floor, Math.min(1000, Math.ceil(Math.max(p2p, 5) * margin / 10) * 10))]);
+  }
+  if (!out.length) return msg("kmsg", touched.length ? "Every key moved while measuring. Take your hands off and try again." : "No calibrated keys among these. Calibrate first.", "warn");
+  for (let i = 0; i < out.length; i += 12) { const pk = [0x41, Math.min(12, out.length - i), 0, 1];
+    out.slice(i, i + 12).forEach(([k, v]) => pk.push(k.idx, v & 255, v >> 8, v & 255, v >> 8)); await AE.stock(pk); }
+  await loadTravel(); drawKb();
+  const vals = out.map(x => x[1]), a = Math.min(...vals), b = Math.max(...vals);
+  msg("kmsg", `Rapid Trigger set on ${out.length} key${out.length > 1 ? "s" : ""}: ${(a / 1000).toFixed(2)}–${(b / 1000).toFixed(2)} mm from each key's own noise.` +
+    (touched.length ? ` ${touched.length} skipped (touched while measuring: ${touched.slice(0, 4).map(keyName).join(", ")}).` : "") + (list.length - out.length - touched.length > 0 ? " Uncalibrated keys skipped." : ""), "good");
+};
 const KIND_AE = {1: ["fast: fired at once", "fast"], 2: ["held, then fired when it sped up", "slow"], 3: ["slow: held to the deep point", "slow"], 4: ["not judged (re-press, or Intent off)", "slow"]};
 function logPress(last) {
   const ul = g("log"); if (!ul) return;
@@ -3644,6 +3676,65 @@ function inPoly(pt, ps) {
   return inside;
 }
 
+// ---- a Holy60-style case (the AE64 Pro's): the walls and the bottom are cut through with organic Voronoi
+// cells, a solid rim left top and bottom. Cells are worked out once per face in millimetre-like board units (so
+// every web between two holes is the same width), smoothed round, then drawn onto the face in 3D.
+const HOLES = {key: "", faces: new Map()};
+function voronoiHoles(len, ht, seed) {
+  let r = seed >>> 0; const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const rim = Math.min(9, ht * 0.2), cell = 26, web = 5;
+  const box = [[0, rim], [len, rim], [len, ht - rim], [0, ht - rim]];
+  const pts = [];
+  for (let y = -cell / 2; y < ht + cell; y += cell * 0.86) for (let x = -cell / 2; x < len + cell; x += cell) pts.push([x + (rnd() - 0.5) * cell * 0.8, y + (rnd() - 0.5) * cell * 0.7]);
+  const clip = (ps, nx, ny, c) => {                 // keep nx*x + ny*y <= c
+    const out = [];
+    for (let i = 0; i < ps.length; i++) {
+      const a = ps[i], b = ps[(i + 1) % ps.length], da = nx * a[0] + ny * a[1] - c, db = nx * b[0] + ny * b[1] - c;
+      if (da <= 0) out.push(a);
+      if ((da < 0) !== (db < 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    return out;
+  };
+  const inset = (ps, d) => {                        // the rim edges keep a web of their own too
+    let q = ps; for (const [nx, ny, c] of [[0, -1, -(rim + d)], [0, 1, ht - rim - d], [-1, 0, -d], [1, 0, len - d]]) q = clip(q, nx, ny, c); return q;
+  };
+  const out = [];
+  for (const si of pts) {
+    if (si[0] < -4 || si[0] > len + 4 || si[1] < rim - 4 || si[1] > ht - rim + 4) continue;
+    let ps = box;
+    for (const sj of pts) {
+      if (sj === si) continue;
+      const dx = sj[0] - si[0], dy = sj[1] - si[1], d = Math.hypot(dx, dy); if (d > cell * 2.2) continue;
+      ps = clip(ps, dx / d, dy / d, ((si[0] + sj[0]) * dx + (si[1] + sj[1]) * dy) / (2 * d) - web / 2);
+      if (ps.length < 3) break;
+    }
+    ps = inset(ps, web / 2);
+    if (ps.length < 3) continue;
+    let area = 0; for (let i = 0; i < ps.length; i++) { const a = ps[i], b = ps[(i + 1) % ps.length]; area += a[0] * b[1] - b[0] * a[1]; }
+    if (Math.abs(area) / 2 < 30) continue;          // slivers at the edges stay solid
+    for (let k = 0; k < 2; k++) {                    // Chaikin: round the corners, like milled holes
+      const sm = []; for (let i = 0; i < ps.length; i++) { const a = ps[i], b = ps[(i + 1) % ps.length];
+        sm.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
+      ps = sm;
+    }
+    out.push(ps.map(([x, y]) => [x / len, y / ht]));
+  }
+  return out;
+}
+function caseHoles(ctx, q, X) {
+  const key = PW + "x" + PH; if (HOLES.key !== key) { HOLES.key = key; HOLES.faces.clear(); }
+  const id = q.map(p => p.join(",")).join(";");
+  let cells = HOLES.faces.get(id);
+  if (!cells) {
+    const len = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]), ht = (Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]) + Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1], q[2][2] - q[1][2])) / 2;
+    let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    cells = voronoiHoles(len, ht, seed).map(c => c.map(([u, v]) => lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v)));
+    HOLES.faces.set(id, cells);
+  }
+  for (const c of cells) poly(ctx, c.map(p => P3(...p)), X ? null : "#000", X ? "rgba(255,255,255,.35)" : "#8f8f8f", 1, null);
+}
+
 // ---- drawing
 function drawCase(ctx) {
   // top case: 20 mm deep everywhere. Bottom wedge: nothing at the front, 10 mm at the back, so on each side
@@ -3658,10 +3749,12 @@ function drawCase(ctx) {
   for (const f of faces) {
     if (!facing(f.c, f.n)) continue;
     poly(ctx, f.pts.map(p => P3(...p)), X ? null : f.fill, L, 1.4, X ? [6, 4] : null);
+    if (BD.kind === "ae64") caseHoles(ctx, f.pts, X);
     if (f.seam) { const a = P3(...f.seam[0]), b = P3(...f.seam[1]); ctx.strokeStyle = S; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
   }
   if (facing([PW / 2, PH / 2, -40], [0, (CASE_B - CASE_F) / PH, -1])) {           // seen from underneath: the bottom of the case
     poly(ctx, [[0, 0, -B], [PW, 0, -B], [PW, PH, -F], [0, PH, -F]].map(p => P3(...p)), X ? "rgba(4,4,4,.7)" : "#050505", L, 1.4, X ? [6, 4] : null);
+    if (BD.kind === "ae64") caseHoles(ctx, [[0, 0, -B], [PW, 0, -B], [PW, PH, -F], [0, PH, -F]], X);
     for (const [fx, fy] of [[60, 40], [PW - 60, 40], [60, PH - 40], [PW - 60, PH - 40]]) { const zz = -B + (B - F) * fy / PH - 0.5;   // rubber feet
       poly(ctx, [[fx - 22, fy - 8], [fx + 22, fy - 8], [fx + 22, fy + 8], [fx - 22, fy + 8]].map(q => P3(q[0], q[1], zz)), "#0c0c0c", "#6a6a6a", 1); }
     return;
@@ -4917,6 +5010,7 @@ function vizPerf() {
 let fa = null;
 [["famargin", v => (v / 1000).toFixed(2) + " mm"], ["fafloor", v => (v / 1000).toFixed(2) + " mm"]].forEach(([id, f]) => { $(id).oninput = () => { $(id + "v").textContent = f(+$(id).value); if (fa && fa.done) faShow(); }; $(id).oninput(); });
 async function faSample() {                     // travel (um) of every key on this chip, from the filtered depth
+  if (AEON()) return AE.faSample();
   const d = await readMem(DEPTH, 180), rf = await readMem(INT_RAM + 172, 162), kx = status & 32 ? await readMem(0x2001B300, 162) : null, out = {};
   for (const k of keys) {
     if (!k.idx || !(own(k) || (est(k) && depthOK(k))) || !k.range || k.idx === 255) continue;
@@ -4999,6 +5093,7 @@ function autoRtFor(k, mad) {
   return Math.max(+$("arfloor").value, Math.min(1000, Math.ceil(um / 10) * 10));
 }
 async function autoRt(list) {
+  if (AEON()) return AE.autoRt(list);
   if (!(status & 32)) return msg("kmsg", "Auto RT needs the newest firmware (it learns each key's noise).", "bad");
   const nm = await readMem(0x2001B300 + 680, 162), out = [];
   for (const k of list) { if (!est(k)) continue; const v = autoRtFor(k, u16(nm, 2 * k.map)); if (v) out.push([k, v]); }

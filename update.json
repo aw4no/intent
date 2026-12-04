@@ -1,19 +1,19 @@
 {
- "core": "1.1.19",
- "page": 56,
- "notes": "Intent 1.1.19: the AE64 Pro now uses the same pages and 3D board as the MG75 (remap with Fn layer, mod-tap, DKS, multi-point, Snappy, SOCD, Xbox map, Intent on lift), plus macros, onboard profiles and its own lighting. AE64 firmware v0.21 adds Intent on lift (untested on real hardware).",
+ "core": "1.1.20",
+ "page": 57,
+ "notes": "Intent 1.1.20: the AE64 Pro's board sits in a Holy60-style case with its organic cut-outs, and Find my actuation and Auto Rapid Trigger now work on it too.",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "4ab9fc97d8875768699358f3e7ca7bc0d59736b5efe8156600f384562b9d9cfb",
+  "index.html": "f2ff0aa5c60c501034314d3c6d7109a199a23ad1de563a3af7e442e8febd7d7f",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "f18c46d4b82a5f6b07a617a6ca60237e0e843eb07a3cd4a3a411534dd0bc1f3c"
+  "version.json": "c6770f30742d56fd3c35dbc7540ea3d524fc2f8e4c5332f7c74371cba6f3454a"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 825848,
+  "index.html": 832039,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
