@@ -4,7 +4,8 @@ const { app, BrowserWindow, Tray, Menu, session, desktopCapturer, screen, native
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 
 module.exports = function start(ctx) {
-  const VID = 0x2F81;
+  const VID = 0x2F81, AE64_VID = 0x1CA6;                    // IROK MG75 V2, Everglide AE64 Pro
+  const DRIVER_URL = "https://tuk3kcs.github.io/everglide-ae64-pro-webdriver/";   // tuk3kCS's AE64 web driver (MIT)
   const SOURCE = process.env.MG75_UPDATE_SOURCE || "https://raw.githubusercontent.com/aw4no/intent/main/";   // (env: build-machine tests only)
   const CORE_FILES = ["core.js", "preload.js", "index.html", "icon.png", "tray.png", "version.json"];
   const running = ctx.version || {core: "0.0.0", page: 0};
@@ -14,7 +15,7 @@ module.exports = function start(ctx) {
   app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
   app.setAppUserModelId("Intent");
 
-  let win = null, tray = null, quitting = false;
+  let win = null, tray = null, quitting = false, driverWin = null;
   const ud = app.getPath("userData");
   const setFile = path.join(ud, "app-settings.json");
   let settings = {display: null, firstRun: true};
@@ -54,7 +55,7 @@ module.exports = function start(ctx) {
       {label: `Version ${upd.core}`, enabled: false},
       {label: "Quit (lighting goes back to the keyboard's own)", click: () => { quitting = true; app.quit(); }},
     ]);
-    if (!tray) { tray = new Tray(nativeImage.createFromPath(file("tray.png"))); tray.setToolTip("Intent · MG75 V2"); tray.on("click", show); tray.on("double-click", show); }
+    if (!tray) { tray = new Tray(nativeImage.createFromPath(file("tray.png"))); tray.setToolTip("Intent"); tray.on("click", show); tray.on("double-click", show); }
     tray.setContextMenu(menu);
   }
 
@@ -375,10 +376,13 @@ while ($true) {
   app.on("second-instance", show);
   app.whenReady().then(() => {
     const ses = session.defaultSession;
-    ses.setDevicePermissionHandler(d => d.deviceType === "hid" && d.device && d.device.vendorId === VID);
+    ses.setDevicePermissionHandler(d => d.deviceType === "hid" && d.device && (d.device.vendorId === VID || d.device.vendorId === AE64_VID));
     ses.on("select-hid-device", (event, details, callback) => {
       event.preventDefault();
-      const list = details.deviceList || [], d = list.find(x => x.vendorId === VID && (x.collections || []).some(c => c.usagePage === 0xFF01)) || list.find(x => x.vendorId === VID);
+      // the page's filters already say which keyboard it wants; pick its settings interface (AE64: then its updater mode)
+      const list = details.deviceList || [], has = (x, page) => (x.collections || []).some(c => c.usagePage === page);
+      const d = list.find(x => x.vendorId === VID && has(x, 0xFF01)) || list.find(x => x.vendorId === VID)
+        || list.find(x => x.vendorId === AE64_VID && has(x, 0xFFB0)) || list.find(x => x.vendorId === AE64_VID && has(x, 0xFF80)) || list.find(x => x.vendorId === AE64_VID);
       callback(d ? d.deviceId : "");
     });
     const allowed = ["hid", "media", "display-capture", "clipboard-sanitized-write"];
@@ -399,6 +403,18 @@ while ($true) {
     ipcMain.handle("upd:flash", (e, id) => doFlash(typeof id === "string" ? id : undefined));
     ipcMain.handle("app:restart", () => { quitting = true; app.relaunch(); app.exit(0); });
     ipcMain.handle("focus:now", () => focus);
+    // the AE64 Pro's full driver (key mapping, macros, Fn layers, profiles...) in its own window. Intent stops
+    // talking to the keyboard while it is open, so the two never answer each other's questions.
+    ipcMain.handle("driver:open", () => {
+      if (driverWin && !driverWin.isDestroyed()) { driverWin.show(); driverWin.focus(); return true; }
+      driverWin = new BrowserWindow({width: 1400, height: 940, minWidth: 900, minHeight: 600, backgroundColor: "#000000", title: "AE64 Pro driver",
+        icon: nativeImage.createFromPath(file("icon.png")), webPreferences: {contextIsolation: true, sandbox: true}});
+      driverWin.removeMenu();
+      driverWin.webContents.setWindowOpenHandler(() => ({action: "deny"}));
+      driverWin.loadURL(DRIVER_URL).catch(() => {});
+      driverWin.on("closed", () => { driverWin = null; send("driver:closed", true); });
+      return true;
+    });
     if (settings.firstRun) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); settings.firstRun = false; saveSettings(); }
     const relogin = path.join(ud, "relogin");                 // moved over from "MG75 Studio": start with Windows under the new name
     if (fs.existsSync(relogin)) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); try { fs.unlinkSync(relogin); } catch (e) {} }

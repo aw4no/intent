@@ -13,4 +13,6 @@ contextBridge.exposeInMainWorld("mg75app", {
   onUpdate: cb => on("upd:state", cb),
   onFocus: cb => on("focus:changed", cb),
   focusNow: () => ipcRenderer.invoke("focus:now"),
+  openDriver: () => ipcRenderer.invoke("driver:open"),
+  onDriverClosed: cb => on("driver:closed", cb),
 });

@@ -1,19 +1,19 @@
 {
- "core": "1.1.17",
- "page": 54,
- "notes": "Intent 1.1.17: Gaming mode no longer leaves the keyboard in a dim white haze. A constant high-pitched sound fades out after a couple of seconds instead of washing the board white for as long as it lasts, and frequent sharp sounds give softer flashes.",
+ "core": "1.1.18",
+ "page": 55,
+ "notes": "Intent now drives the Everglide AE64 Pro too: Intent Trigger, the lighting studio, Gaming mode, Auto Switch, Rapid Trigger, SOCD, Xbox controller and more. The AE64 firmware is untested on real hardware yet.",
  "files": {
-  "core.js": "1676b1bc1aca841aff17fe36511fa47e7b180c2797fb1bd7c2688b2b4357e8ca",
-  "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "60558448411a62fcaf29b71189d84e029f89728b799bfe5feb81eca0e428f2cf",
+  "core.js": "c84af7136c16f9fdc1e69169929e7b812466e98d4133e40a9f7f30f0633ac24a",
+  "preload.js": "2d180326badc8d7295051fe21c5b00e85f462af4be365be45b9566e6376f3131",
+  "index.html": "ada9e56b37df4c0a6b245d3a8bcbb9faf42647cfe193a9ea1c3055fb42467655",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "7964ab40c9aefedd69be350a009d63c3c6e55e41abb4008b301095002a505c09"
+  "version.json": "e58503c963bf6d4fc52223550c6bc136fe006d0ce85673da74f57667d46759dc"
  },
  "sizes": {
-  "core.js": 32812,
-  "preload.js": 838,
-  "index.html": 502616,
+  "core.js": 34282,
+  "preload.js": 942,
+  "index.html": 829664,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
