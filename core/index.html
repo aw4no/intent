@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Intent · MG75 V2 · build 51</title>
+<script>try { if (localStorage.getItem("intent-theme") === "light") document.documentElement.classList.add("light"); } catch (e) {}</script>
 <style>
 /* VOICE: a gamer's private tuning console, terse (black and white, one red)
    IDEA: a three-column desktop driver (rail, menu, workspace) styled as a wallhack HUD
@@ -17,6 +18,13 @@
   --glow:0 0 10px rgb(255 255 255 / 30%);--hotglow:0 0 12px rgb(255 46 77 / 50%);
   --mono:"Cascadia Mono","JetBrains Mono",Consolas,"SFMono-Regular",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
+/* light mode: the whole console printed in negative (white ground, black ink; hue turned back so red stays red).
+   Real colours (photos, colour pickers, the LED preview) turn back again. */
+html.light{filter:invert(1) hue-rotate(180deg);background:#000;--hot:#ff8c82;--bad:#ff8c82;--hotglow:none}
+html.light :is(img,video,input[type=color],i.sw,#lxprev,.hudstage canvas,#updcv){filter:invert(1) hue-rotate(180deg)}
+html.light body::after{opacity:.35}
+.themebtn{width:38px;height:38px;padding:0;display:grid;place-items:center}
+.themebtn svg{width:18px;height:18px}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--mono);
   background-image:radial-gradient(1200px 600px at 70% -10%,rgb(255 255 255 / 5%),transparent 60%)}
@@ -457,6 +465,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div><span>Intent</span><b id="sbint">—</b></div>
       <div><span>Profile</span><b id="sbprof">—</b></div>
     </div>
+    <button class="ghost themebtn" id="themebtn" type="button" title="Light mode" aria-label="Light mode" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     <div class="savebox">
       <button id="save">Save to keyboard</button>
       <p class="msg" id="smsg"></p>
@@ -949,8 +958,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
 </section>
 
 <!-- Calibrate -->
-<section class="tab hide" data-tab="switches"><!--AE64:panel-->
-  <div class="panel aeonly">
+<section class="tab hide" data-tab="switches" data-aeall=""><!--AE64:panel-->
+  <div class="panel aeonly" id="aepSw">
     <div class="row"><div><h3>Switches</h3><div class="label" id="aeswnow">Reading…</div></div><button id="aeowlab" type="button">Set all keys to Owlab Ti HE</button></div>
     <p class="lede" style="margin-top:12px">Owlab Ti HE: 3.34 mm of travel, magnet curve from its datasheet. Calibrate after a change.</p>
     <p class="msg" id="aeswmsg"></p>
@@ -960,7 +969,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <h3>Put a switch on keys</h3>
     <p class="label" id="swselinfo"></p>
     <div class="row" style="flex-wrap:nowrap;gap:8px;margin-top:8px"><select id="swpick" style="flex:1"></select><button class="small" id="swapply">Apply to selected</button></div>
-    <p class="label">Each key then measures in millimetres of its own switch: actuation, Rapid Trigger, Intent, lift, lighting and the analog pad. Up to 3 custom switches at once, plus the default. Recalibrate keys after a switch swap.</p>
+    <p class="label mgonly aemg" id="swsub">Each key then measures in millimetres of its own switch: actuation, Rapid Trigger, Intent, lift, lighting and the analog pad. Up to 3 custom switches at once, plus the default. Recalibrate keys after a switch swap.</p>
+    <p class="label aeopt">The AE64 Pro reads each key's depth with its switch's travel and magnet curve: actuation, Rapid Trigger, Intent, lift and the analog pad all follow it. Any mix of switches. Calibrate the keys after a switch swap.</p>
     <p class="msg" id="swmsg"></p>
   </div>
   <div class="panel wide">
@@ -970,7 +980,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div class="asgrid">
         <label class="lxf"><span>Name</span><input type="text" id="swname" maxlength="40" placeholder="e.g. Gateron Jade Pro"></label>
         <label class="lxf"><span>Total travel (mm)</span><input type="number" id="swtravel" min="1" max="6" step="0.05"></label>
-        <label class="lxf"><span>How the reading grows with depth</span><select id="swcurve"></select></label>
+        <label class="lxf mgonly aemg"><span>How the reading grows with depth</span><select id="swcurve"></select></label>
+        <label class="lxf aeopt"><span>Magnet curve (coefficient)</span><input type="number" id="aeswcoef" min="1000" max="65535" step="100"></label>
         <label class="lxf wide"><span>Note (optional)</span><input type="text" id="swnote" maxlength="200" placeholder="where the numbers came from"></label>
       </div>
       <div id="swkrow" class="asgrid hide" style="margin-top:8px">
@@ -985,7 +996,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     </div>
     <div id="swlist"></div>
   </div>
-  <div class="panel wide">
+  <div class="panel wide mgonly aemg">
     <h3>Default switch (keys without their own)</h3>
     <div class="slider"><div class="row"><span>Total travel</span><b id="travelv"></b></div>
           <input type="range" id="travel" min="2000" max="4000" step="50"></div>
@@ -996,8 +1007,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
 </section>
 
-<section class="tab hide" data-tab="cal"><!--AE64:panel-->
-  <div class="panel aeonly">
+<section class="tab hide" data-tab="cal" data-aeall=""><!--AE64:panel-->
+  <div class="panel aeonly" id="aepCal">
     <div class="row"><div><h3>Calibration</h3><div class="label" id="aecalnow">—</div></div><button id="aecalbtn" type="button">Calibrate</button></div>
     <div class="aebar hide" id="aecalbar"><span id="aecalfill"></span></div>
     <p class="msg" id="aecalmsg">Teaches the keyboard each key's top and bottom. Do it after changing the switch profile.</p>
@@ -1030,7 +1041,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="cap"><b>Analogy:</b> it is like zeroing a kitchen scale. The magnet's field gets much stronger as it nears the sensor, so the reading is a curve, not a straight line. Calibration records two points per key (resting = 0 mm, fully pressed = 3.4 mm); every depth in between is read off the curve between them.</p>
   </div>
   <div class="cols">
-    <div class="panel" id="pCal">
+    <div class="panel mgonly aemg" id="pCal">
       <h3>Calibrate</h3>
       <ol>
         <li>Press <b>Start</b>. Keys stop typing while calibrating.</li>
@@ -1044,14 +1055,14 @@ body.ae64 #advtype option[value=turbo]{display:none}
         <ul id="calreml"></ul>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel mgonly aemg">
       <h3>Keep it</h3>
       <p class="lede">Backed up in this page after every calibration, and inside every saved setup. After a firmware update, restore instead of calibrating again. Each key keeps where it rests today; only its saved travel is restored, so an old backup can't leave keys stuck or dead.</p>
       <div class="btns"><button class="ghost" id="calbackup">Back up now</button><button id="calrestore">Restore saved calibration</button></div>
       <p class="label" id="calinfo"></p>
     </div>
   </div>
-  <div class="panel wide">
+  <div class="panel wide mgonly aemg">
       <h3>Sensor processing</h3>
       <div class="row"><div><b>Kalman smoothing</b><div class="label">Averages out sensor noise for the depth light, the live view and Intent on lift; your presses always use the reading itself (straight from the sensor), so they are never delayed. Each key learns its own noise (shown on the board above), so quiet keys react to the tiniest movement and noisy ones are filtered harder.</div></div><input type="checkbox" class="switch" id="kfon" aria-label="Kalman smoothing"></div>
       <hr class="sep">
@@ -1124,7 +1135,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 <!--/AE64--></section>
 
 <!-- Test -->
-<section class="tab hide" data-tab="test"><!--AE64:panel-->
+<section class="tab hide" data-tab="test" data-aeall=""><!--AE64:panel-->
   <div class="panel aeonly wide">
     <h3>Live test</h3>
     <p class="lede">Press keys: the board above sinks with each one. Every press Intent judged is listed with where it really fired.</p>
@@ -2560,6 +2571,7 @@ async function refreshSwitches() {
   g("swnow").textContent = all ? "Every key: Owlab Ti HE (3.34 mm)" : owlab ? `Owlab Ti HE on ${owlab} of ${KEYS.length} keys` : `Another switch profile (ID ${[...other].join(", ")})`;
   g("owlab").disabled = all;
   g("calnow").textContent = `${keys.filter(k => k.calOk).length} of ${KEYS.length} keys calibrated`;
+  if (currentTab === "switches") AE.swRender();
 }
 async function setOwlab() {
   try {
@@ -2576,6 +2588,99 @@ async function setOwlab() {
     say("swmsg", `Owlab Ti HE set on ${changed} key${changed === 1 ? "" : "s"} and saved. Calibrate next (Calibration page).`, "good");
   } catch (e) { say("swmsg", e.message, "bad"); }
 }
+/* ---------- switches: the MG75 page's Switches tab, on the AE64 Pro's own per-key switch records ---------- */
+// Each AE64 key keeps its switch: an ID, its full travel (um) and a magnet-curve coefficient C; the firmware turns a
+// reading into depth with travel x F(q) / F(max), F(x) = 1 - sqrt(C / (C + x)). The list: the switch numbers the
+// keyboard's factory driver offers (82, by brand), English names as in tuk3kCS's catalog. Your own switches
+// (Switch profiles, "New switch") get an ID of their own from 0xE000 up.
+const SWCAT = [["GATERON","Magnetic Jade",4112,3430,22800],["GATERON","Magnetic Jade Pro",4128,3390,20000],["GATERON","Magnetic Jade Gaming",4144,3400,19000],["GATERON","Magnetic Jade Air",4160,3430,19600],["GATERON","Yujingzi",4176,3420,20350],["GATERON","Magnetic Green Dragon",4192,3350,21300],["GATERON","Apollo",4208,3130,24500],["GATERON","Magnetic Jade Max",4224,3410,19500],["GATERON","Magnetic Jade POM",4240,3300,20480],["GATERON","Magnetic Spark",4256,3150,26800],["GATERON","Magnetic Purple Dragon",4272,3335,20300],["GATERON","Magnetic Red Dragon (Lubed)",4288,3380,20044],["GATERON","Star Trail",4304,3945,15000],["GATERON","Magnetic Gold Dragon",4320,3340,21600],["GATERON","Snow Blade (Closed Bottom)",4336,3430,22250],["GATERON","Qilin",4352,3440,19100],["GATERON","Magnetic Jade Sakura",4368,3390,22000],["GATERON","Grey Jade Pro",4384,3385,23300],["GATERON","Xuanwu (Fully Lubed)",4400,3365,20800],["GATERON","KS-37B Dual-Rail Magnetic White",4416,4015,13300],["GATERON","KS-20 Dual-Rail Magnetic Orange",4432,4005,15200],["GATERON","Magnetic Yellow",4464,3970,15300],["GATERON","Magnetic Black",4480,3400,17600],["GATERON","KS-20 Magnetic Orange",4496,3935,19700],["GATERON","Magnetic Green",4512,3895,17200],["GATERON","Magnetic Genty Silent",4528,3615,16800],["GATERON","Pink Jade Pro",4544,3415,23000],["GATERON","Pink Jade",4560,3355,21300],["GATERON","Magnetic Jade Emerald",4592,3355,22200],["GATERON","Jade Blade",4608,3475,22200],["TTC","King (KOM)",8208,3420,20500],["TTC","RGB King",8224,3390,20100],["TTC","POM King",8240,3390,21400],["TTC","Zodiac Snake Green",8256,3420,20600],["TTC","Zodiac Snake White",8272,3410,20800],["TTC","Honey King",8288,3390,20500],["TTC","RGB Purple Heart",8304,3420,21000],["TTC","RGB Sacred Heart",8320,3450,19800],["TTC","Helios",8336,3420,21000],["TTC","Uranus",8352,3460,20900],["TTC","Uranus Esports",8368,3450,20100],["TTC","Uranus SE",8384,3440,18352],["TTC","Commander King",8400,3480,20500],["TTC","Commander King Pro",8416,3440,21000],["TTC","HiFi Snow",8432,3510,20000],["TTC","Dragon Lord",8448,3470,19100],["TTC","Elf King",8464,3470,19500],["TTC","Tai'e Sword",8480,3470,19700],["TTC","KTEK Magnetic",8496,3420,16672],["WuqueStudio","WS Babao Alpha",12336,3500,22000],["WuqueStudio","WS Babao Pink Lotus",12352,3500,20200],["other","AULA Ice Emperor",12368,3360,20500],["other","Owlab Ti HE",12400,3340,20200],["other","Latenpow Dengshen Pro",12416,3360,21300],["other","UR Ice Extreme",12432,3310,20500],["other","Koi",12448,3340,21500],["Everglide","Wukong 21mm spring?",12464,3390,20100],["other","LEOBOG Pink Emperor",12512,3450,21600],["other","LEOBOG/AULA Xingyi",12560,3380,20000],["Everglide","Skyline",12608,3550,18600],["other","Kailh Magnetic God",12656,3470,21000],["other","OKT Azure Pro",12704,3610,18100],["other","OKT Purple Star",12720,3550,18600],["other","Outemu Chixiao",12736,3540,19900],["other","Polar Pro+",13088,3650,17300],["other","Polar Pro",13104,3585,18500],["other","Polar RGB",13120,3580,19000],["other","Polar Blazing Bloom",13136,3645,16950],["other","Polar Primordial Unity",13152,3655,19200],["other","Polar Ink Jade",13168,3605,18900],["other","Polar Sakura Clear",13184,3625,22200],["Everglide","Siren",13264,3793,17536],["Everglide","Skyline V3",13472,3500,17536],["other","Ice Shine",13665,3200,25728],["other","Snow Shine",13681,3200,25728],["WuqueStudio","Pink Lotus",14240,3443,21888],["WuqueStudio","Ocean Whisperer",14256,3450,21888],["Everglide","Wukong 16mm spring?",14544,3400,17664],["other","Yaoguang HE",14608,3200,18432],["WuqueStudio","Heart of the Ocean",14656,3555,24576],["WuqueStudio","Cullinan",14672,3534,24576],["Everglide","Everglide Cullinan",19504,3600,19456]].map(([brand, name, id, range, coef]) => ({brand: brand === "other" ? "Other" : brand, name, id, range, coef}));
+const swRec = t => t ? t.switchId + ":" + t.range + ":" + t.coefficient : "";
+const swCustomId = sw => 0xE000 + ([...String(sw.id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) & 0xFFF);
+const swOfLib = sw => ({id: sw.aeId || swCustomId(sw), range: Math.round(sw.travel * 1000), coef: sw.aeCoef || 20200, name: sw.name, brand: "Yours", lib: sw.id});
+function swLookup(t) {                                         // a key's record -> {name, brand, ...}
+  if (!t) return null;
+  const mine = (swLib || []).map(swOfLib).find(s => s.id === t.switchId && s.range === t.range && s.coef === t.coefficient);
+  if (mine) return mine;
+  const c = SWCAT.find(s => s.id === t.switchId);
+  if (c) return c.range === t.range && c.coef === t.coefficient ? c : {...c, name: c.name + " (edited)", range: t.range, coef: t.coefficient};
+  return {id: t.switchId, range: t.range, coef: t.coefficient, name: "Switch #" + t.switchId, brand: "Unknown"};
+}
+AE.swName = k => { const s = k && swLookup(k.aeTravel); return s ? s.name : ""; };
+AE.swInUse = sw => { if (!sw) return false; const s = swOfLib(sw); return keys.some(k => k.aeTravel && k.aeTravel.switchId === s.id); };
+AE.swPath = function (T, C, w, h) {                           // reading (up) against depth (right), the firmware's own curve
+  const F = x => 1 - Math.sqrt(C / (C + x)), top = F(65535);
+  let d = ""; for (let i = 0; i <= 40; i++) { const q = 65535 * i / 40, um = T * F(q) / top; d += (i ? "L" : "M") + (um / T * w).toFixed(1) + "," + (h - q / 65535 * h).toFixed(1); }
+  return d;
+};
+AE.swRender = function () {
+  const el = $("swlist"); if (!el) return;
+  const groups = new Map();
+  for (const k of keys) { const t = k.aeTravel; if (!t) continue; const r = swRec(t); if (!groups.has(r)) groups.set(r, {s: swLookup(t), n: 0}); groups.get(r).n++; }
+  const card = (s, n, lib) => `<div class="swcard"${lib ? ` data-id="${lib.id}"` : ""}><svg viewBox="0 0 120 60"><path d="${AE.swPath(s.range, s.coef, 120, 60)}" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <div style="flex:1;min-width:0"><b>${esc(s.name)}</b> <span class="label">${esc(s.brand)} · ${(s.range / 1000).toFixed(2)} mm · curve ${s.coef} · ${n ? `on ${n} key${n > 1 ? "s" : ""}` : "not on the keyboard"}</span>
+      ${lib && lib.note ? `<div class="label">${esc(lib.note)}</div>` : ""}</div>
+      ${lib ? `<div class="btns" style="margin:0"><button class="ghost small" data-edit="${lib.id}">Edit</button><button class="ghost small" data-exp="${lib.id}">Share</button><button class="ghost small" data-del="${lib.id}">✕</button></div>` : `<button class="ghost small" data-pick="${s.id}:${s.range}:${s.coef}">Select these keys</button>`}</div>`;
+  const onKb = [...groups.entries()].sort((a, b) => b[1].n - a[1].n);
+  const libRecs = new Set(swLib.map(sw => { const s = swOfLib(sw); return s.id + ":" + s.range + ":" + s.coef; }));
+  el.innerHTML = `<p class="label" style="margin:10px 0 6px">On the keyboard now</p>` + (onKb.filter(([r]) => !libRecs.has(r)).map(([, v]) => card(v.s, v.n)).join("") || "") +
+    swLib.map(sw => { const s = swOfLib(sw), v = groups.get(s.id + ":" + s.range + ":" + s.coef); return v ? card(s, v.n, sw) : ""; }).join("") +
+    (swLib.some(sw => { const s = swOfLib(sw); return !groups.has(s.id + ":" + s.range + ":" + s.coef); }) ? `<p class="label" style="margin:14px 0 6px">Your switches</p>` : "") +
+    swLib.map(sw => { const s = swOfLib(sw); return groups.has(s.id + ":" + s.range + ":" + s.coef) ? "" : card(s, 0, sw); }).join("");
+  swWire(el);
+  el.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { const r = b.dataset.pick; selected.clear(); for (const k of keys) if (swRec(k.aeTravel) === r) selected.add(k); drawKb(); showSelected(); AE.swRender(); });
+  const sel = $("swpick"); if (sel) {
+    const v = sel.value, brands = [...new Set(SWCAT.map(s => s.brand))];
+    sel.innerHTML = (swLib.length ? `<optgroup label="Your switches">${swLib.map(sw => `<option value="${sw.id}">${esc(sw.name)} · ${sw.travel} mm</option>`).join("")}</optgroup>` : "") +
+      brands.map(b => `<optgroup label="${esc(b)}">${SWCAT.filter(s => s.brand === b).map(s => `<option value="c:${s.id}">${esc(s.name)} · ${(s.range / 1000).toFixed(2)} mm</option>`).join("")}</optgroup>`).join("");
+    sel.value = [...sel.options].some(o => o.value === v) ? v : "c:" + OWLAB.switchId;
+  }
+  const n = selected.size; if ($("swselinfo")) $("swselinfo").textContent = n ? `${n} key${n > 1 ? "s" : ""} selected${n === 1 ? " · now " + AE.swName([...selected][0]) : ""}` : "Select keys on the board (click, drag, or All keys).";
+};
+async function swPut(list, s) {                               // write one switch onto keys, keep their other settings
+  let done = 0;
+  for (const k of list) {
+    const a = aeKey(k), t = await AE.t.travel(POS(a));
+    if (t.switchId === s.id && t.range === s.range && t.coefficient === s.coef) continue;
+    await AE.t.setTravel(POS(a), Object.assign(t, {switchId: s.id, range: s.range, coefficient: s.coef}));
+    const back = await AE.t.travel(POS(a));
+    if (back.switchId !== s.id || back.range !== s.range || back.coefficient !== s.coef) throw new Error(`${a.n} didn't take the switch.`);
+    done++; msg("swmsg", `Putting ${s.name} on the keys… ${done}`);
+  }
+  if (done) await AE.t.save(H.SAVE.performance);
+  return done;
+}
+AE.swApply = async function (v) {
+  const s = v.startsWith("c:") ? SWCAT.find(x => x.id === +v.slice(2)) : (sw => sw && swOfLib(sw))(swLib.find(x => x.id === v));
+  if (!s) return msg("swmsg", "Pick a switch first.", "warn");
+  const list = [...selected].filter(k => k.idx && k.aeTravel);
+  await exclusive(async () => {
+    try { const n = await swPut(list, s); await loadTravel(); await refreshSwitches(); drawKb(); AE.swRender();
+      msg("swmsg", n ? `${s.name} is on ${list.length} key${list.length > 1 ? "s" : ""} and saved. Calibrate them next (Calibration page): their old top and bottom don't fit the new switch.` : `Those keys already use ${s.name}.`, "good"); }
+    catch (e) { msg("swmsg", "Couldn't put the switch on: " + e.message, "bad"); await loadTravel().catch(() => {}); drawKb(); AE.swRender(); }
+  }, [$("swapply")]);
+};
+AE.swSaved = async function (old, sw) {                       // edited one of yours: keys that use it get the new numbers
+  const was = old && swOfLib(old), now = swOfLib(sw), list = was ? keys.filter(k => k.aeTravel && k.aeTravel.switchId === was.id) : [];
+  if (!list.length || !AE.t) { AE.swRender(); return msg("swmsg", `"${sw.name}" saved. Select keys and apply it.`, "good"); }
+  await exclusive(async () => {
+    try { await swPut(list, now); await loadTravel(); drawKb(); AE.swRender(); msg("swmsg", `"${sw.name}" updated on its ${list.length} key${list.length > 1 ? "s" : ""} too.`, "good"); }
+    catch (e) { msg("swmsg", e.message, "bad"); }
+  });
+};
+// the calibration diagram: the AE64's own curve and calibration state for the selected key
+AE.vizCal = function () {
+  const k = [...selected][0] || keys.find(x => x.aeTravel), t = k && k.aeTravel; if (!t) return;
+  const T = t.range || 3340, C = t.coefficient || 20200, F = x => 1 - Math.sqrt(C / (C + x)), top = F(65535);
+  const qAt = um => { let lo = 0, hi = 65535; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (T * F(m) / top < um) lo = m; else hi = m; } return lo; };
+  const cx = um => 230 + um / T * 420, cy = q => 196 - q / 65535 * 160;
+  $("vzccurve").setAttribute("d", AE.swPath(T, C, 420, 160).replace(/([ML])([\d.]+),([\d.]+)/g, (m, c, x, y) => `${c}${(230 + +x).toFixed(1)},${(36 + +y).toFixed(1)}`));
+  const gp = $("vzcpts"); gp.textContent = "";
+  for (const [um, l] of [[0, "rest"], [T, "bottom"]]) { gp.appendChild(svgEl("circle", {cx: cx(um), cy: cy(qAt(um)), r: 5, fill: "#ff2e4d"}));
+    gp.appendChild(svgEl("text", {x: cx(um) + (um ? -8 : 8), y: cy(qAt(um)) - 10, "text-anchor": um ? "end" : "start", class: "vz-T"}, l)); }
+  const u = Math.min(T, selUm || 0); if (selUm != null) gp.appendChild(svgEl("circle", {cx: cx(u), cy: cy(qAt(u)), r: 6, fill: "#fff"}));
+  $("vzcmag").setAttribute("y", 10 + u / T * 120);
+  $("vzccap").textContent = `${keyName(k)}: ${k.calOk ? "calibrated" : "not calibrated yet"} · ${AE.swName(k)} · ${(T / 1000).toFixed(2)} mm`;
+};
 let calibrating = false;
 async function calToggle() {
   if (!calibrating) {
@@ -4397,6 +4502,7 @@ function hitCell(ev) {
 // ---- input: paint-select on caps, turn the board on empty space
 let paint = null;
 function boardInput(cv) {
+  if (cv.dataset.input) return; cv.dataset.input = "1";      // once: the stage is rebuilt when the keyboard changes (MG75 <-> AE64), the canvas stays
   let st = null;
   cv.addEventListener("contextmenu", ev => ev.preventDefault());
   cv.addEventListener("pointerdown", ev => {
@@ -4510,12 +4616,13 @@ const fxEl = (tag, attrs, text) => {
 // ---- the dock: each tab's controls for the selected keys move next to the board
 const DOCK = {intent: ["pIntentLive"], keys: ["pAct", "pRT"], socd: ["pPair"], remap: ["pRemap"], adv: ["pAdv"],
   xbox: ["pXmap"], light: [], switches: ["pSwApply"], cal: ["pCal"], test: ["pDoc", "pLive"]};
+const DOCK_AE = {cal: ["aepCal"], test: ["pLive"]};          // the AE64 Pro docks its own calibration
 const SWBOX = {intent: "INTENT · DRAG THE ZONES", keys: "ACTUATION · DRAG THE LINE", cal: "SENSOR · MAGNET OVER HALL CHIP", test: "LIVE · SELECTED KEY"};
 const dockHome = {};
 function dockTab(tab) {
   const dock = $("dock"), box = $("dockpanels"); if (!dock) return;
   for (const [id, ph] of Object.entries(dockHome)) { const el = $(id); if (el && el.parentNode === box) ph.parentNode.insertBefore(el, ph); }
-  const ids = connected() ? (DOCK[tab] || []) : [];
+  const ids = connected() ? ((AEON() && DOCK_AE[tab]) || DOCK[tab] || []) : [];
   for (const id of ids) {
     const el = $(id); if (!el) continue;
     if (!dockHome[id]) { const ph = document.createComment("dock:" + id); el.parentNode.insertBefore(ph, el); dockHome[id] = ph; }
@@ -4594,7 +4701,7 @@ function stageScene() {
     MORPH.iT = setTimeout(() => { if (currentTab === "xbox" && !BD.padView) MORPH.set(0); }, 2400); }
   else if (!enter) { if (MORPH.target && !MORPH.iT) MORPH.set(0); }
   st.dataset.scene = scene; BD.scene = scene; $("stagelbl").textContent = lbl;
-  const dk = (connected() ? "on:" : "off:") + currentTab;
+  const dk = (connected() ? (AEON() ? "ae:" : "on:") : "off:") + currentTab;
   if (dockedFor !== dk) { dockedFor = dk; dockTab(currentTab); }
   fxStart(connected() ? currentTab : "offline");
   BD.xray = scene === "switch" || scene === "perf" || scene === "macro"; setCam(scene); invalidate();
@@ -4909,6 +5016,18 @@ const FX_ANIM = {
       for (const [c, k] of Object.entries(stageKeys)) { if (k.empty) continue;
         const x = Math.min(LX.W - 1, Math.floor((k.x + k.w / 2) / PW * LX.W)), y = Math.min(LX.H - 1, Math.floor((k.y + k.h / 2) / PH * LX.H)), o = (y * LX.W + x) * 4;
         const m = Math.max(d[o], d[o + 1], d[o + 2]); fxKey(+c, m / 255, m > 8 ? `${d[o]},${d[o + 1]},${d[o + 2]}` : null); } }},
+  // switches: a magnet field rings out from the selected key (or G); keys on a switch other than the default keep its colour
+  switches: {frame(t, st) {
+      if (!st.grp || t - st.at > 1) { st.at = t; st.grp = {}; const ids = [];
+        for (const k of keys) { if (!k.idx) continue;
+          const r = AEON() ? (k.aeTravel ? k.aeTravel.switchId + ":" + k.aeTravel.range + ":" + k.aeTravel.coefficient : "") : String(k.swSlot || 0);
+          const def = AEON() ? r.startsWith("12400:3340:20200") : r === "0"; if (def) continue;
+          let i = ids.indexOf(r); if (i < 0) { ids.push(r); i = ids.length - 1; } st.grp[k.r * 6 + k.c] = i; } }
+      const COL = ["255,46,77", "90,190,255", "160,255,120", "255,200,60", "200,140,255"], k0 = [...selected][0], [cx, cy] = cen(k0 ? k0.r * 6 + k0.c : cellOfName("G"));
+      const r = ((t % 2.6) / 2.6) * 520;
+      for (const [c, e] of Object.entries(stageKeys)) { if (e.empty) continue;
+        const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy), v = Math.max(0, 1 - Math.abs(d - r) / 50) * (1 - r / 620), gi = st.grp[c];
+        fxKey(+c, (gi != null ? 0.28 : 0) + v * 0.55, gi != null ? COL[gi % COL.length] : null); } }},
   shortcut: {init(st) { const [fx, fy] = cen(cellOfName("Fn")), [x, y] = cen(cellOfName("F"));
       st.path = fxEl("path", {d: `M${x} ${y} C ${x + 200} ${y - 160}, 640 -60, 790 -10`, fill: "none", stroke: "#fff", "stroke-width": 1.5, "stroke-dasharray": "6 8"});
       st.lbl = fxEl("text", {x: 560, y: -24, class: "sw-T", style: "font-size:14px"}, "> FN + F OPENS THIS PAGE"); st.fn = cellOfName("Fn"); st.f = cellOfName("F"); },
@@ -4920,9 +5039,11 @@ function fxLoop(ts) {
   FX.raf = 0;
   if (!pageActive()) { BD.dirty = true; return; }               // in the background (game in front, minimised, other tab): no drawing at all
   const a = FX_ANIM[FX.tab], anim = !!(a && !RMQ.matches && BD.ctx);
-  if (anim && ts - FX.last >= (FX.tab === "perf" ? 15 : 33)) {   // perf: every screen refresh (60/144/240 Hz)
-    FX.last = ts; a.frame((ts - FX.t0) / 1000, FX.st); BD.dirty = true; }
-  render(ts);
+  try {                                                         // one bad frame never stops the board
+    if (anim && ts - FX.last >= (FX.tab === "perf" ? 15 : 33)) {   // perf: every screen refresh (60/144/240 Hz)
+      FX.last = ts; a.frame((ts - FX.t0) / 1000, FX.st); BD.dirty = true; }
+    render(ts);
+  } catch (e) { if (!FX.errOnce) { FX.errOnce = 1; console.error("stage:", e); } BD.dirty = false; }
   if (anim || camA.from || BD.dirty || MORPH.busy()) FX.raf = requestAnimationFrame(fxLoop);
 }
 function ensureLoop() { if (!FX.raf && typeof requestAnimationFrame === "function" && pageActive()) FX.raf = requestAnimationFrame(fxLoop); }
@@ -5062,6 +5183,7 @@ function vizKeys() {
 }
 function vizCal() {
   if (!$("vzccurve")) return;
+  if (AEON()) return AE.vizCal();
   const k = [...selected][0] || keys.find(x => x.range), top = k && k.range ? k.top : 1000, bot = k && k.range ? k.bottom : 2200;
   const lo = Math.min(top, bot) - 100, hi = Math.max(top, bot) + 100;
   const cx = um => 230 + um / 3400 * 420, cy = c => 196 - (c - lo) / (hi - lo) * 160, cAt = um => top + F(um) / F(3400) * (bot - top);
@@ -7209,11 +7331,13 @@ function swSlopes(sw) {                         // -> 4 integer slopes the firmw
   return k.map(v => Math.max(1, Math.min(255, Math.round(v))));
 }
 function swName(k) {
+  if (AEON()) return AE.swName(k);
   if (!k || !k.swSlot) return "";
   const id = swSlots[k.swSlot - 1], sw = swLib.find(x => x.id === id);
   return sw ? sw.name : `switch ${k.swSlot}`;
 }
 async function swRead() {                       // what the keyboard holds: slots + which key uses which
+  if (AEON()) return;                            // the AE64 Pro: each key's own switch record (ae64.js)
   for (const k of keys) { k.sw = null; k.swSlot = 0; }
   if (!(status & 64) || (kbBuild || 0) < 44) return;        // older builds have no switch profiles there
   try {
@@ -7238,12 +7362,14 @@ async function swWrite() {                      // slots + per-key map -> keyboa
   await swRead(); drawKb(); swRender();
 }
 function swCurvePath(sw, w, h) {                // SVG path: reading (0..1) against depth (0..travel)
+  if (AEON() && sw !== SW_DEFAULT_ID) return AE.swPath(Math.round(sw.travel * 1000), sw.aeCoef || 20200, w, h);
   const k = sw === SW_DEFAULT_ID ? CURVE : swSlopes(sw), T = sw === SW_DEFAULT_ID ? (cfg && cfg.travel) || 3400 : Math.round(sw.travel * 1000);
   const Fk = um => { let f = 0, k2 = 0; while (um > 0) { const s = Math.min(um, 1000); f += s * k[Math.min(k2, 3)]; um -= s; k2++; } return f; }, ft = Fk(T);
   let d = ""; for (let i = 0; i <= 40; i++) { const um = T * i / 40; d += (i ? "L" : "M") + (i / 40 * w).toFixed(1) + "," + (h - Fk(um) / ft * h).toFixed(1); }
   return d;
 }
 function swRender() {
+  if (AEON()) return AE.swRender();
   const el = $("swlist"); if (!el) return;
   const used = id => keys.filter(k => k.swSlot && swSlots[k.swSlot - 1] === id).length;
   const defUsed = keys.filter(k => k.idx && k.map >= 0 && !k.swSlot).length;
@@ -7253,43 +7379,48 @@ function swRender() {
       <div style="flex:1;min-width:0"><b>${sw.name.replace(/</g, "&lt;")}</b> <span class="label">${sw.travel} mm · ${(SW_CURVES[sw.curve] || {}).name || ""} · ${used(sw.id)} keys${swSlots.includes(sw.id) ? " · on the keyboard" : ""}</span>
       ${sw.note ? `<div class="label">${String(sw.note).replace(/</g, "&lt;")}</div>` : ""}</div>
       <div class="btns" style="margin:0"><button class="ghost small" data-edit="${sw.id}">Edit</button><button class="ghost small" data-exp="${sw.id}">Share</button><button class="ghost small" data-del="${sw.id}">✕</button></div></div>`).join("");
+  swWire(el);
+  const sel = $("swpick"); if (sel) { const v = sel.value; sel.innerHTML = `<option value="${SW_DEFAULT_ID}">Owlab Ti HE (default)</option>` + swLib.map(sw => `<option value="${sw.id}">${sw.name.replace(/</g, "&lt;")}</option>`).join(""); if ([...sel.options].some(o => o.value === v)) sel.value = v; }
+  const n = selected.size; if ($("swselinfo")) $("swselinfo").textContent = n ? `${n} key${n > 1 ? "s" : ""} selected` : "Select keys on the board (click, drag, or All keys).";
+}
+function swWire(el) {                           // Edit / Share / delete on the switch cards (MG75 and AE64 lists)
   el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => swEdit(swLib.find(x => x.id === b.dataset.edit)));
   el.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => { const sw = swLib.find(x => x.id === b.dataset.exp);
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({mg75switch: 1, name: sw.name, travel: sw.travel, curve: sw.curve, k: swSlopes(sw), note: sw.note || ""}, null, 1)], {type: "application/json"}));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({mg75switch: 1, name: sw.name, travel: sw.travel, curve: sw.curve, k: swSlopes(sw), note: sw.note || "", ...(sw.aeCoef ? {aeCoef: sw.aeCoef} : {})}, null, 1)], {type: "application/json"}));
     a.download = sw.name.replace(/[^\w.-]+/g, "_") + ".mg75switch.json"; a.click(); });
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     const id = b.dataset.del;
-    if (keys.some(k => k.swSlot && swSlots[k.swSlot - 1] === id)) return msg("swmsg", "Keys still use this switch: set them back to the default first.", "warn");
+    if (AEON() ? AE.swInUse(swLib.find(x => x.id === id)) : keys.some(k => k.swSlot && swSlots[k.swSlot - 1] === id)) return msg("swmsg", "Keys still use this switch: put another switch on them first.", "warn");
     swLib = swLib.filter(x => x.id !== id); swSlots = swSlots.map(x => x === id ? null : x); swSaveLib(); swRender(); });
-  const sel = $("swpick"); if (sel) { const v = sel.value; sel.innerHTML = `<option value="${SW_DEFAULT_ID}">Owlab Ti HE (default)</option>` + swLib.map(sw => `<option value="${sw.id}">${sw.name.replace(/</g, "&lt;")}</option>`).join(""); if ([...sel.options].some(o => o.value === v)) sel.value = v; }
-  const n = selected.size; if ($("swselinfo")) $("swselinfo").textContent = n ? `${n} key${n > 1 ? "s" : ""} selected` : "Select keys on the board (click, drag, or All keys).";
 }
 function swEdit(sw) {
   const f = $("swform"); f.classList.remove("hide");
   const s = sw || {id: "", name: "", travel: 3.5, curve: "medium", k: SW_CURVES.medium.k.slice(), note: ""};
-  $("swname").value = s.name; $("swtravel").value = s.travel; $("swcurve").value = s.curve; $("swnote").value = s.note || "";
+  $("swname").value = s.name; $("swtravel").value = s.travel; $("swcurve").value = s.curve; $("swnote").value = s.note || ""; $("aeswcoef").value = s.aeCoef || 20200;
   (s.k || SW_CURVES.medium.k).forEach((v, i) => $("swk" + i).value = v);
   f.dataset.id = s.id; swFormDraw();
 }
 function swFormData() {
   return {id: $("swform").dataset.id || "sw" + Date.now().toString(36), name: $("swname").value.trim() || "My switch", travel: Math.min(6, Math.max(1, +$("swtravel").value || 3.5)),
-    curve: $("swcurve").value, k: [0, 1, 2, 3].map(i => +$("swk" + i).value || 1), note: $("swnote").value.trim()};
+    curve: $("swcurve").value, k: [0, 1, 2, 3].map(i => +$("swk" + i).value || 1), note: $("swnote").value.trim(),
+    ...(AEON() ? {aeCoef: Math.max(1000, Math.min(65535, Math.round(+$("aeswcoef").value || 20200)))} : {})};
 }
 function swFormDraw() {
-  const d = swFormData(); $("swkrow").classList.toggle("hide", d.curve !== "custom");
+  const d = swFormData(); $("swkrow").classList.toggle("hide", d.curve !== "custom" || AEON());
   $("swprev").setAttribute("d", swCurvePath(d, 240, 110));
-  $("swprevl").textContent = `${d.travel} mm total travel · slopes ${swSlopes(d).join(" / ")}`;
+  $("swprevl").textContent = AEON() ? `${d.travel} mm total travel · magnet curve ${d.aeCoef}` : `${d.travel} mm total travel · slopes ${swSlopes(d).join(" / ")}`;
 }
 function swInit() {
   if (!$("swlist")) return;
   try { swLib = JSON.parse(localStorage.getItem("mg75-switches") || "[]"); } catch (e) { swLib = []; }
   $("swcurve").innerHTML = Object.entries(SW_CURVES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
-  ["swname", "swtravel", "swcurve", "swnote", "swk0", "swk1", "swk2", "swk3"].forEach(id => $(id).addEventListener("input", swFormDraw));
+  ["swname", "swtravel", "swcurve", "swnote", "aeswcoef", "swk0", "swk1", "swk2", "swk3"].forEach(id => $(id).addEventListener("input", swFormDraw));
   $("swnew").onclick = () => swEdit(null);
   $("swcancel").onclick = () => $("swform").classList.add("hide");
   $("swsave").onclick = async () => {
-    const d = swFormData(), i = swLib.findIndex(x => x.id === d.id);
+    const d = swFormData(), i = swLib.findIndex(x => x.id === d.id), old = i >= 0 ? swLib[i] : null;
     if (i >= 0) swLib[i] = d; else swLib.push(d);
+    if (AEON()) { swSaveLib(); $("swform").classList.add("hide"); return AE.swSaved(old, d); }
     swSaveLib(); $("swform").classList.add("hide");
     if (swSlots.includes(d.id) && dev) { try { await swWrite(); msg("swmsg", `"${d.name}" updated on the keyboard too.`, "good"); } catch (e) { msg("swmsg", e.message, "bad"); } }
     else msg("swmsg", `"${d.name}" saved. Select keys and apply it.`, "good");
@@ -7298,12 +7429,14 @@ function swInit() {
   $("swimport").onchange = async () => {
     for (const fl of $("swimport").files) try { const j = JSON.parse(await fl.text()); if (!j.mg75switch) throw 0;
       swLib.push({id: "sw" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(j.name || "Imported switch").slice(0, 40), travel: Math.min(6, Math.max(1, +j.travel || 3.5)),
-        curve: SW_CURVES[j.curve] ? j.curve : "custom", k: (Array.isArray(j.k) ? j.k : SW_CURVES.medium.k).slice(0, 4).map(v => +v || 1), note: String(j.note || "").slice(0, 200)}); }
+        curve: SW_CURVES[j.curve] ? j.curve : "custom", k: (Array.isArray(j.k) ? j.k : SW_CURVES.medium.k).slice(0, 4).map(v => +v || 1), note: String(j.note || "").slice(0, 200),
+        ...(+j.aeCoef ? {aeCoef: Math.max(1000, Math.min(65535, Math.round(+j.aeCoef)))} : {})}); }
       catch (e) { msg("swmsg", fl.name + " isn't a switch file.", "bad"); }
     swSaveLib(); swRender(); $("swimport").value = "";
   };
   $("swapply").onclick = async () => {
     if (!selected.size) return msg("swmsg", "Select keys on the board first.", "warn");
+    if (AEON()) return AE.swApply($("swpick").value);
     if (!(status & 64) || (kbBuild || 0) < 44) return msg("swmsg", "Switch profiles need firmware build 44 or newer: flash it on the App & Updates tab.", "bad");
     const id = $("swpick").value, list = [...selected].filter(k => k.map >= 0);
     let slot = 0;
@@ -7972,6 +8105,11 @@ labels();
 try { lxInit(); } catch (e) { console.error(e); }
 try { asInit(); } catch (e) { console.error(e); }
 try { swInit(); } catch (e) { console.error(e); }
+// light / dark: remembered in this browser (and the app)
+(() => { const b = $("themebtn"); if (!b) return;
+  const show = () => { const l = document.documentElement.classList.contains("light"); b.setAttribute("aria-pressed", l); b.title = b.ariaLabel = l ? "Dark mode" : "Light mode"; };
+  b.onclick = () => { const l = document.documentElement.classList.toggle("light"); try { localStorage.setItem("intent-theme", l ? "light" : "dark"); } catch (e) {} show(); };
+  show(); })();
 try { upInit(); } catch (e) { console.error(e); }
 $("spread").addEventListener("input", () => { if (cfg) cfg.spread = +$("spread").value; stageScene(); });
 $("light").addEventListener("input", () => { const c = document.querySelector("[data-glow]"); if (c) c.checked = $("light").checked; });

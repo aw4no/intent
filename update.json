@@ -1,22 +1,22 @@
 {
- "core": "1.1.22",
- "page": 59,
- "notes": "Intent 1.1.22: the AE64 Pro sits in its real case on the 3D stage: the Holy60 Fusion 360 model itself, every cut-out 1:1.",
+ "core": "1.1.23",
+ "page": 60,
+ "notes": "Intent 1.1.23: light mode; clicking keys selects again with an AE64; the AE64 gets the full Switches page (82 switches + your own), Calibration diagram and Live travel; a Switches animation.",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "9fac79eafd1e9a43d3cf21150d37f34c63c2ab124e1a59bfe48c909f96154cdf",
+  "index.html": "17d9feba686021d288840881251acba26425b4ef87f3235217667931ddae00b8",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "517d202d8ff041dfe133f6ac5a4fe0d835558654f6d97d5521cd9d3cf7d56c10"
+  "version.json": "0ae9005c837359baf3261c7baf9291eaf66eedd4e2c7ba7a7e4377845b4de696"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 951173,
+  "index.html": 968605,
   "icon.png": 16493,
   "tray.png": 1599,
-  "version.json": 31
+  "version.json": 30
  },
  "firmware": {
   "build": 51,
