@@ -1,19 +1,19 @@
 {
- "core": "1.1.27",
- "page": 64,
- "notes": "Intent 1.1.27: the speed finder (Tune to my presses) reworked: measured the way the keyboard judges, 6 slow + 6 fast, the line that misjudges the fewest. AE64 firmware v0.24.",
+ "core": "1.1.28",
+ "page": 65,
+ "notes": "Intent 1.1.28: AE64 signal recorder on Live Test (raw magnet reading vs the keyboard's own depth, saved as a file).",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "3d49e9547e17d4aa32cf90b22770457427fa8e2a76e153ee0f74104cf543dd5e",
+  "index.html": "8bfcd2be6a6a7ee1dfd6412e90f377becae029646e9b79aa74b34c520891fea4",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "82a1ca387910b929dc457837bfbc99a5306318109e325d48208d1c8415063256"
+  "version.json": "c0462e4b172c89ec971e996689262d5a6f6162fac840fe687f373b0c3c1b0c94"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 976857,
+  "index.html": 980852,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30

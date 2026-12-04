@@ -1164,6 +1164,13 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="lede">Press keys: the board above sinks with each one. Every press Intent judged is listed with where it really fired.</p>
     <ul class="aelog" id="aelog"></ul>
   </div>
+  <div class="panel aeonly wide" id="aepRec">
+    <div class="row"><div><h3>Signal recorder</h3><div class="label" id="aerecnow">Select one key on the board.</div></div>
+      <div class="btns" style="margin:0"><button class="small" id="aerec" type="button">Record 4 s</button><button class="ghost small" id="aerecsave" type="button" disabled>Save as file</button></div></div>
+    <p class="lede">What the AE64 itself measures on one key, as fast as it can be read: the raw magnet reading (white) and the depth its firmware works out from it (red). Press the key slowly and partway, then fast, while it records. If the red line sits flat and then jumps while the white one moves smoothly, the keyboard's own depth is what fools Intent, and Intent can work from the raw reading instead.</p>
+    <canvas id="aereccv" width="1100" height="220"></canvas>
+    <p class="msg" id="aerecmsg"></p>
+  </div>
 <!--/AE64-->
   <div class="panel" id="pLive">
     <h3>Live travel</h3>
@@ -2464,7 +2471,7 @@ function showDepth() {
 }
 // the Live Test graph for the selected key (the MG75 page's own meter and trace)
 AE.liveKey = function () {
-  const k = [...selected][0];
+  const k = [...selected][0]; AE.recSel();
   if (!k) { $("mkey").textContent = "Select one key on the board."; return; }
   const um = AE.depth[k.map], T = cfg ? cfg.travel : 3340;
   selUm = um; stageRead();
@@ -2899,7 +2906,46 @@ async function allow() {
 }
 
 /* ---------- wire the AE64-only controls ---------- */
+/* ---------- signal recorder: raw reading vs the firmware's depth for one key (04 03 types 0 and 1) ---------- */
+let recData = null;
+async function record() {
+  const k = [...selected][0]; if (!k || selected.size !== 1) return say("recmsg", "Select exactly one key on the board first.", "warn");
+  const a = aeKey(k), out = [], t0 = performance.now();
+  say("recmsg", `Recording ${a.n}: press it slowly and partway, let go, then press it fast…`, "warn");
+  while (performance.now() - t0 < 4000 && out.length < 16000) {
+    const adc = await AE.t.sensorRow("adc", a.row), route = await AE.t.sensorRow("route", a.row);
+    out.push([Math.round((performance.now() - t0) * 10) / 10, adc[a.col], route[a.col] <= 6000 ? route[a.col] : 0]);
+    if (out.length % 200 === 0) await wait(0);
+  }
+  recData = {key: a.n, rows: out, travel: k.aeTravel || null};
+  const dt = (out.length ? out[out.length - 1][0] : 4000) / Math.max(1, out.length);
+  say("recmsg", `${out.length} samples (one every ${dt.toFixed(1)} ms). Save as file and send it over if something looks off.`, "good");
+  g("recsave").disabled = false; drawRec();
+}
+function drawRec() {
+  const cv = g("reccv"); if (!cv || !recData) return;
+  const c = cv.getContext("2d"), W = cv.width, Hh = cv.height, R = recData.rows;
+  c.clearRect(0, 0, W, Hh); c.strokeStyle = "#222"; c.lineWidth = 1;
+  for (let y = 0; y <= 4; y++) { c.beginPath(); c.moveTo(0, y * Hh / 4); c.lineTo(W, y * Hh / 4); c.stroke(); }
+  let amin = Infinity, amax = -Infinity, rmax = 1000; for (const r of R) { if (r[1] < amin) amin = r[1]; if (r[1] > amax) amax = r[1]; if (r[2] > rmax) rmax = r[2]; }
+  const X = t => t / 4000 * W, line = (f, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); R.forEach((r, i) => { const x = X(r[0]), y = f(r); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
+  // raw reading: drawn so that "pressed" is down, like the depth
+  const rest = R[0][1], up = Math.abs(amax - rest) > Math.abs(amin - rest);
+  line(r => 8 + (up ? (r[1] - amin) : (amax - r[1])) / Math.max(1, amax - amin) * (Hh - 16), "#ededed", 1.5);
+  line(r => 8 + r[2] / rmax * (Hh - 16), "#ff2e4d", 2);
+  c.fillStyle = "#8c8c8c"; c.font = "12px monospace";
+  c.fillText(`raw ${amin}..${amax}`, 8, Hh - 8); c.fillStyle = "#ff2e4d"; c.fillText(`depth 0..${(rmax / 1000).toFixed(2)} mm`, 180, Hh - 8);
+}
+function saveRec() {
+  if (!recData) return;
+  const csv = "ms,raw,depth_um\n" + recData.rows.map(r => r.join(",")).join("\n");
+  const b = new Blob([`# AE64 Pro signal, key ${recData.key}, switch ${recData.travel ? recData.travel.switchId + " " + recData.travel.range + " um" : "?"}, Intent ${FW_VERSION}\n` + csv], {type: "text/csv"});
+  const l = document.createElement("a"); l.href = URL.createObjectURL(b); l.download = `ae64-signal-${recData.key}.csv`; l.click();
+}
+AE.recSel = () => { const k = [...selected][0]; if (g("recnow")) g("recnow").textContent = k && selected.size === 1 ? `Key ${aeKey(k).n}` : "Select one key on the board."; };
 function wire() {
+  g("rec").onclick = () => exclusive(record, [g("rec")]);
+  g("recsave").onclick = saveRec;
   g("owlab").onclick = () => exclusive(setOwlab, [g("owlab")]);
   g("calbtn").onclick = calToggle;
   g("check").onclick = () => exclusive(keyCheck, [g("check")]);
