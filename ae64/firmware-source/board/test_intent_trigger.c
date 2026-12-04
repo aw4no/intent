@@ -144,6 +144,20 @@ static void test_reported_speed(void) {
     CHECK(intent_slot_average(&s,&s.slot[k],t)<=10);intent_clear(&s);
 }
 
+/* The speed finder raises the line to the top so nothing fires fast: every
+ * press then reports its own fastest window, slow or fast, fired or dropped. */
+static void test_peak_for_the_finder(void) {
+    const unsigned speeds[5]={4,12,40,120,300};
+    for(unsigned i=0;i<5;i++) {
+        boot();rest(10,0);s.speed=1000;
+        uint16_t t=move(0,150,speeds[i]);int k=held_at(t);double x=t;
+        while(x<700) { x+=speeds[i]*0.125;scan(125,(uint16_t)x);CHECK(step(k,(uint16_t)x,0)==0); }
+        uint16_t pk=0,at=0;CHECK(intent_drop(&s,0,0x04,&pk,&at));CHECK(at>=690);
+        if(speeds[i]<10)CHECK(pk==0);                     /* never covered 64 um inside a window */
+        else { if(!(pk*10u>=speeds[i]*7u && pk*10u<=speeds[i]*14u))printf("speed %u peak %u\n",speeds[i],pk); CHECK(pk*10u>=speeds[i]*7u && pk*10u<=speeds[i]*14u); }
+    }
+}
+
 static void test_options(void) {
     boot();rest(20,0);
     s.key_mask=~UINT64_C(1);
@@ -232,6 +246,7 @@ int main(void) {
     test_reading_step_is_not_a_press();
     test_slow_then_fast();
     test_reported_speed();
+    test_peak_for_the_finder();
     test_options();
     test_slots_fail_open();
     test_invalid_sensor_fails_open();

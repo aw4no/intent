@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.23.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.24.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -10,11 +10,13 @@
 |---|---|
 | **Factory firmware** | Everglide's AE64 Pro v0.1.0.0. Not in this repository: the build takes it as input and patches it. |
 | **[tuk3kCS/everglide-ae64-pro-webdriver](https://github.com/tuk3kCS/everglide-ae64-pro-webdriver) @ `c3c600e`** | The experimental base firmware (MIT, per-file notices): native Xbox/XInput controller with analog curves, Fn-layer RGB, USB persona switching. tuk3kCS also worked out the AE64 Pro's protocol. The Intent app loads three of his MIT modules unchanged (firmware flasher, gamepad model, gamepad protocol; marked in place in `core/index.html`). Intent's own AE64 connection (`ae64-hid.js` in the page) is written for Intent from the protocol's packet layouts. |
-| **Intent (this repo)** | Intent Trigger (v0.11 to v0.18, `board/intent_trigger.h`, see `firmware-source/INTENT_TRIGGER.md`), live lighting (v0.19), the aw4no billboard (v0.20) Intent on lift (v0.21) held presses re-judged (v0.22) and presses judged past the actuation point (v0.23). |
+| **Intent (this repo)** | Intent Trigger (v0.11 to v0.18, `board/intent_trigger.h`, see `firmware-source/INTENT_TRIGGER.md`), live lighting (v0.19), the aw4no billboard (v0.20) Intent on lift (v0.21) held presses re-judged (v0.22) presses judged past the actuation point (v0.23) and the speed finder's measurements (v0.24). |
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.23 add
+## What v0.19 to v0.24 add
+
+- **Speed finder** (v0.24). Every judged press keeps its fastest 64 µm window (within 6.9 ms, so anything down to 10 mm/s is measured whatever the line is). A press let go before it fired is now reported too (kind 6, nothing sent) with that speed, and a press fired at the deep point reports it instead of an average. The app's "Tune to my presses" lifts the line to 1000 mm/s while you press (in RAM, not saved), so nothing fires fast and every slow and fast press is measured the same way; then it puts the line where it misjudges the fewest presses, in the middle of the widest gap, and restores your line. Four held presses at once again (each slot keeps its peak).
 
 - **Judged past the actuation point** (v0.23). Up to v0.22 a press's speed was its transit from the top (0.04 mm) to the actuation point. On the AE64 the reading near the top isn't a faithful position: a slow, partial press could sit at 0 and then step past a shallow actuation point in one pass, and read as hundreds of mm/s. Now every press from the top waits at its actuation point and fires as soon as it has gone another 64 µm at your speed line or faster (64 µm at 200 mm/s is 0.32 ms). A single pass that jumps more than a finger can move (48 µm or more at over 500 mm/s) is thrown away and the window starts after it. A key that stops for 1 ms or eases off starts the window again, so a later real press is still caught. It still fires at the deep point at the latest, and if you let go first nothing is sent. The reported speed is the speed over that window; `10 40` byte 45 is now the time from the actuation point to firing (quarter ms). Five held presses at once (was four), in less RAM than before (the per-key timestamps are gone). Tests: `board/test_intent_trigger.c` (incl. reading steps of 80-400 µm, jitter of ±23 µm) and the board suites.
 

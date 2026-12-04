@@ -257,7 +257,7 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
     r[8]=status;
     if(!status) {
         unsigned pending=0;for(unsigned i=0;i<INTENT_SLOTS;i++)pending+=intent_slot_used(intent.slot[i]);
-        r[9]=23;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
+        r[9]=24;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
         put16(r+12,intent.deep_um);put16(r+14,intent.speed);
         usb_put32(r+16,(uint32_t)intent.key_mask);usb_put32(r+20,(uint32_t)(intent.key_mask>>32));
         usb_put32(r+24,intent.cycles_per_ms);r[28]=(uint8_t)pending;
@@ -536,7 +536,7 @@ static uint32_t release_owner(uint8_t usage,uint8_t owner) {
     }
     return matches==1u?candidate:owner;
 }
-/* kind: 1 fired at once (judged: fast or deep), 2 held then fired when fast,
+/* kind: 1 fast (just past the actuation point), 2 held then fired when fast, 6 let go before it fired (v0.24),
  * 3 held then fired at the deep point, 4 not judged (re-press / gate off).
  * speed: average since leaving the top; 0 = very slow (>50 ms), 0xffff = n/a. */
 /* speed: mm/s (0 = very slow, 0xffff = not measured); age: quarter-ms from the actuation point (255 = n/a). */
@@ -626,8 +626,12 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
      * usage and a colliding native row/column product token. */
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
     /* A deferred press never reached the ledger: drop it, nothing to remove. */
+    uint16_t dropped_peak=0,dropped_at=0;
     if(state.initialized && state.key_context<64 &&
-       intent_release(&intent,state.key_context,(uint8_t)usage))return;
+       intent_drop(&intent,state.key_context,(uint8_t)usage,&dropped_peak,&dropped_at)) {
+        intent_note(state.key_context,dropped_at,6u,dropped_peak,255u);   /* let go before it fired: nothing sent */
+        return;
+    }
     if(state.initialized && state.key_context<64 && load8(key_record(state.key_context)+9)==11u &&
        !(keyboard_suppression()&(UINT64_C(1)<<state.key_context)))
         owner=release_owner((uint8_t)usage,(uint8_t)owner);
@@ -727,7 +731,7 @@ static void intent_flush(void) {
             const struct intent_slot *sl=&intent.slot[i];
             uint8_t took=(uint8_t)(intent.fine-sl->tf),age=(uint8_t)((intent.clock-sl->tq)>=63u?255u:(uint8_t)(took/4u));
             if(go==1u)intent_note(slot.key,travel,(sl->flags&INTENT_SLOT_RESTARTED)?2u:1u,v,age);     /* the speed that set it off */
-            else intent_note(slot.key,travel,travel>=intent.deep_um?3u:4u,intent_slot_average(&intent,sl,travel),255u);
+            else intent_note(slot.key,travel,travel>=intent.deep_um?3u:4u,(uint16_t)sl->peak*4u,255u);   /* deep: its fastest window */
             intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
             stock_keyboard_press_original(slot.usage,slot.key+1u);
         }
@@ -1025,7 +1029,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,23,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,24,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

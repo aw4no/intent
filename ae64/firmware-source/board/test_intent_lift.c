@@ -37,7 +37,7 @@ static uint8_t *intent_cmd(uint8_t op) {
 static void lift_set(uint8_t on,uint16_t speed) {
     uint8_t *q=intent_cmd(0x41);q[8]=1;p16(0x8115c+10,1000);p16(0x8115c+12,80);memset(q+14,0xff,8);
     q[22]=on;p16(0x8115c+23,speed);board_dispatch_hook();
-    CHECK(last_reply[8]==0&&last_reply[9]==23&&last_reply[38]==on&&(last_reply[39]|last_reply[40]<<8)==speed);
+    CHECK(last_reply[8]==0&&last_reply[9]==24&&last_reply[38]==on&&(last_reply[39]|last_reply[40]<<8)==speed);
 }
 static void setup(uint8_t lift_on) {
     setup_wasd();scan_model=NULL;press_model=ledger_append;release_model=ledger_remove;

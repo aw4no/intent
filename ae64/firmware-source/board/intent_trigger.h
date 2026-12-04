@@ -22,7 +22,7 @@
 #include <stdint.h>
 
 #define INTENT_KEYS 64u
-#define INTENT_SLOTS 5u
+#define INTENT_SLOTS 4u
 #define INTENT_CAL_TICKS 64u            /* ms used to measure cycles per ms */
 #define INTENT_DEFAULT_DEEP_UM 1000u    /* slow presses fire here */
 #define INTENT_DEFAULT_SPEED 25u        /* um per ms (= mm/s) counted as deliberate */
@@ -46,7 +46,7 @@
  *   last/tl the previous pass (to spot a sudden step in the reading)
  *   tm      when it last moved down: still for a millisecond = start the window again
  *   at/tq   travel and quarter-ms clock when it crossed the actuation point */
-struct intent_slot { uint8_t key, usage, flags, t0, tl, tq, tf, tm; uint16_t ref, last, at; };   /* tm: when it last moved down */
+struct intent_slot { uint8_t key, usage, flags, t0, tl, tq, tf, tm; uint16_t ref, last, at; uint8_t peak, pad; };   /* tm: when it last moved down; peak: fastest window, mm/s / 4 */
 #define intent_slot_used(sl) ((sl).key!=INTENT_NONE)
 #define INTENT_SLOT_RESTARTED 1u        /* judged slow at first: a later speed-up is "caught up" */
 #define INTENT_SLOT_LONG 2u             /* held for over 50 ms: very slow */
@@ -155,10 +155,10 @@ static inline unsigned intent_slot_step(const struct intent_state *s,struct inte
         sl->ref=travel_um;sl->t0=now;                                         /* a reading step: judge what follows */
     } else {
         uint32_t down=(uint32_t)travel_um-sl->ref,dt=(uint8_t)(now-sl->t0);
-        uint32_t window=INTENT_HOLD_DIST_UM*INTENT_FINE_PER_MS/(s->speed?s->speed:1u)+8u;   /* time to cover it at the line, + slack */
-        if(window>240u)window=240u;
+        const uint32_t window=INTENT_HOLD_DIST_UM*INTENT_FINE_PER_MS/INTENT_MIN_SPEED+8u;   /* 6.9 ms: long enough to measure any speed the line can be set to */
         if(down>=INTENT_HOLD_DIST_UM) {
             uint32_t v=down*INTENT_FINE_PER_MS/(dt?dt:1u);
+            if(v/4u>sl->peak)sl->peak=(uint8_t)(v/4u>255u?255u:v/4u);   /* the press's speed whatever the line: for the speed finder */
             if(v>=s->speed) { if(speed)*speed=(uint16_t)(v>65534u?65534u:v);go=1; }
         }
         if(!go && dt>=window) { sl->ref=travel_um;sl->t0=now;sl->flags|=INTENT_SLOT_RESTARTED; }   /* slow so far: look again */
@@ -202,7 +202,7 @@ static inline bool intent_defer(struct intent_state *s,unsigned key,uint8_t usag
     if(intent_find(s,key,usage)>=0)return true;        /* repeated held call */
     (void)owner;                                        /* always key+1 */
     for(unsigned i=0;i<INTENT_SLOTS;i++)if(s->slot[i].key==INTENT_NONE) {
-        s->slot[i]=(struct intent_slot){(uint8_t)key,usage,0,s->fine,s->fine,s->clock,s->fine,s->fine,travel_um,travel_um,travel_um};
+        s->slot[i]=(struct intent_slot){(uint8_t)key,usage,0,s->fine,s->fine,s->clock,s->fine,s->fine,travel_um,travel_um,travel_um,0,0};
         return true;
     }
     return false;                                       /* no room: fail open */
@@ -213,6 +213,13 @@ static inline bool intent_defer(struct intent_state *s,unsigned key,uint8_t usag
 static inline bool intent_release(struct intent_state *s,unsigned key,uint8_t usage) {
     int i=intent_find(s,key,usage);
     if(i<0)return false;
+    s->slot[i].key=INTENT_NONE;return true;
+}
+/* Same, and hands back what the dropped press measured (fastest window, mm/s; deepest travel). */
+static inline bool intent_drop(struct intent_state *s,unsigned key,uint8_t usage,uint16_t *peak,uint16_t *at) {
+    int i=intent_find(s,key,usage);
+    if(i<0)return false;
+    *peak=(uint16_t)s->slot[i].peak*4u;*at=s->slot[i].last;
     s->slot[i].key=INTENT_NONE;return true;
 }
 
