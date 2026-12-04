@@ -78,7 +78,7 @@ static void handback(void) {
         if(back_in_d)dispatch_press(KD,UA);else dispatch_press(KA,UA);
         scan(3);
         CHECK(held(UA));                                       /* A comes back */
-        for(unsigned i=0;i<INTENT_SLOTS;i++)CHECK(!board_test_intent()->slot[i].used);
+        for(unsigned i=0;i<INTENT_SLOTS;i++)CHECK(board_test_intent()->slot[i].key==INTENT_NONE);
         set(KA,0);scan(2);own_release(KA,UA);
         CHECK(!held(UA)&&ledger_count()==0);                   /* nothing stuck */
     }

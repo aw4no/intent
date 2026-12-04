@@ -40,7 +40,11 @@
 #define INTENT_RECORD_OFFSET 0x1f00u
 #define INTENT_RECORD_BYTES 32u
 
-struct intent_slot { uint8_t key, usage, owner, used; };
+/* A held press. The owner is always key+1 (board_port gives each physical key
+ * its own ledger identity), so the slot keeps instead where its speed window
+ * started: travel in 8 um steps and the quarter-ms clock (v0.22). */
+struct intent_slot { uint8_t key, usage, ref, at; };
+#define intent_slot_used(sl) ((sl).key!=INTENT_NONE)
 
 struct intent_state {
     uint64_t key_mask;      /* keys the gate applies to */
@@ -140,11 +144,37 @@ static inline uint16_t intent_transit_speed(const struct intent_state *s,unsigne
     uint32_t v=dist*1000u/age_us;return (uint16_t)(v>65534u?65534u:v);
 }
 
-/* May this held press fire now? Only at the deep point (Finalmouse: slow
- * resting pressure falls back to the physical click point). */
-static inline bool intent_slot_ready(const struct intent_state *s,const struct intent_slot *slot,uint16_t travel_um) {
-    return !intent_active(s) || travel_um>=s->deep_um ||
-           slot->key>=INTENT_KEYS || !(s->key_mask&(UINT64_C(1)<<slot->key));
+/* May this held press fire now? (v0.22)
+ * A press judged slow at the actuation point is re-judged on every pass while
+ * it is held: it fires as soon as it is moving fast -- INTENT_HOLD_DIST_UM
+ * covered at the press speed or faster inside a window of up to
+ * INTENT_HOLD_WINDOW_Q -- or when it reaches the deep point. A real press that
+ * starts gently (the finger only meets the cap) then speeds up fires a moment
+ * after the actuation point instead of waiting for the deep point; a resting
+ * or creeping finger never moves that fast and still waits.
+ * Returns 0 = keep holding, 1 = fast now (*speed = window speed), 2 = deep or
+ * not judged any more. */
+#define INTENT_HOLD_DIST_UM 64u           /* > sensor jitter peak-to-peak (+-23 um) + the 8 um step */
+#define INTENT_HOLD_WINDOW_Q 8u           /* 2 ms */
+static inline unsigned intent_slot_step(const struct intent_state *s,struct intent_slot *slot,uint16_t travel_um,uint16_t *speed) {
+    if(!intent_active(s) || travel_um>=s->deep_um || slot->key>=INTENT_KEYS || !(s->key_mask&(UINT64_C(1)<<slot->key)))return 2;
+    uint16_t ref=(uint16_t)slot->ref*8u+4u;                 /* middle of its 8 um step */uint8_t q=(uint8_t)(s->clock-slot->at);
+    if(travel_um<ref) { slot->ref=(uint8_t)(travel_um/8u);slot->at=s->clock;return 0; }  /* eased off: start over */
+    uint32_t down=(uint32_t)travel_um-ref;
+    if(down>=INTENT_HOLD_DIST_UM) {
+        uint32_t v=down*1000u/(((uint32_t)q+1u)*(1000u/INTENT_Q_PER_MS));
+        if(v>=s->speed) { if(speed)*speed=(uint16_t)(v>65534u?65534u:v);return 1; }
+    }
+    if(q>=INTENT_HOLD_WINDOW_Q) { slot->ref=(uint8_t)(travel_um/8u);slot->at=s->clock; }   /* slow so far: look again */
+    return 0;
+}
+static inline bool intent_slot_ready(const struct intent_state *s,struct intent_slot *slot,uint16_t travel_um) {
+    return intent_slot_step(s,slot,travel_um,0)!=0;
+}
+/* Time since the key left the top, quarter-ms steps; 255 = very slow / unknown. */
+static inline uint8_t intent_age(const struct intent_state *s,unsigned key) {
+    if(key>=INTENT_KEYS||(s->stale&(UINT64_C(1)<<key)))return 255u;
+    uint8_t a=(uint8_t)(s->clock-s->left[key]);return a>=255u?254u:a;
 }
 
 /* May this press reach the keyboard ledger now?
@@ -161,7 +191,7 @@ static inline bool intent_allows(const struct intent_state *s,unsigned key,uint1
 
 static inline int intent_find(const struct intent_state *s,unsigned key,uint8_t usage) {
     for(unsigned i=0;i<INTENT_SLOTS;i++)
-        if(s->slot[i].used && s->slot[i].key==key && s->slot[i].usage==usage)return (int)i;
+        if(s->slot[i].key==key && key!=INTENT_NONE && s->slot[i].usage==usage)return (int)i;
     return -1;
 }
 
@@ -172,8 +202,9 @@ static inline void intent_disarm(struct intent_state *s,unsigned key) {
 static inline bool intent_defer(struct intent_state *s,unsigned key,uint8_t usage,uint8_t owner,uint16_t travel_um) {
     if(intent_allows(s,key,travel_um)) { intent_disarm(s,key);return false; }
     if(intent_find(s,key,usage)>=0)return true;        /* repeated held call */
-    for(unsigned i=0;i<INTENT_SLOTS;i++)if(!s->slot[i].used) {
-        s->slot[i]=(struct intent_slot){(uint8_t)key,usage,owner,1};
+    (void)owner;                                        /* always key+1 */
+    for(unsigned i=0;i<INTENT_SLOTS;i++)if(s->slot[i].key==INTENT_NONE) {
+        s->slot[i]=(struct intent_slot){(uint8_t)key,usage,(uint8_t)(travel_um>2040u?255u:travel_um/8u),s->clock};
         return true;
     }
     return false;                                       /* no room: fail open */
@@ -184,7 +215,7 @@ static inline bool intent_defer(struct intent_state *s,unsigned key,uint8_t usag
 static inline bool intent_release(struct intent_state *s,unsigned key,uint8_t usage) {
     int i=intent_find(s,key,usage);
     if(i<0)return false;
-    s->slot[i].used=0;s->slot[i].key=INTENT_NONE;return true;
+    s->slot[i].key=INTENT_NONE;return true;
 }
 
 
@@ -298,6 +329,6 @@ static inline bool intent_record_decode(const uint8_t *in,uint8_t profile,struct
 }
 
 static inline void intent_clear(struct intent_state *s) {
-    for(unsigned i=0;i<INTENT_SLOTS;i++) { s->slot[i].used=0;s->slot[i].key=INTENT_NONE; }
+    for(unsigned i=0;i<INTENT_SLOTS;i++)s->slot[i].key=INTENT_NONE;
 }
 #endif

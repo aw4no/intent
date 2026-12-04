@@ -87,7 +87,7 @@ static struct intent_state intent;
 static struct intent_lift lift __attribute__((section(".bss.front")));
 /* Last own press that reached the keyboard: where it fired and how fast the
  * key was moving, so the host can show real numbers while tuning. */
-static struct { uint8_t seq,key,kind; uint16_t travel,speed; } intent_last;
+static struct { uint8_t seq,key,kind,age; uint16_t travel,speed; } intent_last;
 /* Live lighting (v0.19, command 10 50 "LIV1"): the Intent app streams a frame
  * into the Main RGB matrix in RAM (B,G,R,FF per cell), never into flash. With
  * no frame for 2.5 s the profile's own matrix is reloaded and the keyboard's
@@ -256,8 +256,8 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
     }
     r[8]=status;
     if(!status) {
-        unsigned pending=0;for(unsigned i=0;i<INTENT_SLOTS;i++)pending+=intent.slot[i].used!=0;
-        r[9]=21;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
+        unsigned pending=0;for(unsigned i=0;i<INTENT_SLOTS;i++)pending+=intent_slot_used(intent.slot[i]);
+        r[9]=22;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
         put16(r+12,intent.deep_um);put16(r+14,intent.speed);
         usb_put32(r+16,(uint32_t)intent.key_mask);usb_put32(r+20,(uint32_t)(intent.key_mask>>32));
         usb_put32(r+24,intent.cycles_per_ms);r[28]=(uint8_t)pending;
@@ -266,6 +266,7 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
         put16(r+34,intent_last.travel);put16(r+36,intent_last.speed);
         r[38]=lift.on;put16(r+39,lift.speed);put16(r+41,lift.last);r[43]=lift.seq;   /* v0.21: lift, last measured lift speed */
         unsigned parked=0;for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)parked+=lift.slot[i].key!=INTENT_NONE;r[44]=(uint8_t)parked;
+        r[45]=intent_last.age;                                  /* v0.22: quarter-ms since the key left the top (255 = long) */
     }
     return true;
 }
@@ -540,7 +541,7 @@ static uint32_t release_owner(uint8_t usage,uint8_t owner) {
  * speed: average since leaving the top; 0 = very slow (>50 ms), 0xffff = n/a. */
 static void intent_note(unsigned key,uint16_t travel,uint8_t kind) {
     intent_last.key=(uint8_t)key;intent_last.travel=travel;intent_last.speed=intent_transit_speed(&intent,key,travel);
-    intent_last.kind=kind;intent_last.seq++;
+    intent_last.age=intent_age(&intent,key);intent_last.kind=kind;intent_last.seq++;
 }
 void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     /* Native owner bytes collide between physical positions. Only the exact
@@ -599,11 +600,11 @@ static uint8_t partner_holder(uint8_t usage,uint8_t token) {
 static void intent_fire_pending(unsigned key) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
-        if(!slot.used||slot.key!=key)continue;
+        if(!intent_slot_used(slot)||slot.key!=key)continue;
         uint16_t travel=load16(key_record(key)+0x1a);
         intent_note(key,travel,4u);
         intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
-        stock_keyboard_press_original(slot.usage,slot.owner);
+        stock_keyboard_press_original(slot.usage,slot.key+1u);
     }
 }
 void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
@@ -714,16 +715,18 @@ static void intent_flush(void) {
     lift_flush(blocked);
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
-        if(!slot.used)continue;
+        if(!intent_slot_used(slot))continue;
         uintptr_t r=key_record(slot.key);
         /* Released (missed release edge), or now controller-only: drop. */
         if((blocked&(UINT64_C(1)<<slot.key)) || !(load8(r+8)&1u)) { intent_release(&intent,slot.key,slot.usage);continue; }
         /* Turning the gate off releases pending presses instead of losing them. */
-        if(intent_slot_ready(&intent,&slot,load16(r+0x1a))) {
-            uint16_t travel=load16(r+0x1a);
-            intent_note(slot.key,travel,travel>=intent.deep_um?3u:2u);
+        uint16_t travel=load16(r+0x1a),v=0;
+        unsigned go=intent_slot_step(&intent,&intent.slot[i],travel,&v);
+        if(go) {
+            intent_note(slot.key,travel,go==1u?2u:travel>=intent.deep_um?3u:4u);
+            if(go==1u)intent_last.speed=v;                /* the speed that set it off, not the average */
             intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
-            stock_keyboard_press_original(slot.usage,slot.owner);
+            stock_keyboard_press_original(slot.usage,slot.key+1u);
         }
     }
 }
@@ -1019,7 +1022,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,21,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,22,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

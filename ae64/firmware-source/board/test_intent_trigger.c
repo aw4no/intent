@@ -30,7 +30,7 @@ static uint16_t move(uint16_t from,uint16_t to,unsigned um_per_ms) {
     return (uint16_t)t;
 }
 static void rest(unsigned ms,uint16_t travel) { for(unsigned i=0;i<ms*8u;i++)scan(125,travel); }
-static int slot_of(unsigned key) { for(unsigned i=0;i<INTENT_SLOTS;i++)if(s.slot[i].used&&s.slot[i].key==key)return (int)i; return -1; }
+static int slot_of(unsigned key) { for(unsigned i=0;i<INTENT_SLOTS;i++)if(s.slot[i].key==key)return (int)i; return -1; }
 
 static void test_calibration(void) {
     intent_defaults(&s);
@@ -101,16 +101,23 @@ static void test_noisy_slow_touch(void) {
     CHECK(fast==0);
 }
 
-/* Rest on the key, then press for real: held until the deep point, however
- * fast the second half is (no "sped up" release since v0.16). */
+/* Rest on the key, then press for real (v0.22): fires as soon as it moves
+ * fast, well before the deep point, and the reported speed is that speed. */
 static void test_slow_then_fast(void) {
     boot();rest(10,0);
     uint16_t t=move(0,120,5);
     CHECK(intent_defer(&s,0,0x04,1,t));
     int k=slot_of(0);
-    t=move(t,(uint16_t)(s.deep_um-10),300);
+    t=move(t,150,3);                                 /* still resting */
     CHECK(!intent_slot_ready(&s,&s.slot[k],t));
-    CHECK(intent_slot_ready(&s,&s.slot[k],s.deep_um));
+    uint16_t v=0;unsigned go=0;
+    while(!go && t<s.deep_um) { t=move(t,(uint16_t)(t+30),300);go=intent_slot_step(&s,&s.slot[k],t,&v); }
+    CHECK(go==1);CHECK(t<400);CHECK(v>=150 && v<=600);
+    intent_clear(&s);
+    /* gentle start, then a real press: same */
+    boot();rest(10,0);t=move(0,100,12);CHECK(!intent_allows(&s,0,t));CHECK(intent_defer(&s,0,0x04,1,t));k=slot_of(0);
+    go=0;while(!go && t<s.deep_um) { t=move(t,(uint16_t)(t+20),120);go=intent_slot_step(&s,&s.slot[k],t,&v); }
+    CHECK(go==1);CHECK(t<350);
     intent_clear(&s);
 }
 
