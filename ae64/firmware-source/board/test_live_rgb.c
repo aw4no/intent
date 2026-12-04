@@ -21,9 +21,9 @@ int main(void) {
     for(unsigned row=0;row<6;row++)for(unsigned col=0;col<15;col++){
         const uint8_t *m=ram+0x8cf1c+(row*15+col)*4;CHECK(m[0]==10&&m[1]==20&&m[2]==30+row&&m[3]==0xff);
     }
-    uint8_t after=ram[0x8cf1c+MAIN_RGB_BYTES];live_row(9,1,2,3);CHECK(ram[0x8cf1c+MAIN_RGB_BYTES]==after);   /* bad row: ignored */
+    uint8_t after=ram[0x8cf1c+MAIN_RGB_BYTES];live_row(12,1,2,3);CHECK(ram[0x8cf1c+MAIN_RGB_BYTES]==after);   /* bad row: ignored */
     uint8_t *q=ram+0x8115c;memset(q,0,64);q[0]=0x10;q[1]=0x51;memcpy(q+4,"LIV1",4);board_dispatch_hook();
-    CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==2&&last_reply[10]==1);
+    CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==3&&last_reply[10]==1);
     now=1000+2400;board_schedule_hook();
     CHECK(ram[0x8cf1c]==10);                                          /* still live at 2.4 s */
     now=1000+2600;board_schedule_hook();
@@ -37,6 +37,19 @@ int main(void) {
     now=9000;for(unsigned row=0;row<6;row++)live_row(row,7,7,7);CHECK(ram[0x8cf1c]==7);
     memset(q,0,64);q[0]=0x10;q[1]=0x51;q[2]=1;memcpy(q+4,"LIV1",4);board_dispatch_hook();
     CHECK(last_reply[10]==0&&memcmp(ram+0x8cf1c,own,MAIN_RGB_BYTES)==0);
+    /* v0.24: side LEDs, rows 6..8 (15 + 15 + 8), restored from the native strip record */
+    { uint8_t strip_own[38*4];for(unsigned i=0;i<sizeof strip_own;i++)strip_own[i]=(uint8_t)(i*7);
+      memcpy(ram+0x8cb1c,strip_own,sizeof strip_own);uint8_t past=ram[0x8cb1c+38*4];
+      now=30000;for(unsigned row=6;row<9;row++)live_row(row,5,6,7);
+      for(unsigned i=0;i<38;i++){const uint8_t *m=ram+0x8cb1c+i*4;CHECK(m[0]==5&&m[1]==6&&m[2]==7&&m[3]==0xff);}
+      CHECK(ram[0x8cb1c+38*4]==past);                                   /* the 39th..45th cells of row 8 are not written */
+      memset(q,0,64);q[0]=0x10;q[1]=0x51;q[2]=1;memcpy(q+4,"LIV1",4);board_dispatch_hook();
+      uint8_t want[38*4];uint32_t m0,m1;memcpy(&m0,shared_rgb_flash,4);memcpy(&m1,shared_rgb_flash+4,4);
+      if(m0==0x20250508u&&m1==0x20260929u)memcpy(want,shared_rgb_flash+0x400,sizeof want);else memset(want,0,sizeof want);
+      CHECK(memcmp(ram+0x8cb1c,want,sizeof want)==0);                   /* the strip's own overrides are back */
+      /* a native side-LED write while streaming: LEDs handed back first */
+      now=31000;live_row(6,1,1,1);memset(q,0,64);q[0]=5;q[1]=4;q[2]=1;board_dispatch_hook();
+      CHECK(memcmp(ram+0x8cb1c,want,sizeof want)==0); }
     /* aw4no egg: a w 4 n o (a repeated report of the same press is fine) */
     const uint8_t word[]={0x04,0x04,0x1a,0x21,0x11,0x12};
     now=20000;for(unsigned i=0;i<sizeof word;i++)board_keyboard_press_hook(word[i],0);
