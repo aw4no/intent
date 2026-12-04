@@ -3721,18 +3721,90 @@ function voronoiHoles(len, ht, seed) {
   }
   return out;
 }
-function caseHoles(ctx, q, X) {
+// The AE64 Pro's own case (a Holy60-style aluminium shell), traced from photos of it: each wall's cut-outs in the
+// photo's pixels, inside that wall's frame. "thru" goes right through (dark, the switches show inside), "pocket" is a
+// milled blind pocket (a floor of metal), "usb" the USB-C port. Shapes: r rounded rect, o oval, tu / td triangle
+// pointing up / down, pu / pd trapezoid wide at the bottom / top, p a free polygon. The bottom keeps generated pockets.
+const AE_CASE = {
+  // front, seen from the front (keyboard left = photo left)
+  front: {frame: [0, 610, 1990, 745], flip: false, holes: [
+    ["thru", "r", 5, 625, 25, 690], ["thru", "pd", 45, 622, 135, 698], ["thru", "pu", 145, 622, 250, 698], ["thru", "pd", 265, 622, 375, 698],
+    ["thru", "pu", 390, 622, 500, 698], ["thru", "pd", 525, 622, 690, 698], ["thru", "pu", 705, 622, 830, 698], ["thru", "pd", 845, 622, 945, 698],
+    ["thru", "pu", 960, 622, 1068, 698], ["thru", "tu", 1080, 640, 1135, 698], ["thru", "pd", 1150, 622, 1235, 698], ["thru", "pu", 1250, 622, 1330, 698],
+    ["thru", "tu", 1345, 638, 1425, 698], ["thru", "pd", 1440, 622, 1540, 698], ["thru", "r", 1560, 622, 1605, 698], ["thru", "r", 1635, 622, 1675, 698],
+    ["thru", "o", 1700, 640, 1740, 680], ["thru", "pd", 1760, 622, 1830, 698], ["pocket", "r", 1858, 625, 1900, 695]]},
+  // back, seen from behind (keyboard left = photo right): a truss of openings, blind triangles under the struts, USB-C
+  back: {frame: [45, 840, 1450, 985], flip: true, holes: [
+    ["pocket", "r", 55, 850, 120, 905], ["pocket", "r", 68, 925, 125, 975],
+    ["thru", "pd", 130, 852, 265, 935], ["thru", "pu", 285, 852, 445, 935], ["thru", "o", 470, 855, 520, 905], ["thru", "pd", 530, 852, 580, 935],
+    ["thru", "o", 590, 860, 640, 910], ["thru", "pd", 650, 852, 775, 935], ["thru", "pu", 790, 852, 870, 935], ["thru", "pd", 875, 852, 960, 935],
+    ["thru", "pu", 975, 852, 1060, 935], ["thru", "pd", 1070, 852, 1200, 935], ["thru", "r", 1210, 852, 1270, 930],
+    ["pocket", "tu", 140, 905, 265, 978], ["pocket", "tu", 300, 905, 445, 978], ["pocket", "tu", 470, 915, 560, 978], ["pocket", "tu", 655, 905, 780, 978],
+    ["pocket", "tu", 800, 905, 960, 978], ["pocket", "tu", 975, 905, 1110, 978], ["pocket", "tu", 1120, 905, 1270, 978],
+    ["usb", "o", 1295, 893, 1342, 927], ["pocket", "r", 1370, 850, 1440, 975]]},
+  // left end, seen from the left (back = photo left)
+  left: {frame: [160, 820, 1160, 1050], flip: false, holes: [
+    ["pocket", "p", [[195, 845], [355, 845], [370, 860], [300, 985], [205, 985], [195, 970]]], ["thru", "o", 400, 842, 625, 905], ["thru", "r", 700, 842, 815, 905],
+    ["thru", "o", 835, 845, 900, 905], ["pocket", "o", 955, 845, 1025, 900], ["pocket", "o", 1050, 845, 1130, 925], ["pocket", "r", 345, 935, 490, 1000],
+    ["pocket", "o", 505, 950, 600, 1010], ["thru", "p", [[660, 905], [700, 905], [820, 1025], [615, 1030]]], ["thru", "o", 830, 930, 890, 990],
+    ["thru", "o", 900, 895, 1000, 960], ["pocket", "o", 900, 990, 960, 1040], ["pocket", "p", [[1110, 940], [1135, 960], [1135, 1045], [995, 1045]]]]},
+  // right end, seen from the right (front = photo left)
+  right: {frame: [490, 855, 1265, 1050], flip: true, holes: [
+    ["pocket", "o", 505, 880, 570, 935], ["thru", "r", 600, 925, 800, 945], ["thru", "r", 600, 960, 800, 985], ["thru", "tu", 805, 905, 890, 1000],
+    ["thru", "r", 895, 905, 1065, 975], ["pocket", "p", [[1085, 920], [1245, 920], [1245, 1040], [1150, 1040]]],
+    ["pocket", "p", [[505, 960], [560, 955], [590, 1040], [505, 1040]]], ["pocket", "o", 605, 1000, 670, 1048], ["pocket", "o", 690, 1005, 775, 1048],
+    ["pocket", "o", 900, 1005, 970, 1048], ["pocket", "o", 995, 1000, 1085, 1048]]},
+};
+function aeCaseShape(h, X0, Y0, sx, sy) {   // -> polygon in face units, rounded
+  const T = (x, y) => [(x - X0) * sx, (y - Y0) * sy];
+  let ps;
+  if (h[1] === "p") ps = h[2].map(([x, y]) => T(x, y));
+  else {
+    const [, k, x0, y0, x1, y1] = h, [a, b] = T(x0, y0), [c, d] = T(x1, y1), mx = (a + c) / 2, w = c - a, hh = d - b;
+    if (k === "o") { ps = []; for (let i = 0; i < 20; i++) { const t = i / 20 * 2 * Math.PI; ps.push([mx + Math.cos(t) * w / 2, (b + d) / 2 + Math.sin(t) * hh / 2]); } return ps; }
+    ps = k === "tu" ? [[mx, b], [c, d], [a, d]] : k === "td" ? [[a, b], [c, b], [mx, d]] : k === "pu" ? [[a + w * 0.22, b], [c - w * 0.22, b], [c, d], [a, d]]
+      : k === "pd" ? [[a, b], [c, b], [c - w * 0.22, d], [a + w * 0.22, d]] : [[a, b], [c, b], [c, d], [a, d]];
+  }
+  // milled corners: a fixed radius at every corner (the cutter's), straight edges stay straight
+  const R = 2.6, out = [];
+  for (let i = 0; i < ps.length; i++) {
+    const p0 = ps[(i - 1 + ps.length) % ps.length], p1 = ps[i], p2 = ps[(i + 1) % ps.length];
+    const l1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), l2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), r = Math.min(R, l1 * 0.45, l2 * 0.45);
+    const a = [p1[0] + (p0[0] - p1[0]) * r / l1, p1[1] + (p0[1] - p1[1]) * r / l1], c = [p1[0] + (p2[0] - p1[0]) * r / l2, p1[1] + (p2[1] - p1[1]) * r / l2];
+    for (let k = 0; k <= 4; k++) { const t = k / 4, u = 1 - t; out.push([u * u * a[0] + 2 * u * t * p1[0] + t * t * c[0], u * u * a[1] + 2 * u * t * p1[1] + t * t * c[1]]); }
+  }
+  ps = out;
+  return ps;
+}
+function caseHoles(ctx, q, X, wall) {
   const key = PW + "x" + PH; if (HOLES.key !== key) { HOLES.key = key; HOLES.faces.clear(); }
-  const id = q.map(p => p.join(",")).join(";");
+  const id = wall || q.map(p => p.join(",")).join(";");
   let cells = HOLES.faces.get(id);
   if (!cells) {
     const len = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]), ht = (Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]) + Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1], q[2][2] - q[1][2])) / 2;
-    let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-    cells = voronoiHoles(len, ht, seed).map(c => c.map(([u, v]) => lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v)));
+    const to3 = ([u, v]) => lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v);
+    const W = AE_CASE[wall];
+    if (W) {
+      const [X0, Y0, X1, Y1] = W.frame, sx = len / (X1 - X0), sy = ht / (Y1 - Y0);
+      cells = W.holes.map(h => { const ps = aeCaseShape(h, X0, Y0, sx, sy);
+        const uv = ps.map(([x, y]) => [W.flip ? 1 - x / len : x / len, Math.max(0, Math.min(1, y / ht))]);
+        const c = [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length];
+        const floor = ps.map(([x, y]) => [x + (c[0] - x) * 0.18, y + (c[1] - y) * 0.18 + 1.2]).map(([x, y]) => [W.flip ? 1 - x / len : x / len, Math.max(0, Math.min(1, y / ht))]);
+        return {t: h[0], pts: uv.map(to3), floor: floor.map(to3)}; });
+    } else {
+      let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+      cells = voronoiHoles(len, ht, seed).map(c => ({t: "pocket", pts: c.map(to3), floor: null}));
+    }
     HOLES.faces.set(id, cells);
   }
-  for (const c of cells) poly(ctx, c.map(p => P3(...p)), X ? null : "#000", X ? "rgba(255,255,255,.35)" : "#8f8f8f", 1, null);
+  for (const c of cells) {
+    const P = c.pts.map(p => P3(...p));
+    if (c.t === "thru") poly(ctx, P, X ? null : "#000", X ? "rgba(255,255,255,.4)" : "#c8c8c8", 1.1, null);
+    else if (c.t === "usb") { poly(ctx, P, "#000", "#e8e8e8", 1.2, null); }
+    else { poly(ctx, P, X ? null : "#0d0d0d", X ? "rgba(255,255,255,.25)" : "#8a8a8a", 1, null);
+      if (c.floor && !X) poly(ctx, c.floor.map(p => P3(...p)), null, "#3c3c3c", 1, null); }
+  }
 }
 
 // ---- drawing
@@ -3741,15 +3813,15 @@ function drawCase(ctx) {
   // its seam starts at the bottom front corner and rises toward the back. The front face is one clean face.
   const X = BD.xray, L = "#f2f2f2", S = "#9a9a9a", F = CASE_F, B = CASE_B;
   const faces = [
-    {pts: [[0, 0, 0], [PW, 0, 0], [PW, 0, -B], [0, 0, -B]], c: [PW / 2, 0, -37], n: [0, -1, 0], fill: "#050505", seam: [[0, 0, -F], [PW, 0, -F]]},
-    {pts: [[0, 0, 0], [0, PH, 0], [0, PH, -F], [0, 0, -B]], c: [0, PH / 2, -30], n: [-1, 0, 0], fill: "#060606", seam: [[0, 0, -F], [0, PH, -F]]},
-    {pts: [[PW, 0, 0], [PW, PH, 0], [PW, PH, -F], [PW, 0, -B]], c: [PW, PH / 2, -30], n: [1, 0, 0], fill: "#060606", seam: [[PW, 0, -F], [PW, PH, -F]]},
-    {pts: [[0, PH, 0], [PW, PH, 0], [PW, PH, -F], [0, PH, -F]], c: [PW / 2, PH, -24], n: [0, 1, 0], fill: "#070707"},
+    {wall: "back", pts: [[0, 0, 0], [PW, 0, 0], [PW, 0, -B], [0, 0, -B]], c: [PW / 2, 0, -37], n: [0, -1, 0], fill: "#050505", seam: [[0, 0, -F], [PW, 0, -F]]},
+    {wall: "left", pts: [[0, 0, 0], [0, PH, 0], [0, PH, -F], [0, 0, -B]], c: [0, PH / 2, -30], n: [-1, 0, 0], fill: "#060606", seam: [[0, 0, -F], [0, PH, -F]]},
+    {wall: "right", pts: [[PW, 0, 0], [PW, PH, 0], [PW, PH, -F], [PW, 0, -B]], c: [PW, PH / 2, -30], n: [1, 0, 0], fill: "#060606", seam: [[PW, 0, -F], [PW, PH, -F]]},
+    {wall: "front", pts: [[0, PH, 0], [PW, PH, 0], [PW, PH, -F], [0, PH, -F]], c: [PW / 2, PH, -24], n: [0, 1, 0], fill: "#070707"},
   ];
   for (const f of faces) {
     if (!facing(f.c, f.n)) continue;
     poly(ctx, f.pts.map(p => P3(...p)), X ? null : f.fill, L, 1.4, X ? [6, 4] : null);
-    if (BD.kind === "ae64") caseHoles(ctx, f.pts, X);
+    if (BD.kind === "ae64") caseHoles(ctx, f.pts, X, f.wall);
     if (f.seam) { const a = P3(...f.seam[0]), b = P3(...f.seam[1]); ctx.strokeStyle = S; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
   }
   if (facing([PW / 2, PH / 2, -40], [0, (CASE_B - CASE_F) / PH, -1])) {           // seen from underneath: the bottom of the case

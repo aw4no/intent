@@ -1,19 +1,19 @@
 {
- "core": "1.1.20",
- "page": 57,
- "notes": "Intent 1.1.20: the AE64 Pro's board sits in a Holy60-style case with its organic cut-outs, and Find my actuation and Auto Rapid Trigger now work on it too.",
+ "core": "1.1.21",
+ "page": 58,
+ "notes": "Intent 1.1.21: the AE64 Pro's 3D case is now traced from photos of the real Holy60-style case: every cut-out on all four walls, through-holes and milled pockets, and the USB-C port.",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "f2ff0aa5c60c501034314d3c6d7109a199a23ad1de563a3af7e442e8febd7d7f",
+  "index.html": "8a730697c9a9084183b9dbd1a60bfe97b955e64af9cde3ca0c92949bf07200ec",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "c6770f30742d56fd3c35dbc7540ea3d524fc2f8e4c5332f7c74371cba6f3454a"
+  "version.json": "91ff90ed8ff4a9cbfbb6ffb3018e796e958d2a2e7f0102da81c17fd148de0d4f"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 832039,
+  "index.html": 838436,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
