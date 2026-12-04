@@ -59,13 +59,12 @@ Intent also drives the **Everglide AE64 Pro**. Plug it in, press Connect keyboar
 
 | | |
 |---|---|
-| **Intent Trigger** | The same idea on the AE64: fast presses fire at your actuation point, slow ones wait for the deep point. Tune to my presses measures your own taps. Needs the Intent firmware for the AE64 (App & Updates, one click). |
-| **Lighting Studio, Gaming mode, HUD, Auto Switch** | Everything in the studio runs on the AE64 too, sampled at its real key positions (the spacebar gets five lights). Auto Switch can also switch its onboard profile. Key press glow is drawn on top. |
-| **Rapid Trigger, SOCD, Xbox controller, switches, calibration, key check, polling rate** | Set from Intent, saved on the keyboard. |
-| **Everything else** | Key mapping, Fn layers, macros, DKS and the gamepad map open in the AE64's full driver, in its own window. Intent pauses while it's open. |
+| **The same pages** | The 3D board, its animations and every page work the same: Intent Trigger and Intent on lift (with the tuning wizards and the speed gauge), actuation, Rapid Trigger, dead zones, SOCD, remap with a Fn layer, mod-tap, DKS, toggle, multi-point, Snappy, the Xbox controller (with its live preview), the lighting studio, Gaming mode, HUD, Auto Switch. |
+| **AE64 extras** | Macros, onboard profiles (Auto Switch can switch them), the keyboard's own lighting, polling rate and USB settings, calibration, a key check. |
 | **aw4no** | Type it: a chrome AW4NO billboard runs across the keys, then your lighting carries on. Runs inside the keyboard. |
+| **Firmware** | Intent for the AE64 (v0.21) installs from App & Updates in one click. Intent Trigger and live lighting need it; everything else works on the factory firmware too. |
 
-The AE64 side is built on [tuk3kCS/everglide-ae64-pro-webdriver](https://github.com/tuk3kCS/everglide-ae64-pro-webdriver) at revision `c3c600e` (MIT): its WebHID protocol, firmware flasher and gamepad code are used unchanged, and its experimental firmware (native Xbox controller, Fn RGB) is the base of Intent's AE64 firmware. Intent adds Intent Trigger, live lighting from the studio and the aw4no billboard on top; the source is in [`ae64/firmware-source`](ae64/firmware-source). The Intent firmware for the AE64 passes its full test suite on the computer but **has not yet run on a real AE64 Pro**: if anything goes wrong, the full driver's Firmware page puts a factory image back.
+**Credit:** AE64 Pro support stands on the work of **tuk3kCS** and his [everglide-ae64-pro-webdriver](https://github.com/tuk3kCS/everglide-ae64-pro-webdriver) (revision `c3c600e`). He worked out the keyboard's protocol and wrote the experimental firmware (native Xbox controller, analog curves, Fn RGB) that Intent's AE64 firmware is built on. Intent loads three of his MIT-licensed modules unchanged (firmware flasher, gamepad model and protocol); its own connection to the keyboard is written for Intent from his packet layouts. Intent adds Intent Trigger, Intent on lift, live lighting and the aw4no billboard to the firmware; the source is in [`ae64/firmware-source`](ae64/firmware-source). The Intent firmware for the AE64 passes its full test suite on the computer but **has not yet run on a real AE64 Pro**: if anything goes wrong, the full driver's Firmware page puts a factory image back.
 
 ## Screens
 

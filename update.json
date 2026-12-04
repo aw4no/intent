@@ -1,19 +1,19 @@
 {
- "core": "1.1.18",
- "page": 55,
- "notes": "Intent now drives the Everglide AE64 Pro too: Intent Trigger, the lighting studio, Gaming mode, Auto Switch, Rapid Trigger, SOCD, Xbox controller and more. The AE64 firmware is untested on real hardware yet.",
+ "core": "1.1.19",
+ "page": 56,
+ "notes": "Intent 1.1.19: the AE64 Pro now uses the same pages and 3D board as the MG75 (remap with Fn layer, mod-tap, DKS, multi-point, Snappy, SOCD, Xbox map, Intent on lift), plus macros, onboard profiles and its own lighting. AE64 firmware v0.21 adds Intent on lift (untested on real hardware).",
  "files": {
-  "core.js": "c84af7136c16f9fdc1e69169929e7b812466e98d4133e40a9f7f30f0633ac24a",
-  "preload.js": "2d180326badc8d7295051fe21c5b00e85f462af4be365be45b9566e6376f3131",
-  "index.html": "ada9e56b37df4c0a6b245d3a8bcbb9faf42647cfe193a9ea1c3055fb42467655",
+  "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
+  "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
+  "index.html": "4ab9fc97d8875768699358f3e7ca7bc0d59736b5efe8156600f384562b9d9cfb",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "e58503c963bf6d4fc52223550c6bc136fe006d0ce85673da74f57667d46759dc"
+  "version.json": "f18c46d4b82a5f6b07a617a6ca60237e0e843eb07a3cd4a3a411534dd0bc1f3c"
  },
  "sizes": {
-  "core.js": 34282,
-  "preload.js": 942,
-  "index.html": 829664,
+  "core.js": 33252,
+  "preload.js": 838,
+  "index.html": 825848,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

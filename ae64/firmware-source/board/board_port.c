@@ -82,6 +82,9 @@ static uint8_t main_rgb_loaded_profile;
 /* Intent Trigger state lives outside board_state: board_state is asserted
  * against the whole reservation and only ~144 B of it remain free. */
 static struct intent_state intent;
+/* Intent on lift (v0.21): 24 B in the 32 B the board state's alignment leaves
+ * at the start of the reservation (memory.ld places .bss.front first). */
+static struct intent_lift lift __attribute__((section(".bss.front")));
 /* Last own press that reached the keyboard: where it fired and how fast the
  * key was moving, so the host can show real numbers while tuning. */
 static struct { uint8_t seq,key,kind; uint16_t travel,speed; } intent_last;
@@ -231,12 +234,13 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
     clear(r,64);copy(r,q,8);uint8_t status=GP_VENDOR_OK;
     if(q[2]!=1||q[3])status=GP_VENDOR_FORMAT;
     else if(q[1]==0x41) {
-        uint16_t deep=get16(q+10),speed=get16(q+12);
+        uint16_t deep=get16(q+10),speed=get16(q+12),lift_speed=get16(q+23);
         uint64_t mask=(uint64_t)get32(q+14)|(uint64_t)get32(q+18)<<32;
-        if(q[9]||!intent_config_valid(q[8],deep,speed))status=GP_VENDOR_FORMAT;
+        if(q[9]||!intent_config_valid(q[8],deep,speed)||!intent_lift_valid(q[22],lift_speed))status=GP_VENDOR_FORMAT;
         else {
             uint32_t saved=irq_lock();
             intent.enabled=q[8];intent.deep_um=deep;intent.speed=speed;intent.key_mask=mask;
+            lift.on=q[22];lift.speed=lift_speed;                 /* v0.21: [22] lift on, [23..24] lift speed (0 = press speed) */
             irq_unlock(saved);
         }
     } else if(q[1]==0x42) {
@@ -253,13 +257,15 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
     r[8]=status;
     if(!status) {
         unsigned pending=0;for(unsigned i=0;i<INTENT_SLOTS;i++)pending+=intent.slot[i].used!=0;
-        r[9]=20;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
+        r[9]=21;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
         put16(r+12,intent.deep_um);put16(r+14,intent.speed);
         usb_put32(r+16,(uint32_t)intent.key_mask);usb_put32(r+20,(uint32_t)(intent.key_mask>>32));
         usb_put32(r+24,intent.cycles_per_ms);r[28]=(uint8_t)pending;
         r[29]=state.profile_valid&&intent_record_saved(state.profile);r[30]=state.profile;
         r[31]=intent_last.seq;r[32]=intent_last.key;r[33]=intent_last.kind;
         put16(r+34,intent_last.travel);put16(r+36,intent_last.speed);
+        r[38]=lift.on;put16(r+39,lift.speed);put16(r+41,lift.last);r[43]=lift.seq;   /* v0.21: lift, last measured lift speed */
+        unsigned parked=0;for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)parked+=lift.slot[i].key!=INTENT_NONE;r[44]=(uint8_t)parked;
     }
     return true;
 }
@@ -330,17 +336,21 @@ static void live_stop(void) {
 static uintptr_t intent_record_address(uint8_t profile) {
     return profile<4u?UINT32_C(0x800b2000)+(uintptr_t)profile*0x4000u+INTENT_RECORD_OFFSET:0;
 }
+static struct intent_config intent_config_now(void) {
+    struct intent_config c=intent_current(&intent);c.lift_on=lift.on;c.lift_speed=lift.speed;return c;
+}
 static bool intent_record_saved(uint8_t profile) {
-    struct intent_config c,ram=intent_current(&intent);uintptr_t a=intent_record_address(profile);
+    struct intent_config c,ram=intent_config_now();uintptr_t a=intent_record_address(profile);
     return a&&intent_record_decode(RAM(a),profile,&c)&&c.enabled==ram.enabled&&
-           c.deep_um==ram.deep_um&&c.speed==ram.speed&&c.key_mask==ram.key_mask;
+           c.deep_um==ram.deep_um&&c.speed==ram.speed&&c.key_mask==ram.key_mask&&
+           c.lift_on==ram.lift_on&&c.lift_speed==ram.lift_speed;
 }
 /* Called after the native erase, like the other trailers. Programs the
  * current RAM settings and verifies the mapped flash afterwards. */
 static bool intent_record_append(uint8_t profile) {
     uintptr_t a=intent_record_address(profile);if(!a)return false;
     _Alignas(4) uint8_t record[INTENT_RECORD_BYTES];
-    intent_record_encode(intent_current(&intent),profile,record);
+    intent_record_encode(intent_config_now(),profile,record);
     stock_flash_program(a,INTENT_RECORD_BYTES,record);
     return intent_record_saved(profile);
 }
@@ -348,7 +358,7 @@ static void intent_load_current(void) {
     uint8_t profile=load8(0x82ba8);uintptr_t a=intent_record_address(profile);
     struct intent_config c;
     if(!a||!intent_record_decode(RAM(a),profile,&c))c=intent_default_config();
-    uint32_t saved=irq_lock();intent_apply(&intent,c);irq_unlock(saved);
+    uint32_t saved=irq_lock();intent_apply(&intent,c);lift.on=c.lift_on;lift.speed=c.lift_speed;irq_unlock(saved);
 }
 static bool save_active_trailers(const uint8_t *wire,uint32_t revision,bool enabled,uint32_t usb_revision,
                                  const uint8_t *new_rgb,uint32_t rgb_revision) {
@@ -538,6 +548,8 @@ void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 &&
        (keyboard_suppression()&(UINT64_C(1)<<state.key_context)))return;
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
+    /* Pressed again while its lift was held: the PC still has it down. */
+    if(state.initialized && state.key_context<64 && intent_lift_repress(&lift,state.key_context,(uint8_t)usage))return;
     egg_feed((uint8_t)usage);
     /* Intent Trigger: a slow press below the deep point waits in a slot and
      * is replayed by intent_flush() once it speeds up or goes deep enough. */
@@ -617,6 +629,10 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 && load8(key_record(state.key_context)+9)==11u &&
        !(keyboard_suppression()&(UINT64_C(1)<<state.key_context)))
         owner=release_owner((uint8_t)usage,(uint8_t)owner);
+    /* Intent on lift: the key's own key-up, still deep and rising slowly, stays held. */
+    if(state.initialized && state.key_context<64 && load8(key_record(state.key_context)+9)==11u &&
+       !(keyboard_suppression()&(UINT64_C(1)<<state.key_context)) &&
+       intent_lift_park(&intent,&lift,state.key_context,(uint8_t)usage,(uint8_t)owner,load16(key_record(state.key_context)+0x1a)))return;
     stock_keyboard_release_original(usage,owner);
 }
 void board_advanced_key_hook(uintptr_t address,uintptr_t settings,uint32_t owner) {
@@ -679,8 +695,23 @@ static void fn_transition(void) {
         store32(0x8d260,0);
     }
 }
+static void lift_flush(uint64_t blocked) {
+    for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++) {
+        struct intent_lift_slot t=lift.slot[i];
+        if(t.key==INTENT_NONE)continue;
+        uintptr_t r=key_record(t.key);unsigned row=1,k=t.key;
+        while(k>=row_lengths[row-1])k-=row_lengths[row++-1];
+        uint16_t flags=load16(r);
+        bool valid=(flags&1u)&&!(flags&8u)&&calibrated(performance(row,matrix_columns[row-1][k]))&&!(blocked&(UINT64_C(1)<<t.key));
+        if(intent_lift_step(&intent,&lift,i,load16(r+0x1a),valid)) {
+            lift.slot[i].key=INTENT_NONE;
+            stock_keyboard_release_original(t.usage,t.owner);
+        }
+    }
+}
 static void intent_flush(void) {
     const uint64_t blocked=keyboard_suppression();
+    lift_flush(blocked);
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
         if(!slot.used)continue;
@@ -816,7 +847,8 @@ const uint8_t *board_other_speed(uint8_t speed) {
 }
 int board_usb_initialize(uint8_t bus,uintptr_t base,void (*original_event)(uint8_t,uint8_t)) {
     clear(&state,sizeof(state));state.original_event=original_event;state.usb_base=base;
-    intent_defaults(&intent);
+    intent_defaults(&intent);intent_lift_defaults(&lift);
+    live_at=0;egg=0;clear(&intent_last,sizeof(intent_last));   /* the reserved heap is not zeroed at boot */
     state.key_context=GP_NONE;
     state.usb_preference_enabled=true;
     bool preference_found=false;
@@ -987,7 +1019,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,20,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,21,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

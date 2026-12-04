@@ -187,8 +187,79 @@ static inline bool intent_release(struct intent_state *s,unsigned key,uint8_t us
     s->slot[i].used=0;s->slot[i].key=INTENT_NONE;return true;
 }
 
+
+/* ---------- Intent on lift (v0.21) ----------
+ * The same idea for letting go. A fast lift (a deliberate release) lets go at
+ * the native release point. A slow lift -- a relaxing finger -- keeps the key
+ * held until it is really up (INTENT_LIFT_TOP_UM), so you don't stop moving
+ * by accident. The native release is parked in a lift slot; each key pass
+ * measures how fast the key rises from there:
+ *   - back at the top               -> release now
+ *   - rose >= INTENT_LIFT_DIST_UM at >= the lift speed -> release now (fast lift,
+ *     about half a millisecond after the native point)
+ *   - slow                          -> keep holding; the window restarts every
+ *     INTENT_LIFT_WINDOW_Q so a lift that speeds up later is still seen
+ *   - pressed back down             -> stays held; the native re-press is
+ *     swallowed (the PC never saw the key go up)
+ * Lift speed 0 = the press speed. Only the key's own key-up is judged. */
+#define INTENT_LIFT_SLOTS 3u
+#define INTENT_LIFT_TOP_UM 300u
+#define INTENT_LIFT_DIST_UM 40u
+#define INTENT_LIFT_WINDOW_Q 8u          /* 2 ms */
+#define INTENT_MAX_LIFT_SPEED 1000u
+struct intent_lift_slot { uint16_t travel; uint8_t key, usage, owner, clock; };
+struct intent_lift {
+    uint16_t speed;                       /* 0 = same as press */
+    uint8_t on, seq;                      /* seq/last: the last lift speed measured, for the app */
+    uint16_t last;
+    struct intent_lift_slot slot[INTENT_LIFT_SLOTS];
+};
+static inline bool intent_lift_valid(uint8_t on,uint16_t speed) { return on<=1 && speed<=INTENT_MAX_LIFT_SPEED; }
+static inline void intent_lift_defaults(struct intent_lift *l) {
+    uint8_t *p=(uint8_t *)l;for(unsigned i=0;i<sizeof(*l);i++)p[i]=0;
+    for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)l->slot[i].key=INTENT_NONE;
+}
+static inline uint16_t intent_lift_threshold(const struct intent_state *s,const struct intent_lift *l) { return l->speed?l->speed:s->speed; }
+static inline int intent_lift_find(const struct intent_lift *l,unsigned key,uint8_t usage) {
+    for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)if(l->slot[i].key==key&&l->slot[i].usage==usage)return (int)i;
+    return -1;
+}
+/* Native release of the key's own key-up. true = parked (do not release now). */
+static inline bool intent_lift_park(struct intent_state *s,struct intent_lift *l,unsigned key,uint8_t usage,uint8_t owner,uint16_t travel_um) {
+    if(!l->on||!intent_active(s)||key>=INTENT_KEYS||!(s->key_mask&(UINT64_C(1)<<key)))return false;
+    if(travel_um<=INTENT_LIFT_TOP_UM)return false;
+    if(intent_lift_find(l,key,usage)>=0)return true;
+    for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)if(l->slot[i].key==INTENT_NONE) {
+        l->slot[i]=(struct intent_lift_slot){travel_um,(uint8_t)key,usage,owner,s->clock};
+        return true;
+    }
+    return false;                                       /* no room: release as stock */
+}
+/* A native press of a key whose release is parked: the PC still holds it, so
+ * the press is swallowed and the slot dropped. true = swallow. */
+static inline bool intent_lift_repress(struct intent_lift *l,unsigned key,uint8_t usage) {
+    int i=intent_lift_find(l,key,usage);
+    if(i<0)return false;
+    l->slot[i].key=INTENT_NONE;return true;
+}
+/* One parked release, one key pass: 1 = release it now, 0 = keep holding. */
+static inline int intent_lift_step(struct intent_state *s,struct intent_lift *l,unsigned i,uint16_t travel_um,bool valid) {
+    struct intent_lift_slot *t=&l->slot[i];
+    if(t->key==INTENT_NONE)return 0;
+    if(!valid||!l->on||!intent_active(s)||!(s->key_mask&(UINT64_C(1)<<t->key))||travel_um<=INTENT_LIFT_TOP_UM)return 1;
+    if(travel_um>t->travel) { t->travel=travel_um;t->clock=s->clock;return 0; }      /* going back down: new reference */
+    uint8_t q=(uint8_t)(s->clock-t->clock);
+    uint32_t rose=(uint32_t)t->travel-travel_um;
+    if(rose>=INTENT_LIFT_DIST_UM) {
+        uint32_t v=rose*1000u/(((uint32_t)q+1u)*(1000u/INTENT_Q_PER_MS));
+        l->last=(uint16_t)(v>65534u?65534u:v);l->seq++;
+        if(v>=intent_lift_threshold(s,l))return 1;
+    }
+    if(q>=INTENT_LIFT_WINDOW_Q) { t->travel=travel_um;t->clock=s->clock; }          /* slow so far: look again */
+    return 0;
+}
 /* ---------- persistent record ---------- */
-struct intent_config { uint8_t enabled; uint16_t deep_um,speed; uint64_t key_mask; };
+struct intent_config { uint8_t enabled; uint16_t deep_um,speed; uint64_t key_mask; uint8_t lift_on; uint16_t lift_speed; };
 
 static inline uint32_t intent_crc32(const uint8_t *p,unsigned n) {
     uint32_t c=0xffffffffu;
@@ -199,28 +270,30 @@ static inline void intent_put(uint8_t *p,uint64_t v,unsigned n) { for(unsigned i
 static inline uint64_t intent_get(const uint8_t *p,unsigned n) { uint64_t v=0;for(unsigned i=0;i<n;i++)v|=(uint64_t)p[i]<<(8*i);return v; }
 
 static inline struct intent_config intent_current(const struct intent_state *s) {
-    return (struct intent_config){s->enabled,s->deep_um,s->speed,s->key_mask};
+    return (struct intent_config){s->enabled,s->deep_um,s->speed,s->key_mask,0,0};
 }
 static inline struct intent_config intent_default_config(void) {
-    return (struct intent_config){INTENT_DEFAULT_ENABLED,INTENT_DEFAULT_DEEP_UM,INTENT_DEFAULT_SPEED,~UINT64_C(0)};
+    return (struct intent_config){INTENT_DEFAULT_ENABLED,INTENT_DEFAULT_DEEP_UM,INTENT_DEFAULT_SPEED,~UINT64_C(0),0,0};
 }
 static inline void intent_apply(struct intent_state *s,struct intent_config c) {
     s->enabled=c.enabled;s->deep_um=c.deep_um;s->speed=c.speed;s->key_mask=c.key_mask;
 }
 static inline void intent_record_encode(struct intent_config c,uint8_t profile,uint8_t out[INTENT_RECORD_BYTES]) {
     for(unsigned i=0;i<INTENT_RECORD_BYTES;i++)out[i]=0;
-    out[0]='I';out[1]='N';out[2]='T';out[3]='1';out[4]=1;out[5]=profile;out[6]=c.enabled;
+    out[0]='I';out[1]='N';out[2]='T';out[3]='1';out[4]=2;out[5]=profile;out[6]=c.enabled;
     intent_put(out+8,c.deep_um,2);intent_put(out+10,c.speed,2);intent_put(out+12,c.key_mask,8);
+    out[20]=c.lift_on;intent_put(out+21,c.lift_speed,2);           /* v2 (v0.21): Intent on lift */
     intent_put(out+28,intent_crc32(out,28),4);
 }
 /* Erased flash (all 0xff), a different profile, bad CRC or out-of-range
  * values are rejected; the caller then uses defaults. */
 static inline bool intent_record_decode(const uint8_t *in,uint8_t profile,struct intent_config *c) {
-    if(!in||in[0]!='I'||in[1]!='N'||in[2]!='T'||in[3]!='1'||in[4]!=1||in[5]!=profile||in[7])return false;
-    for(unsigned i=20;i<28;i++)if(in[i])return false;
+    if(!in||in[0]!='I'||in[1]!='N'||in[2]!='T'||in[3]!='1'||(in[4]!=1&&in[4]!=2)||in[5]!=profile||in[7])return false;
+    for(unsigned i=in[4]==2?23u:20u;i<28;i++)if(in[i])return false;      /* v1 records: lift off */
     if((uint32_t)intent_get(in+28,4)!=intent_crc32(in,28))return false;
-    struct intent_config v={in[6],(uint16_t)intent_get(in+8,2),(uint16_t)intent_get(in+10,2),intent_get(in+12,8)};
-    if(!intent_config_valid(v.enabled,v.deep_um,v.speed))return false;
+    struct intent_config v={in[6],(uint16_t)intent_get(in+8,2),(uint16_t)intent_get(in+10,2),intent_get(in+12,8),
+                            in[4]==2?in[20]:0u,in[4]==2?(uint16_t)intent_get(in+21,2):0u};
+    if(!intent_config_valid(v.enabled,v.deep_um,v.speed)||!intent_lift_valid(v.lift_on,v.lift_speed))return false;
     *c=v;return true;
 }
 

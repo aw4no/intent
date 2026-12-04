@@ -5,7 +5,6 @@ const path = require("path"), fs = require("fs"), crypto = require("crypto"), { 
 
 module.exports = function start(ctx) {
   const VID = 0x2F81, AE64_VID = 0x1CA6;                    // IROK MG75 V2, Everglide AE64 Pro
-  const DRIVER_URL = "https://tuk3kcs.github.io/everglide-ae64-pro-webdriver/";   // tuk3kCS's AE64 web driver (MIT)
   const SOURCE = process.env.MG75_UPDATE_SOURCE || "https://raw.githubusercontent.com/aw4no/intent/main/";   // (env: build-machine tests only)
   const CORE_FILES = ["core.js", "preload.js", "index.html", "icon.png", "tray.png", "version.json"];
   const running = ctx.version || {core: "0.0.0", page: 0};
@@ -15,7 +14,7 @@ module.exports = function start(ctx) {
   app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
   app.setAppUserModelId("Intent");
 
-  let win = null, tray = null, quitting = false, driverWin = null;
+  let win = null, tray = null, quitting = false;
   const ud = app.getPath("userData");
   const setFile = path.join(ud, "app-settings.json");
   let settings = {display: null, firstRun: true};
@@ -403,18 +402,6 @@ while ($true) {
     ipcMain.handle("upd:flash", (e, id) => doFlash(typeof id === "string" ? id : undefined));
     ipcMain.handle("app:restart", () => { quitting = true; app.relaunch(); app.exit(0); });
     ipcMain.handle("focus:now", () => focus);
-    // the AE64 Pro's full driver (key mapping, macros, Fn layers, profiles...) in its own window. Intent stops
-    // talking to the keyboard while it is open, so the two never answer each other's questions.
-    ipcMain.handle("driver:open", () => {
-      if (driverWin && !driverWin.isDestroyed()) { driverWin.show(); driverWin.focus(); return true; }
-      driverWin = new BrowserWindow({width: 1400, height: 940, minWidth: 900, minHeight: 600, backgroundColor: "#000000", title: "AE64 Pro driver",
-        icon: nativeImage.createFromPath(file("icon.png")), webPreferences: {contextIsolation: true, sandbox: true}});
-      driverWin.removeMenu();
-      driverWin.webContents.setWindowOpenHandler(() => ({action: "deny"}));
-      driverWin.loadURL(DRIVER_URL).catch(() => {});
-      driverWin.on("closed", () => { driverWin = null; send("driver:closed", true); });
-      return true;
-    });
     if (settings.firstRun) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); settings.firstRun = false; saveSettings(); }
     const relogin = path.join(ud, "relogin");                 // moved over from "MG75 Studio": start with Windows under the new name
     if (fs.existsSync(relogin)) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); try { fs.unlinkSync(relogin); } catch (e) {} }

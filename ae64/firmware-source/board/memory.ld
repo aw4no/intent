@@ -9,7 +9,9 @@ SECTIONS {
     .text : { *(.text .text.*) } > PATCH
     .rodata : { *(.rodata .rodata.* .srodata .srodata.*) } > PATCH
     .data : { *(.data .data.* .sdata .sdata.*) } > PATCH
-    .bss (NOLOAD) : { __state_start = .; *(.bss .bss.* .sbss .sbss.* COMMON) __state_end = .; } > STATE
+    /* Small state in front: the board state's 128 B alignment leaves 32 B here (Intent on lift). */
+    .front (NOLOAD) : { __state_start = .; *(.bss.front) } > STATE
+    .bss (NOLOAD) : { *(.bss .bss.* .sbss .sbss.* COMMON) __state_end = .; } > STATE
     /DISCARD/ : { *(.comment .eh_frame .eh_frame_hdr .riscv.attributes) }
 }
 ASSERT(SIZEOF(.data)==0, "Writable initializers require explicit startup copying")
