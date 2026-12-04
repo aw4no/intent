@@ -22,7 +22,7 @@
 #include <stdint.h>
 
 #define INTENT_KEYS 64u
-#define INTENT_SLOTS 4u
+#define INTENT_SLOTS 5u
 #define INTENT_CAL_TICKS 64u            /* ms used to measure cycles per ms */
 #define INTENT_DEFAULT_DEEP_UM 1000u    /* slow presses fire here */
 #define INTENT_DEFAULT_SPEED 25u        /* um per ms (= mm/s) counted as deliberate */
@@ -40,22 +40,26 @@
 #define INTENT_RECORD_OFFSET 0x1f00u
 #define INTENT_RECORD_BYTES 32u
 
-/* A held press. The owner is always key+1 (board_port gives each physical key
- * its own ledger identity), so the slot keeps instead where its speed window
- * started: travel in 8 um steps and the quarter-ms clock (v0.22). */
-struct intent_slot { uint8_t key, usage, ref, at; };
+/* A press being judged (v0.23). The owner is always key+1 (board_port gives
+ * each physical key its own ledger identity), so it is not stored.
+ *   ref/t0  start of the speed window (travel um, 1/16 ms clock)
+ *   last/tl the previous pass (to spot a sudden step in the reading)
+ *   tm      when it last moved down: still for a millisecond = start the window again
+ *   at/tq   travel and quarter-ms clock when it crossed the actuation point */
+struct intent_slot { uint8_t key, usage, flags, t0, tl, tq, tf, tm; uint16_t ref, last, at; };   /* tm: when it last moved down */
 #define intent_slot_used(sl) ((sl).key!=INTENT_NONE)
+#define INTENT_SLOT_RESTARTED 1u        /* judged slow at first: a later speed-up is "caught up" */
+#define INTENT_SLOT_LONG 2u             /* held for over 50 ms: very slow */
 
 struct intent_state {
     uint64_t key_mask;      /* keys the gate applies to */
-    uint64_t stale;         /* left the top more than INTENT_STALE_Q ago */
     uint64_t armed;         /* key has been at the top since its last output */
     uint32_t sample_cycle;  /* cycle of the last quarter-ms clock step */
+    uint32_t fine_cycle;    /* cycle of the last 1/16 ms step */
     uint32_t cycles_per_ms; /* 0 until calibrated: gate disabled */
     uint32_t cal_cycle, cal_tick;
     uint16_t deep_um, speed;
-    uint8_t enabled, cal_started, clock;   /* clock: free-running 0.25 ms units */
-    uint8_t left[INTENT_KEYS];             /* clock when last seen at the top */
+    uint8_t enabled, cal_started, clock, fine;   /* clock: 0.25 ms units, fine: 1/16 ms units, both free-running */
     struct intent_slot slot[INTENT_SLOTS];
 };
 
@@ -63,7 +67,7 @@ static inline void intent_defaults(struct intent_state *s) {
     uint8_t *p=(uint8_t *)s;for(unsigned i=0;i<sizeof(*s);i++)p[i]=0;
     s->key_mask=~UINT64_C(0);
     s->deep_um=INTENT_DEFAULT_DEEP_UM;s->speed=INTENT_DEFAULT_SPEED;
-    s->enabled=INTENT_DEFAULT_ENABLED;s->stale=~UINT64_C(0);
+    s->enabled=INTENT_DEFAULT_ENABLED;
     for(unsigned i=0;i<INTENT_SLOTS;i++)s->slot[i].key=INTENT_NONE;
 }
 
@@ -85,33 +89,42 @@ static inline void intent_calibrate(struct intent_state *s,uint32_t tick,uint32_
     if(ticks<INTENT_CAL_TICKS)return;
     uint32_t cpm=(cycle-s->cal_cycle)/ticks;
     /* Plausible core clocks 10 MHz .. 1 GHz; otherwise stay disabled. */
-    if(cpm>=10000u && cpm<=1000000u) { s->cycles_per_ms=cpm;s->sample_cycle=cycle; }
+    if(cpm>=10000u && cpm<=1000000u) { s->cycles_per_ms=cpm;s->sample_cycle=cycle;s->fine_cycle=cycle; }
     else { s->cal_tick=tick;s->cal_cycle=cycle; }
 }
 
-/* Transit timing (v0.16).
- * Each key remembers when it was last at the top (<= INTENT_ARM_UM). When it
- * reaches its actuation point, the average speed over that transit is
- *     (travel - INTENT_ARM_UM) / (time since it left the top).
- * A deliberate tap covers 0.04 -> 0.10 mm in ~1.2 ms (~48 mm/s); a resting
- * finger creeping at 10 mm/s needs ~6 ms, a super-slow touch tens of ms.
- * Sensor jitter can only move the start point by its own amplitude, so it
- * cannot make a creep look like a tap. v0.11-v0.15 instead measured speed
- * over 0.5..1.5 ms windows, where a few um of jitter read as tens of mm/s.
- * The clock advances in 0.25 ms steps; ages beyond INTENT_STALE_Q are "very
- * slow" (stale bit) so the 8-bit clock can wrap safely. */
+/* How a press is judged (v0.23).
+ * v0.16-v0.22 timed the transit from the top (0.04 mm) to the actuation
+ * point. On the AE64 Pro the reading near the top is not a faithful position:
+ * a slow touch can sit at 0 and then step past a shallow actuation point in
+ * one pass, which read as hundreds of mm/s. v0.23 judges the movement *after*
+ * the actuation point instead, where the reading follows the key:
+ *   - every press that starts from the top waits in a slot at its actuation
+ *     point (a held press costs nothing: nothing has been sent yet);
+ *   - it fires as soon as it has gone INTENT_HOLD_DIST_UM further at the speed
+ *     line or faster. A deliberate press does that within a few tenths of a
+ *     millisecond (64 um at 200 mm/s = 0.32 ms);
+ *   - a single pass that jumps by more than any finger moves (INTENT_JUMP_*)
+ *     is thrown away and the window starts after it;
+ *   - slow or stopped: the window restarts (so a later speed-up is still
+ *     caught), and the deep point fires it anyway; let go first: nothing sent.
+ * Jitter cannot fake it: 64 um is above the sensor's peak-to-peak noise. */
 #define INTENT_Q_PER_MS 4u
-#define INTENT_STALE_Q 200u             /* 50 ms */
-#define INTENT_MIN_DIST_UM 20u          /* below: actuation too close to the top to judge */
+#define INTENT_FINE_PER_MS 16u
+#define INTENT_HOLD_DIST_UM 64u
+#define INTENT_JUMP_UM 48u                /* a step this big ... */
+#define INTENT_JUMP_SPEED 500u            /* ... and this fast (mm/s, in one pass) is a reading step, not a finger */
 struct intent_scan { bool judge; };
 
 static inline struct intent_scan intent_scan_begin(struct intent_state *s,uint32_t cycle) {
     struct intent_scan scan={false};
     if(!s->cycles_per_ms)return scan;
+    uint32_t f=s->cycles_per_ms/INTENT_FINE_PER_MS,fs=(cycle-s->fine_cycle)/f;
+    if(fs) { if(fs>200u)fs=200u;s->fine_cycle=fs==200u?cycle:s->fine_cycle+fs*f;s->fine=(uint8_t)(s->fine+fs); }
     uint32_t q=s->cycles_per_ms/INTENT_Q_PER_MS,steps=(cycle-s->sample_cycle)/q;
     if(!steps)return scan;
-    if(steps>INTENT_STALE_Q)steps=INTENT_STALE_Q;    /* long gap: everything above the top is stale */
-    s->sample_cycle=steps==INTENT_STALE_Q?cycle:s->sample_cycle+steps*q;
+    if(steps>200u)steps=200u;
+    s->sample_cycle=steps==200u?cycle:s->sample_cycle+steps*q;
     s->clock=(uint8_t)(s->clock+steps);
     scan.judge=true;
     return scan;
@@ -121,72 +134,57 @@ static inline void intent_scan_key(struct intent_state *s,const struct intent_sc
                                    unsigned key,uint16_t travel_um,bool valid) {
     if(key>=INTENT_KEYS||!scan->judge)return;
     const uint64_t bit=UINT64_C(1)<<key;
-    if(!valid) {                                    /* uncalibrated/faulty: not judged, presses pass */
-        s->armed&=~bit;s->left[key]=s->clock;s->stale|=bit;
-        return;
-    }
-    if(travel_um<=INTENT_ARM_UM) { s->left[key]=s->clock;s->stale&=~bit;s->armed|=bit;return; }
-    if(!(s->stale&bit) && (uint8_t)(s->clock-s->left[key])>=INTENT_STALE_Q)s->stale|=bit;
+    if(!valid) { s->armed&=~bit;return; }           /* uncalibrated/faulty: not judged, presses pass */
+    if(travel_um<=INTENT_ARM_UM)s->armed|=bit;
 }
 
 static inline void intent_scan_end(struct intent_state *s,const struct intent_scan *scan,uint32_t cycle) {
     (void)s;(void)scan;(void)cycle;
 }
 
-/* Average speed since the key left the top, um/ms (= mm/s). 0 when stale,
- * 0xffff when the actuation point is too close to the top to judge. */
-static inline uint16_t intent_transit_speed(const struct intent_state *s,unsigned key,uint16_t travel_um) {
-    if(key>=INTENT_KEYS)return 0xffffu;
-    if(s->stale&(UINT64_C(1)<<key))return 0;
-    uint32_t dist=travel_um>INTENT_ARM_UM?travel_um-INTENT_ARM_UM:0u;
-    if(dist<INTENT_MIN_DIST_UM)return 0xffffu;
-    uint32_t age_us=((uint32_t)(uint8_t)(s->clock-s->left[key])+1u)*(1000u/INTENT_Q_PER_MS);
-    uint32_t v=dist*1000u/age_us;return (uint16_t)(v>65534u?65534u:v);
-}
-
-/* May this held press fire now? (v0.22)
- * A press judged slow at the actuation point is re-judged on every pass while
- * it is held: it fires as soon as it is moving fast -- INTENT_HOLD_DIST_UM
- * covered at the press speed or faster inside a window of up to
- * INTENT_HOLD_WINDOW_Q -- or when it reaches the deep point. A real press that
- * starts gently (the finger only meets the cap) then speeds up fires a moment
- * after the actuation point instead of waiting for the deep point; a resting
- * or creeping finger never moves that fast and still waits.
- * Returns 0 = keep holding, 1 = fast now (*speed = window speed), 2 = deep or
- * not judged any more. */
-#define INTENT_HOLD_DIST_UM 64u           /* > sensor jitter peak-to-peak (+-23 um) + the 8 um step */
-#define INTENT_HOLD_WINDOW_Q 8u           /* 2 ms */
-static inline unsigned intent_slot_step(const struct intent_state *s,struct intent_slot *slot,uint16_t travel_um,uint16_t *speed) {
-    if(!intent_active(s) || travel_um>=s->deep_um || slot->key>=INTENT_KEYS || !(s->key_mask&(UINT64_C(1)<<slot->key)))return 2;
-    uint16_t ref=(uint16_t)slot->ref*8u+4u;                 /* middle of its 8 um step */uint8_t q=(uint8_t)(s->clock-slot->at);
-    if(travel_um<ref) { slot->ref=(uint8_t)(travel_um/8u);slot->at=s->clock;return 0; }  /* eased off: start over */
-    uint32_t down=(uint32_t)travel_um-ref;
-    if(down>=INTENT_HOLD_DIST_UM) {
-        uint32_t v=down*1000u/(((uint32_t)q+1u)*(1000u/INTENT_Q_PER_MS));
-        if(v>=s->speed) { if(speed)*speed=(uint16_t)(v>65534u?65534u:v);return 1; }
+/* One held press, one pass. 0 = keep holding, 1 = fast now (*speed = the
+ * window's speed), 2 = deep point reached or no longer judged. */
+static inline unsigned intent_slot_step(const struct intent_state *s,struct intent_slot *sl,uint16_t travel_um,uint16_t *speed) {
+    if(!intent_active(s) || travel_um>=s->deep_um || sl->key>=INTENT_KEYS || !(s->key_mask&(UINT64_C(1)<<sl->key)))return 2;
+    uint8_t now=s->fine,dts=(uint8_t)(now-sl->tl);unsigned go=0;
+    if((uint8_t)(s->clock-sl->tq)>=200u)sl->flags|=INTENT_SLOT_LONG;
+    if(travel_um>sl->last)sl->tm=now;
+    if(travel_um<sl->ref || (uint8_t)(now-sl->tm)>=INTENT_FINE_PER_MS) { sl->ref=travel_um;sl->t0=now;sl->tm=now;sl->flags|=INTENT_SLOT_RESTARTED; }   /* eased off or stopped: start over from here */
+    else if(travel_um>=sl->last+INTENT_JUMP_UM &&
+            (uint32_t)(travel_um-sl->last)*INTENT_FINE_PER_MS>=(uint32_t)INTENT_JUMP_SPEED*(dts?dts:1u)) {
+        sl->ref=travel_um;sl->t0=now;                                         /* a reading step: judge what follows */
+    } else {
+        uint32_t down=(uint32_t)travel_um-sl->ref,dt=(uint8_t)(now-sl->t0);
+        uint32_t window=INTENT_HOLD_DIST_UM*INTENT_FINE_PER_MS/(s->speed?s->speed:1u)+8u;   /* time to cover it at the line, + slack */
+        if(window>240u)window=240u;
+        if(down>=INTENT_HOLD_DIST_UM) {
+            uint32_t v=down*INTENT_FINE_PER_MS/(dt?dt:1u);
+            if(v>=s->speed) { if(speed)*speed=(uint16_t)(v>65534u?65534u:v);go=1; }
+        }
+        if(!go && dt>=window) { sl->ref=travel_um;sl->t0=now;sl->flags|=INTENT_SLOT_RESTARTED; }   /* slow so far: look again */
     }
-    if(q>=INTENT_HOLD_WINDOW_Q) { slot->ref=(uint8_t)(travel_um/8u);slot->at=s->clock; }   /* slow so far: look again */
-    return 0;
+    sl->last=travel_um;sl->tl=now;
+    return go;
 }
-static inline bool intent_slot_ready(const struct intent_state *s,struct intent_slot *slot,uint16_t travel_um) {
-    return intent_slot_step(s,slot,travel_um,0)!=0;
+static inline bool intent_slot_ready(const struct intent_state *s,struct intent_slot *sl,uint16_t travel_um) {
+    return intent_slot_step(s,sl,travel_um,0)!=0;
 }
-/* Time since the key left the top, quarter-ms steps; 255 = very slow / unknown. */
-static inline uint8_t intent_age(const struct intent_state *s,unsigned key) {
-    if(key>=INTENT_KEYS||(s->stale&(UINT64_C(1)<<key)))return 255u;
-    uint8_t a=(uint8_t)(s->clock-s->left[key]);return a>=255u?254u:a;
+/* Average speed from the actuation point to now (um/ms = mm/s); 0 = very slow. */
+static inline uint16_t intent_slot_average(const struct intent_state *s,const struct intent_slot *sl,uint16_t travel_um) {
+    uint8_t q=(uint8_t)(s->clock-sl->tq);
+    if((sl->flags&INTENT_SLOT_LONG)||q>=200u||travel_um<=sl->at)return 0;
+    uint32_t v=(uint32_t)(travel_um-sl->at)*INTENT_Q_PER_MS/(q?q:1u);return (uint16_t)(v>65534u?65534u:v);
 }
 
 /* May this press reach the keyboard ledger now?
- * Only a press that starts from the top is judged. Re-presses of a key that is
- * still physically down -- rapid-trigger re-actuation, SOCD handing a held key
- * back after its opposite is released, DKS stages -- always pass. */
+ * Only a press that starts from the top is judged (it waits in a slot).
+ * Re-presses of a key that is still physically down -- rapid-trigger
+ * re-actuation, SOCD handing a held key back after its opposite is released,
+ * DKS stages -- always pass, and so does a press already at the deep point. */
 static inline bool intent_allows(const struct intent_state *s,unsigned key,uint16_t travel_um) {
     if(!intent_active(s) || key>=INTENT_KEYS || !(s->key_mask&(UINT64_C(1)<<key)))return true;
     if(!(s->armed&(UINT64_C(1)<<key)))return true;
-    if(travel_um>=s->deep_um)return true;
-    uint16_t v=intent_transit_speed(s,key,travel_um);
-    return v!=0xffffu ? v>=s->speed : true;          /* too close to the top: cannot judge, pass */
+    return travel_um>=s->deep_um;
 }
 
 static inline int intent_find(const struct intent_state *s,unsigned key,uint8_t usage) {
@@ -204,7 +202,7 @@ static inline bool intent_defer(struct intent_state *s,unsigned key,uint8_t usag
     if(intent_find(s,key,usage)>=0)return true;        /* repeated held call */
     (void)owner;                                        /* always key+1 */
     for(unsigned i=0;i<INTENT_SLOTS;i++)if(s->slot[i].key==INTENT_NONE) {
-        s->slot[i]=(struct intent_slot){(uint8_t)key,usage,(uint8_t)(travel_um>2040u?255u:travel_um/8u),s->clock};
+        s->slot[i]=(struct intent_slot){(uint8_t)key,usage,0,s->fine,s->fine,s->clock,s->fine,s->fine,travel_um,travel_um,travel_um};
         return true;
     }
     return false;                                       /* no room: fail open */

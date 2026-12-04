@@ -46,34 +46,38 @@ static void test_calibration(void) {
 
 /* A real tap accelerates from rest: ~17.5 m/s^2 reaches 0.1 mm in ~3.4 ms. */
 static uint16_t accelerate(double a_mm_s2,uint16_t until_um) {
-    double t_ms=0,x;uint16_t travel=0;
-    (void)x;
+    double t_ms=0;uint16_t travel=0;
     do { t_ms+=0.125;travel=(uint16_t)(0.5*a_mm_s2*1e-6*t_ms*t_ms*1000.0);scan(125,travel); } while(travel<until_um);
     return travel;
 }
-static void test_tap_fires_at_actuation(void) {
-    boot();rest(10,0);
-    uint16_t t=accelerate(17500.0,100);              /* typical deliberate tap */
-    CHECK(intent_allows(&s,0,t));
-    CHECK(!intent_defer(&s,0,0x1a,1,t));
-    boot();rest(10,0);
-    t=accelerate(8000.0,100);                        /* gentle but deliberate */
-    CHECK(intent_allows(&s,0,t));
+/* Key 0 crosses its actuation point at `t`: it must wait in a slot. */
+static int held_at(uint16_t t) { CHECK(!intent_allows(&s,0,t));CHECK(intent_defer(&s,0,0x04,1,t));CHECK(intent_defer(&s,0,0x04,1,t));return slot_of(0); }
+/* One pass of the held slot after a scan at travel t. */
+static unsigned step(int k,uint16_t t,uint16_t *v) { return intent_slot_step(&s,&s.slot[k],t,v); }
+
+static void test_tap_fires_just_past_actuation(void) {
+    const unsigned act[3]={100,150,600};
+    for(unsigned a=0;a<3;a++) {
+        boot();rest(10,0);
+        uint16_t t=accelerate(17500.0,act[a]);int k=held_at(t);CHECK(k>=0);
+        uint16_t v=0;unsigned go=0;double tm=0;
+        while(!go) { tm+=0.125;uint16_t n=(uint16_t)(t+ (unsigned)(tm*(60+tm*17.5)));scan(125,n);go=step(k,n,&v);
+            if(go)CHECK(n<t+140u); }                    /* fires within ~0.1 mm of the actuation point */
+        CHECK(go==1);CHECK(v>=40 && v<=400);CHECK(!(s.slot[k].flags&INTENT_SLOT_RESTARTED));
+        intent_clear(&s);
+    }
 }
 
 static void test_slow_press_waits_for_deep(void) {
     const unsigned speeds[3]={2,5,10};               /* mm/s: super slow .. slow */
     for(unsigned i=0;i<3;i++) {
         boot();rest(10,0);
-        uint16_t t=move(0,100,speeds[i]);
-        CHECK(!intent_allows(&s,0,t));
-        CHECK(intent_defer(&s,0,0x1a,1,t));
-        CHECK(intent_defer(&s,0,0x1a,1,t));         /* held repeat: same slot */
-        t=move(t,990,speeds[i]);
-        int k=slot_of(0);CHECK(k>=0);
-        CHECK(!intent_slot_ready(&s,&s.slot[k],t)); /* never "sped up" */
-        CHECK(intent_slot_ready(&s,&s.slot[k],s.deep_um));
-        CHECK(intent_release(&s,0,0x1a));
+        uint16_t t=move(0,100,speeds[i]);int k=held_at(t);
+        double x=t;unsigned go=0;
+        while(x<990 && !go) { x+=speeds[i]*0.125;scan(125,(uint16_t)x);go=step(k,(uint16_t)x,0); }
+        CHECK(go==0);                                 /* never "fast" */
+        CHECK(step(k,s.deep_um,0)==2);
+        CHECK(intent_release(&s,0,0x04));
     }
 }
 
@@ -82,73 +86,62 @@ static void test_noisy_slow_touch(void) {
     const int amplitude[3]={6,15,23};                /* +-um around the true travel */
     for(unsigned a=0;a<3;a++) {
         boot();rest(10,0);srand(7+a);
-        double t=0;unsigned fast=0;bool deferred=false;
+        double t=0;unsigned fast=0;int k=-1;
         for(int i=0;i<8*400;i++) {                   /* 400 ms at 2 mm/s */
             t+=0.25;
             int noisy=(int)t+(rand()%(2*amplitude[a]+1))-amplitude[a];if(noisy<0)noisy=0;
             scan(125,(uint16_t)noisy);
-            if(noisy>=100 && intent_allows(&s,0,(uint16_t)noisy))fast++;   /* past actuation */
-            if(!deferred && noisy>=100) { CHECK(intent_defer(&s,0,0x04,1,(uint16_t)noisy));deferred=true; }
-            int k=slot_of(0);
-            if(deferred && noisy<(int)s.deep_um) CHECK(k>=0 && !intent_slot_ready(&s,&s.slot[k],(uint16_t)noisy));
+            if(k<0 && noisy>=100) { CHECK(!intent_allows(&s,0,(uint16_t)noisy));CHECK(intent_defer(&s,0,0x04,1,(uint16_t)noisy));k=slot_of(0); }
+            if(k>=0 && noisy<(int)s.deep_um && step(k,(uint16_t)noisy,0)==1)fast++;
         }
-        CHECK(fast==0);
-        CHECK(deferred);
+        CHECK(fast==0);CHECK(k>=0);intent_clear(&s);
     }
     /* Resting finger at 0.12 mm with jitter: never fast. */
-    boot();rest(10,0);move(0,120,5);srand(3);unsigned fast=0;
-    for(int i=0;i<8*500;i++) { uint16_t n=(uint16_t)(120+(rand()%31)-15);scan(125,n);if(n>=100&&intent_allows(&s,0,n))fast++; }
-    CHECK(fast==0);
+    boot();rest(10,0);uint16_t t=move(0,120,5);int k=held_at(t);srand(3);unsigned fast=0;
+    for(int i=0;i<8*500;i++) { uint16_t n=(uint16_t)(120+(rand()%31)-15);scan(125,n);if(step(k,n,0)==1)fast++; }
+    CHECK(fast==0);intent_clear(&s);
 }
 
-/* Rest on the key, then press for real (v0.22): fires as soon as it moves
- * fast, well before the deep point, and the reported speed is that speed. */
+/* The AE64 reading near the top can sit still and then step: a slow touch
+ * whose reading jumps 0 -> 0.2 mm in one pass must not count as a fast press. */
+static void test_reading_step_is_not_a_press(void) {
+    for(unsigned jump=80;jump<=400;jump+=80) {
+        boot();rest(10,0);rest(30,20);              /* touching, reading barely moves */
+        uint16_t t=(uint16_t)(20+jump);scan(125,t);int k=held_at(t);
+        unsigned go=step(k,t,0);
+        double x=t;for(int i=0;i<8*200 && !go;i++) { x+=0.6;scan(125,(uint16_t)x);go=step(k,(uint16_t)x,0); }   /* then 5 mm/s */
+        CHECK(go==0||go==2);intent_clear(&s);
+        /* a real fast press that steps and keeps going still fires, a pass later */
+        boot();rest(10,0);t=(uint16_t)(jump);scan(125,t);k=held_at(t);uint16_t v=0;go=step(k,t,&v);
+        for(int i=0;i<6 && !go;i++) { t=(uint16_t)(t+40);scan(125,t);go=step(k,t,&v); }
+        CHECK(go==1);intent_clear(&s);
+    }
+}
+
+/* Rest on the key, then press for real: fires as soon as it moves fast,
+ * well before the deep point, reported as "caught up". */
 static void test_slow_then_fast(void) {
     boot();rest(10,0);
-    uint16_t t=move(0,120,5);
-    CHECK(intent_defer(&s,0,0x04,1,t));
-    int k=slot_of(0);
-    t=move(t,150,3);                                 /* still resting */
-    CHECK(!intent_slot_ready(&s,&s.slot[k],t));
+    uint16_t t=move(0,120,5);int k=held_at(t);
+    for(int i=0;i<8*40;i++) { scan(125,t);CHECK(step(k,t,0)==0); }      /* resting 40 ms */
     uint16_t v=0;unsigned go=0;
-    while(!go && t<s.deep_um) { t=move(t,(uint16_t)(t+30),300);go=intent_slot_step(&s,&s.slot[k],t,&v); }
-    CHECK(go==1);CHECK(t<400);CHECK(v>=150 && v<=600);
-    intent_clear(&s);
-    /* gentle start, then a real press: same */
-    boot();rest(10,0);t=move(0,100,12);CHECK(!intent_allows(&s,0,t));CHECK(intent_defer(&s,0,0x04,1,t));k=slot_of(0);
-    go=0;while(!go && t<s.deep_um) { t=move(t,(uint16_t)(t+20),120);go=intent_slot_step(&s,&s.slot[k],t,&v); }
-    CHECK(go==1);CHECK(t<350);
+    while(!go && t<s.deep_um) { t=(uint16_t)(t+25);scan(125,t);go=step(k,t,&v); }   /* 200 mm/s */
+    CHECK(go==1);CHECK(t<260);CHECK(v>=120 && v<=300);CHECK(s.slot[k].flags&INTENT_SLOT_RESTARTED);
     intent_clear(&s);
 }
 
-/* The 8-bit clock wraps every 64 ms: an old departure is stale, never "fast". */
-static void test_clock_wrap_and_gaps(void) {
-    boot();rest(10,0);
-    move(0,60,5);                                    /* leaves the top */
-    for(unsigned i=0;i<4;i++)rest(60,60);            /* 240 ms parked at 0.06 mm */
-    uint16_t t=move(60,100,500);                     /* then a fast flick to 0.1 */
-    CHECK(intent_transit_speed(&s,0,t)==0);          /* stale: very slow */
-    CHECK(!intent_allows(&s,0,t));
-    boot();rest(10,0);
-    cycle+=CPM*1000u;                                /* 1 s without scans */
-    uint16_t u=accelerate(17500.0,100);
-    CHECK(intent_allows(&s,0,u));                    /* recovers on the next press */
-    boot();rest(10,0);
-    for(unsigned i=0;i<300;i++){ move(0,30,50);rest(1,0); }   /* hovering at the top */
-    u=accelerate(17500.0,100);
-    CHECK(intent_allows(&s,0,u));
-}
-
-/* Speeds reported for diagnostics are plausible. */
+/* Reported speeds are plausible for the speed actually moved. */
 static void test_reported_speed(void) {
-    boot();rest(10,0);
-    uint16_t t=accelerate(17500.0,100);
-    uint16_t v=intent_transit_speed(&s,0,t);
-    CHECK(v>=30 && v<=90);                           /* ~48 mm/s */
-    boot();rest(10,0);t=move(0,100,5);
-    v=intent_transit_speed(&s,0,t);
-    CHECK(v<=8);                                     /* ~5 mm/s */
-    CHECK(intent_transit_speed(&s,0,45)==0xffffu);   /* too close to the top */
+    const unsigned speeds[4]={30,60,120,250};
+    for(unsigned i=0;i<4;i++) {
+        boot();rest(10,0);uint16_t t=move(0,200,speeds[i]);int k=held_at(t);uint16_t v=0;unsigned go=0;double x=t;
+        while(!go) { x+=speeds[i]*0.125;scan(125,(uint16_t)x);go=step(k,(uint16_t)x,&v); }
+        CHECK(go==1);CHECK(v*10u>=speeds[i]*7u && v*10u<=speeds[i]*14u);       /* within -30 % .. +40 % (125 us passes) */
+        intent_clear(&s);
+    }
+    boot();rest(10,0);uint16_t t=move(0,100,5);int k=held_at(t);
+    for(int i=0;i<80;i++){ t=(uint16_t)(t+1);scan(125,t);step(k,t,0); }
+    CHECK(intent_slot_average(&s,&s.slot[k],t)<=10);intent_clear(&s);
 }
 
 static void test_options(void) {
@@ -157,9 +150,10 @@ static void test_options(void) {
     CHECK(intent_allows(&s,0,100));
     s.key_mask=~UINT64_C(0);s.enabled=0;
     CHECK(intent_allows(&s,0,100));
-    int k;s.enabled=1;uint16_t t=move(0,100,5);CHECK(intent_defer(&s,0,4,1,t));k=slot_of(0);s.enabled=0;
+    s.enabled=1;uint16_t t=move(0,100,5);int k=held_at(t);s.enabled=0;
     CHECK(intent_slot_ready(&s,&s.slot[k],100));    /* gate off releases held presses */
-    intent_clear(&s);
+    intent_clear(&s);s.enabled=1;
+    CHECK(intent_allows(&s,0,s.deep_um));           /* already at the deep point: passes */
     CHECK(intent_config_valid(1,1000,80));
     CHECK(!intent_config_valid(2,1000,80));
     CHECK(!intent_config_valid(1,50,80));
@@ -169,10 +163,9 @@ static void test_options(void) {
 
 static void test_slots_fail_open(void) {
     boot();rest(20,0);
-    s.stale|=UINT64_C(0x7fe);s.armed|=UINT64_C(0x7fe);   /* keys 1..10 left the top long ago */
+    s.armed|=UINT64_C(0x7fe);
     for(unsigned k=0;k<INTENT_SLOTS;k++)CHECK(intent_defer(&s,k+1,0x04+k,1,150));
     CHECK(!intent_defer(&s,10,0x20,1,150));
-    CHECK(!intent_allows(&s,1,150));
     CHECK(!intent_defer(&s,1,0x04,1,s.deep_um));
     intent_clear(&s);
 }
@@ -188,22 +181,22 @@ static void test_invalid_sensor_fails_open(void) {
     }
     CHECK(intent_allows(&s,5,150));
     CHECK(!(s.armed&(UINT64_C(1)<<5)));            /* not judged */
-    CHECK(intent_transit_speed(&s,5,150)==0);       /* never reported as a fast tap */
 }
 
 static void test_wraparound(void) {
     boot();
-    cycle=UINT32_C(0xffffffff)-3*CPM;s.sample_cycle=cycle;
-    rest(10,0);uint16_t t=accelerate(17500.0,100);
-    CHECK(intent_allows(&s,0,t));
+    cycle=UINT32_C(0xffffffff)-3*CPM;s.sample_cycle=cycle;s.fine_cycle=cycle;
+    rest(10,0);uint16_t t=accelerate(17500.0,100);int k=held_at(t);unsigned go=0;
+    for(int i=0;i<40 && !go;i++){ t=(uint16_t)(t+20);scan(125,t);go=step(k,t,0); }
+    CHECK(go==1);intent_clear(&s);
 }
 
 static void test_held_repress_passes(void) {
     boot();rest(10,0);
-    uint16_t t=accelerate(17500.0,320);
-    CHECK(!intent_defer(&s,0,0x04,1,t));            /* fires, disarms */
+    uint16_t t=accelerate(17500.0,320);int k=held_at(t);unsigned go=0;
+    for(int i=0;i<40 && !go;i++){ t=(uint16_t)(t+20);scan(125,t);go=step(k,t,0); }
+    CHECK(go==1);intent_release(&s,0,0x04);intent_disarm(&s,0);   /* fired */
     rest(40,t);
-    CHECK(!intent_release(&s,0,0x04));
     CHECK(intent_allows(&s,0,t));
     CHECK(!intent_defer(&s,0,0x04,1,t));            /* SOCD hand-back / RT: passes */
     t=(uint16_t)(t-120);rest(5,t);t=move(t,(uint16_t)(t+60),10);
@@ -233,11 +226,11 @@ static void test_record(void) {
 int main(void) {
     CHECK(sizeof(struct intent_state)<=128);
     test_calibration();
-    test_tap_fires_at_actuation();
+    test_tap_fires_just_past_actuation();
     test_slow_press_waits_for_deep();
     test_noisy_slow_touch();
+    test_reading_step_is_not_a_press();
     test_slow_then_fast();
-    test_clock_wrap_and_gaps();
     test_reported_speed();
     test_options();
     test_slots_fail_open();

@@ -98,7 +98,7 @@ static void intent_gates_own_presses(void) {
         set(k,0);scan(1);own_release(k,u);CHECK(ledger_count()==0);
         scan(2);tap_down(k);own_press(k,u);CHECK(held(u));     /* fast tap: immediate */
         { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);
-          CHECK(kind==1&&tr==1500&&(sp==0xffffu||sp>=400)); }    /* fired at once */
+          CHECK(kind==3&&tr==1500); }                            /* already past the deep point: fired at once */
         set(k,0);scan(1);own_release(k,u);CHECK(ledger_count()==0);
         scan(2);for(t=0;t<=600;t+=10){set(k,t);scan(1);}       /* slow, never deep */
         own_press(k,u);scan(1);set(k,0);scan(1);own_release(k,u);
@@ -121,7 +121,7 @@ static void calibration_status_new(void) {
         CHECK(seq1!=seq0 && kind==3 && sp<20 && sp!=122);         /* reports slow */
         set(KA,0);scan(1);own_release(KA,UA);CHECK(ledger_count()==0);
         scan(2);tap_down(KA);own_press(KA,UA);CHECK(held(UA));    /* a tap still fires at once */
-        board_test_intent_last(&kind,&tr,&sp,&seq1);CHECK(kind==1);
+        board_test_intent_last(&kind,&tr,&sp,&seq1);CHECK(kind==3);
         set(KA,0);scan(1);own_release(KA,UA);
     }
     /* Uncalibrated (0): not judged, passes, reported as kind 4. */
