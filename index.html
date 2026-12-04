@@ -164,32 +164,19 @@ th{color:var(--faint);font-weight:500;text-transform:uppercase;font-size:11px;le
 
 .gaugewrap{display:grid;grid-template-columns:minmax(220px,360px) 1fr;gap:22px;align-items:center}
 .gauge{width:100%;height:auto;font-family:var(--mono);overflow:visible}
-/* the speed dial: a cockpit instrument. Segment ring = speed, chevron = your line, blips = last presses */
-.g-frame path{fill:none;stroke:var(--dim);stroke-width:1.5}.g-frame .g-pip{stroke:var(--faint)}
-.g-orbit{fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:1 5}
-#gsegs path{stroke:none;transition:fill .18s,opacity .18s}
-#gsegs .off{fill:var(--line2);opacity:.55}#gsegs .on{fill:var(--on)}#gsegs .hot{fill:var(--hot)}
-#gsegs .zone{fill:var(--hot);opacity:.18}
-.g-ticks text{fill:var(--dim);font-size:9px;text-anchor:middle;letter-spacing:.06em}
-.g-ticks line{stroke:var(--dim);stroke-width:1}
-.g-dash{fill:none;stroke:var(--faint);stroke-width:1;stroke-dasharray:14 6 2 6}
-.g-spin{transform-origin:150px 130px;animation:gspin 24s linear infinite}
-@keyframes gspin{to{transform:rotate(360deg)}}
-.g-inner{fill:var(--well);stroke:var(--line2);stroke-width:1}
-.g-ret path{fill:none;stroke:var(--dim);stroke-width:1.2}
-.g-thr path{fill:var(--hot)}.g-thr text{fill:var(--hot);font-size:8.5px;letter-spacing:.12em;text-anchor:middle}
-.g-needle path{fill:var(--on)}.g-needle .g-ray{fill:none;stroke:var(--on);stroke-width:1.5}
-.g-needle{transform-origin:150px 130px;transition:transform .5s cubic-bezier(.25,1.45,.5,1)}
-.g-needle.slow path{fill:var(--hot)}.g-needle.slow .g-ray{stroke:var(--hot)}
-.g-val{fill:var(--ink);font-size:34px;font-weight:800;letter-spacing:.12em}.g-val.slow{fill:var(--hot)}
-.g-unit{fill:var(--dim);font-size:8.5px;letter-spacing:.24em}
-.g-tag{fill:var(--dim);font-size:10px;letter-spacing:.32em}.g-tag.fast{fill:var(--on)}.g-tag.slow{fill:var(--hot)}
-.gauge.flash .g-inner{animation:gflash .5s ease-out}
-@keyframes gflash{from{stroke:var(--on);stroke-width:3}to{stroke:var(--line2);stroke-width:1}}
-.gauge.flash.slowf .g-inner{animation-name:gflashr}
-@keyframes gflashr{from{stroke:var(--hot);stroke-width:3}to{stroke:var(--line2);stroke-width:1}}
-@media (prefers-reduced-motion:reduce){html:not([data-motion=on]) :is(.g-needle,#gsegs path){transition:none}html:not([data-motion=on]) .g-spin{animation:none}}
-html[data-motion=off] :is(.g-needle,#gsegs path){transition:none}
+/* the speed dial: line-drawn like the board. Hairline track, the press as a filled arc, red = below your line */
+.g-track{fill:none;stroke:var(--line2);stroke-width:1}
+.g-zone{fill:none;stroke:var(--hot);stroke-width:1;opacity:.7}
+.g-fill{fill:none;stroke:var(--on);stroke-width:3;transition:d .45s cubic-bezier(.3,1.3,.5,1)}.g-fill.slow{stroke:var(--hot)}
+.g-ticks line{stroke:var(--faint);stroke-width:1}.g-ticks text{fill:var(--dim);font-size:9.5px;text-anchor:middle}
+.g-thr line{stroke:var(--hot);stroke-width:1.5}.g-thr text{fill:var(--hot);font-size:9px;text-anchor:middle;letter-spacing:.08em}
+.g-needle path{fill:var(--on)}.g-needle.slow path{fill:var(--hot)}
+.g-needle{transform-origin:150px 130px;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+.g-val{fill:var(--ink);font-size:38px;font-weight:800;letter-spacing:.04em}.g-val.slow{fill:var(--hot)}
+.g-unit{fill:var(--dim);font-size:9px;letter-spacing:.18em}
+.g-tag{fill:var(--dim);font-size:9.5px;letter-spacing:.24em}.g-tag.slow{fill:var(--hot)}.g-tag.fast{fill:var(--on)}
+@media (prefers-reduced-motion:reduce){html:not([data-motion=on]) :is(.g-needle,.g-fill){transition:none}}
+html[data-motion=off] :is(.g-needle,.g-fill){transition:none}
 .vbig{font-size:38px;font-weight:800;line-height:1.1;letter-spacing:.06em}
 .vbig.fast{color:var(--on);text-shadow:var(--glow)}.vbig.slow{color:var(--hot);text-shadow:var(--hotglow)}
 .wiz{border:1px solid var(--line2);padding:16px;background:var(--well)}
@@ -649,21 +636,17 @@ body.ae64 #advtype option[value=turbo]{display:none}
     </div>
     <div class="intright mgonly aemg" id="intright" role="status"></div>
     <div class="gaugewrap" style="margin-top:10px">
-      <svg viewBox="0 0 300 236" class="gauge" aria-label="Speed of your last press">
-        <g class="g-frame"><path d="M14 30 V14 H30 M270 14 H286 V30 M286 206 V222 H270 M30 222 H14 V206"/>
-          <path d="M4 130 h10 M286 130 h10" class="g-pip"/></g>
-        <circle cx="150" cy="130" r="122" class="g-orbit"/>
-        <g id="gsegs"></g>
+      <svg viewBox="0 0 300 214" class="gauge" aria-label="Speed of your last press">
+        <path id="gtrack" class="g-track"/>
+        <path id="gzone" class="g-zone"/>
+        <path id="gfill" class="g-fill"/>
         <g id="gticks" class="g-ticks"></g>
-        <g class="g-spin"><circle cx="150" cy="130" r="72" class="g-dash"/></g>
-        <circle cx="150" cy="130" r="58" class="g-inner"/>
         <g id="gdots"></g>
         <g id="gthr" class="g-thr"></g>
-        <g id="gneedle" class="g-needle"><path d="M150 16 L156 5 L150 8 L144 5 Z"/><path d="M150 36 V52" class="g-ray"/></g>
-        <g class="g-ret"><path d="M150 76 v10 M150 174 v10 M96 130 h8 M196 130 h8"/><path d="M122 96 h-8 v8 M178 96 h8 v8 M122 168 h-8 v-8 M178 168 h8 v-8"/></g>
-        <text id="gval" x="150" y="141" text-anchor="middle" class="g-val">---</text>
-        <text x="150" y="156" text-anchor="middle" class="g-unit">VEL · MM/S</text>
-        <text id="gtag" x="150" y="206" text-anchor="middle" class="g-tag">AWAITING INPUT</text>
+        <g id="gneedle" class="g-needle"><path d="M150 14 L154.5 6 L145.5 6 Z"/></g>
+        <text id="gval" x="150" y="140" text-anchor="middle" class="g-val">—</text>
+        <text x="150" y="160" text-anchor="middle" class="g-unit">MM/S · LAST PRESS</text>
+        <text id="gtag" x="150" y="200" text-anchor="middle" class="g-tag"></text>
       </svg>
       <div>
         <div id="vkind" class="vbig">PRESS A KEY</div>
@@ -5704,39 +5687,33 @@ const GMAX = 300, gx = v => Math.sqrt(Math.max(0, Math.min(v, GMAX)) / GMAX);
 const GC = [150, 130], GSWEEP = 240;
 function gpt(f, r) { const a = (-GSWEEP / 2 + GSWEEP * f) * Math.PI / 180; return [GC[0] + r * Math.sin(a), GC[1] - r * Math.cos(a)]; }
 function arc(f0, f1, r) { const [x0, y0] = gpt(f0, r), [x1, y1] = gpt(f1, r); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${GSWEEP * (f1 - f0) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
-const GHIST = [], GSEG = 44;
+const GHIST = [];
 let gNow = null;
 function drawGauge() {
   if (!cfg) return;
-  const t = gx(cfg.speed), seg = [];
-  for (let n = 0; n < GSEG; n++) {                          // trapezoid segments, a small gap between each
-    const f0 = (n + 0.12) / GSEG, f1 = (n + 0.88) / GSEG, [a, b] = gpt(f0, 98), [c, d] = gpt(f1, 98), [e, f] = gpt(f1, 112), [g, h] = gpt(f0, 112);
-    seg.push(`<path data-n="${n}" d="M${a.toFixed(1)} ${b.toFixed(1)} L${c.toFixed(1)} ${d.toFixed(1)} L${e.toFixed(1)} ${f.toFixed(1)} L${g.toFixed(1)} ${h.toFixed(1)}Z"/>`);
-  }
-  $("gsegs").innerHTML = seg.join("");
-  $("gticks").innerHTML = [0, 10, 25, 50, 100, 200, 300].map(v => { const [a, b] = gpt(gx(v), 116), [c, d] = gpt(gx(v), 121), [x, y] = gpt(gx(v), 132);
-    return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}"/><text x="${x}" y="${y + 3}">${String(v).padStart(3, "0")}</text>`; }).join("");
-  const [p, q] = gpt(t, 92), [l, m] = gpt(t, 80), ang = -GSWEEP / 2 + GSWEEP * t;
-  $("gthr").innerHTML = `<path d="M${p} ${q} l-5 -9 l5 3 l5 -3 z" transform="rotate(${ang} ${p} ${q})"/><text x="${l}" y="${m + 3}">${cfg.speed}</text>`;
+  const t = gx(cfg.speed);
+  $("gtrack").setAttribute("d", arc(0, 1, 110)); $("gzone").setAttribute("d", arc(0, t, 116));
+  $("gticks").innerHTML = [0, 10, 25, 50, 100, 200, 300].map(v => { const [a, b] = gpt(gx(v), 104), [c, d] = gpt(gx(v), 110), [x, y] = gpt(gx(v), 92);
+    return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}"/><text x="${x}" y="${y + 3.5}">${v}</text>`; }).join("");
+  const [a, b] = gpt(t, 106), [c, d] = gpt(t, 124), [l, m] = gpt(t, 133);
+  $("gthr").innerHTML = `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}"/><text x="${l}" y="${m + 3}">${cfg.speed}</text>`;
   gFill(); gDots();
 }
-function gFill() {                                          // light the ring up to the last speed; the slow zone glows faintly
-  const g = $("gsegs"); if (!g || !cfg) return;
-  const t = gx(cfg.speed), upto = gNow == null ? -1 : gx(gNow.v) * GSEG;
-  for (const el of g.children) { const n = +el.dataset.n, mid = (n + 0.5) / GSEG, slowZone = mid < t;
-    el.setAttribute("class", n < upto ? (gNow.fast ? "on" : "hot") : slowZone ? "zone" : "off"); }
+function gFill() {
+  const f = $("gfill"); if (!f) return;
+  if (!gNow || !gNow.v) { f.setAttribute("d", ""); return; }
+  f.setAttribute("d", arc(0, Math.max(0.004, gx(gNow.v)), 110)); f.classList.toggle("slow", !gNow.fast);
 }
 function gDots() {
   const g = $("gdots"); if (!g || !cfg) return;
-  g.innerHTML = GHIST.map((h, i) => { const [x, y] = gpt(gx(h.v), 88), [x2, y2] = gpt(gx(h.v), 84), o = 0.2 + 0.8 * (i + 1) / GHIST.length;
-    return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${h.fast ? "var(--on)" : "var(--hot)"}" stroke-width="${i === GHIST.length - 1 ? 3 : 2}" opacity="${o.toFixed(2)}"/>`; }).join("");
+  g.innerHTML = GHIST.map((h, i) => { const [x, y] = gpt(gx(h.v), 120), o = 0.2 + 0.8 * (i + 1) / GHIST.length;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="${h.fast ? "var(--on)" : "var(--hot)"}" opacity="${o.toFixed(2)}"/>`; }).join("");
 }
 function needle(v, fast) {
   gNow = {v, fast: fast !== false}; gFill();
   const n = $("gneedle"); n.style.transform = `rotate(${(gx(v) * GSWEEP - GSWEEP / 2).toFixed(2)}deg)`; n.classList.toggle("slow", fast === false);
-  $("gval").textContent = String(Math.min(999, v)).padStart(3, "0"); $("gval").classList.toggle("slow", fast === false);
-  const tag = $("gtag"); if (tag) { tag.textContent = fast === false ? "HOLD · SLOW" : "FIRE · FAST"; tag.setAttribute("class", "g-tag " + (fast === false ? "slow" : "fast")); }
-  const gs = $("gval").closest("svg"); gs.classList.remove("flash", "slowf"); void gs.getBoundingClientRect(); gs.classList.add("flash"); if (fast === false) gs.classList.add("slowf");
+  $("gval").textContent = v; $("gval").classList.toggle("slow", fast === false);
+  const tag = $("gtag"); if (tag) { tag.textContent = fast === false ? "HELD" : "FIRED"; tag.setAttribute("class", "g-tag " + (fast === false ? "slow" : "fast")); }
 }
 function onVerdict(kind, speed, um, ms, k) {
   if (kind === 5 && !speed) return;
