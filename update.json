@@ -1,19 +1,19 @@
 {
- "core": "1.1.21",
- "page": 58,
- "notes": "Intent 1.1.21: the AE64 Pro's 3D case is now traced from photos of the real Holy60-style case: every cut-out on all four walls, through-holes and milled pockets, and the USB-C port.",
+ "core": "1.1.22",
+ "page": 59,
+ "notes": "Intent 1.1.22: the AE64 Pro sits in its real case on the 3D stage: the Holy60 Fusion 360 model itself, every cut-out 1:1.",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "8a730697c9a9084183b9dbd1a60bfe97b955e64af9cde3ca0c92949bf07200ec",
+  "index.html": "9fac79eafd1e9a43d3cf21150d37f34c63c2ab124e1a59bfe48c909f96154cdf",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "91ff90ed8ff4a9cbfbb6ffb3018e796e958d2a2e7f0102da81c17fd148de0d4f"
+  "version.json": "517d202d8ff041dfe133f6ac5a4fe0d835558654f6d97d5521cd9d3cf7d56c10"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 838436,
+  "index.html": 951173,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
