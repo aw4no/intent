@@ -992,6 +992,11 @@ static void intent_gate(void) {
         }
         if(intent_find(&intent,k,0)>=0)continue;
         const uint16_t t=load16(r+0x1a);
+        /* v0.38, as on the MG75: a press that came down from the top at the speed line or faster is a keystroke
+         * and goes out now, at the actuation point. Only a slow approach (a resting finger) waits to be judged.
+         * Holding every press cost typing: light, quick keystrokes were held, then dropped or late. */
+        { const uint8_t ap=intent_approach(&intent,k,t);
+          if(ap==255u||(uint32_t)ap*4u>=intent.speed) {   /* 255: it left the top this very pass (or too many keys are down to time it) */ intent_note(k,t,1u,(uint16_t)ap*4u,0u);intent_disarm(&intent,k);continue; } }
         if(intent_defer(&intent,k,0,0,t))gate_hide(r);                          /* Intent waits: the processor doesn't see it */
         else intent_note(k,t,t>=intent.deep_um?3u:4u,0xffffu,255u);              /* past the deep point / no room: now */
     }
@@ -1118,7 +1123,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,37,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,38,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

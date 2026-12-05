@@ -122,21 +122,21 @@ static void intent_gates_own_presses(void) {
         /* a fast press: through at once */
         ms(5);T[k]=400;ms(1);T[k]=1500;ms(1);CHECK(held(u)&&taps==2);
         T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
-        /* a typed tap let go before it was judged: pressed, ~2 ms, released */
-        ms(5);T[k]=300;ms(1);CHECK(!held(u));T[k]=0;ms(1);CHECK(held(u)&&taps==3);
-        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==7); }
-        ms(2);CHECK(!held(u)&&ledger_count()==0);
-        /* tapped, pressed again before the tap's release: stays down, one release */
-        ms(5);T[k]=300;ms(1);T[k]=0;ms(1);CHECK(held(u)&&taps==4);T[k]=1500;scanner();board_scan_hook();board_key_process_hook();
-        ms(10);CHECK(held(u)&&taps==4&&ledger_count()==1);
-        T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
+        /* v0.38: a quick keystroke straight from the top goes out at once (as on the MG75), released when let go */
+        ms(5);T[k]=300;ms(1);CHECK(held(u)&&taps==3);
+        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==1); }
+        T[k]=0;ms(1);CHECK(!held(u)&&ledger_count()==0);
+        /* typed twice quickly: two presses, two releases */
+        ms(5);T[k]=300;ms(1);T[k]=0;ms(1);T[k]=300;ms(1);CHECK(held(u)&&taps==5);T[k]=0;ms(1);CHECK(!held(u)&&ledger_count()==0);
+        /* a medium press (60 um/ms) is a keystroke too: out at the actuation point, not held */
+        ms(5);for(unsigned t=0;t<=300;t+=60){T[k]=t;ms(1);}CHECK(held(u)&&taps==6);T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
         /* waiting when Intent is switched off: passed on */
         ms(5);for(unsigned t=0;t<=500;t+=10){T[k]=t;ms(1);}CHECK(!held(u));
-        board_test_intent()->enabled=0;ms(1);CHECK(held(u)&&taps==5);
+        board_test_intent()->enabled=0;ms(1);CHECK(held(u)&&taps==7);
         T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
         board_test_intent()->enabled=1;
         /* a key Intent doesn't judge: straight through */
-        board_test_intent()->key_mask=0;ms(5);for(unsigned t=0;t<=300;t+=10){T[k]=t;ms(1);}CHECK(held(u)&&taps==6);
+        board_test_intent()->key_mask=0;ms(5);for(unsigned t=0;t<=300;t+=10){T[k]=t;ms(1);}CHECK(held(u)&&taps==8);
         T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
         for(unsigned q=0;q<INTENT_SLOTS;q++)CHECK(board_test_intent()->slot[q].key==INTENT_NONE);
         process_model=NULL;press_model=ledger_append;umap[k]=0;

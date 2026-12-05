@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.37.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.38.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.37 add
+## What v0.19 to v0.38 add
+
+- **Keystrokes go out at once, as on the MG75** (v0.38). v0.35 held every press from the top at its actuation point and judged the movement after it, so quick, light keystrokes were held, then sent late as a tap or dropped as a creep: the user kept losing letters with Intent on. Now, as the MG75 does, a new press whose approach from the top (when it left INTENT_ARM_UM to now) is at the speed line or faster goes straight to the native processor (note kind 1). A press that left the top in the same pass, or whose start wasn't recorded (more than six keys down), counts as fast. Only a slow approach waits to be judged (fast window after actuation, deep point, creep dropped when let go). Tests: one-step keystroke, double keystroke, 60 um/ms press all pass through; the 10 um/ms creep is still never typed.
 
 - **Whole lighting frames, without extra memory** (v0.37). v0.36 kept a 384 B back buffer for live rows and moved the native heap end down 512 B to 0x8A660 to fit it. On the user's keyboard keys then froze and stopped typing (Tab, the number row), and Live Travel showed raw and depth swapping places: the moved patch state was most likely overwriting native memory (a task stack near the old heap end). v0.37 restores v0.35's memory layout exactly (heap end 0x8A860, state 0x1100) and gets whole frames another way: rows go straight into the colours as before, and until the frame's mark the keyboard's own redraw is held back by pushing its deadlines (0x8d260 keys, 0x8d264/0x8d268 side LEDs, checked against the millisecond clock at 0xA9EE..0xAA20) 25 ms ahead. The mark sets them to 0, so the frame is drawn at once; a lost mark only delays it 25 ms. `10 51` reports version 6.
 
