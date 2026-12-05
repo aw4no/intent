@@ -2169,7 +2169,22 @@ let busyOp = false, readerGen = 0, lastSeq = -1, lastLift = -1, base = [], fnc =
 const saveT = {};
 const keyOf = idx => keys.find(k => k.idx === idx);          // the page's key object for an MG75-style key index
 const aeKey = k => KEYS[k.map];                              // and the AE64 key behind it
-const later = (group, ms = 500) => { clearTimeout(saveT[group]); saveT[group] = setTimeout(() => AE.t && AE.t.save(group).catch(() => {}), ms); };
+// a change is written to the keyboard's flash half a second later. Until that save has worked the change counts as
+// unsaved (the Save button shows it and saves it); a save that fails is tried again, and said, never dropped.
+AE.unsaved = new Set();
+const SAVE_NAME = g => ({1: "Calibration", 2: "Actuation & rapid trigger", 3: "The keyboard's own lighting", 4: "Key map", 5: "Advanced keys", 6: "Macros", 7: "Analog axes", 0: "Device settings"})[g] || "Settings";
+async function saveGroup(group) {
+  if (!AE.t || !AE.t.connected) throw new Error("The AE64 Pro is not connected.");
+  let err = null;
+  for (let i = 0; i < 3; i++) { try { await AE.t.save(group); AE.unsaved.delete(group); return; } catch (e) { err = e; await wait(250); } }
+  throw err;
+}
+const later = (group, ms = 500) => {
+  AE.unsaved.add(group); try { savePending(); } catch (e) {}
+  clearTimeout(saveT[group]);
+  saveT[group] = setTimeout(() => saveGroup(group).then(() => { try { savePending(); } catch (e) {} },
+    e => { try { savePending(); msg("smsg", `${SAVE_NAME(group)} isn't saved yet (${e.message}). Press Save to keyboard.`, "warn"); } catch (x) {} }), ms);
+};
 
 /* ---------- connect ---------- */
 async function inspect(device) {
@@ -3248,8 +3263,17 @@ function olChanged() {
     catch (e) { say("olmsg", e.message, "bad"); }
   }, 250);
 }
-AE.pendingCount = () => AE.olDirty ? 1 : 0;
-AE.saveExtra = async () => { if (!AE.olDirty) return []; await setOwnLight(); return AE.olDirty ? [] : ["The keyboard's own lighting"]; };
+AE.pendingCount = () => (AE.olDirty ? 1 : 0) + AE.unsaved.size;
+AE.pendingNames = () => [...(AE.olDirty ? ["The keyboard's own lighting"] : []), ...[...AE.unsaved].map(SAVE_NAME)];
+AE.saveAll = () => saveGroup(0);
+// the top Save button: everything the AE64 holds itself, written now (not only what Intent knows about)
+AE.saveExtra = async () => {
+  const done = [];
+  for (const g of Object.keys(saveT)) clearTimeout(saveT[g]);
+  if (AE.olDirty) { await setOwnLight(); if (AE.olDirty) throw new Error("The keyboard's own lighting didn't save."); done.push("The keyboard's own lighting"); }
+  for (const g of [...AE.unsaved]) { await saveGroup(g); done.push(SAVE_NAME(g)); }
+  return done;
+};
 async function setOwnLight() {
   try {
     // colour slot 0 is the rainbow; a picked colour goes into slot 1 and selects it
@@ -3976,7 +4000,7 @@ function savePending() {                         // the button shows how many ch
   if (!cfg || !savedCfg) return;
   readCfgInputs();
   const ch = cfgChanges(savedCfg, cfg), b = $("save");
-  if (XON() && X().pendingCount && X().pendingCount()) ch.push("The keyboard's own lighting");
+  if (XON() && X().pendingCount && X().pendingCount()) ch.push(...(X().pendingNames ? X().pendingNames() : ["The keyboard's own lighting"]));
   b.textContent = ch.length ? `Save to keyboard (${ch.length})` : "Save to keyboard";
   b.title = ch.length ? "Not saved yet:\n" + ch.join("\n") : "Everything is saved on the keyboard.";
 }
@@ -3993,6 +4017,7 @@ $("save").onclick = async () => {
     // a keyboard can have settings of its own outside Intent's (the AE64's own lighting): saved here too
     if (XON() && X().saveExtra) ch.push(...await X().saveExtra());
     await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
+    if (XON() && X().saveAll) await X().saveAll();          // and everything else the keyboard holds, in one go
     if (r[5] === 0) {
       savedCfg = JSON.parse(JSON.stringify(cfg));
       msg("smsg", ch.length ? `Saved ${ch.length} change${ch.length > 1 ? "s" : ""} on the keyboard.` : "Saved on the keyboard.", "good");
