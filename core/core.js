@@ -74,9 +74,23 @@ module.exports = function start(ctx) {
   const vnum = v => String(v || "0").split(".").map(Number);
   const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   const sha = buf => crypto.createHash("sha256").update(buf).digest("hex");
+  // GitHub's raw files are cached for up to 5 minutes, so right after a release the app could see the old list (no
+  // update yet) or get an old file for a new checksum ("arrived damaged"). Each check asks GitHub for the newest
+  // commit and reads every file of that exact commit, which is never stale. (The API allows 60 asks an hour; when
+  // it refuses, the branch is used as before.)
+  const DEFAULT_SOURCE = !process.env.MG75_UPDATE_SOURCE;
+  let pinned = null;
+  async function pin() {
+    pinned = null; if (!DEFAULT_SOURCE) return;
+    try {
+      const r = await net.fetch("https://api.github.com/repos/aw4no/intent/commits/main", {cache: "no-store", headers: {Accept: "application/vnd.github.sha", "User-Agent": "Intent"}});
+      const t = r.ok ? (await r.text()).trim() : ""; if (/^[0-9a-f]{40}$/.test(t)) pinned = t;
+    } catch (e) {}
+  }
+  const srcBase = () => pinned ? `https://raw.githubusercontent.com/aw4no/intent/${pinned}/` : SOURCE;
   async function get(rel, onBytes) {
     let r;
-    try { r = await net.fetch(SOURCE + rel + "?t=" + Date.now(), {cache: "no-store"}); }
+    try { r = await net.fetch(srcBase() + rel + "?t=" + Date.now(), {cache: "no-store"}); }
     catch (e) { throw new Error("no connection to GitHub (offline?)"); }
     if (!r.ok) throw new Error(`${rel}: HTTP ${r.status}`);
     if (!onBytes || !r.body) return Buffer.from(await r.arrayBuffer());
@@ -92,6 +106,7 @@ module.exports = function start(ctx) {
   async function doCheck() {
     state("checking");
     try {
+      await pin();
       const m = JSON.parse((await get("update.json")).toString("utf8"));
       upd.latest = m; upd.checked = Date.now();
       upd.firmware = m.firmware && m.firmware.file && m.firmware.sha256 ? {build: m.firmware.build, notes: m.firmware.notes || "", size: m.firmware.size || 0} : null;
@@ -132,7 +147,8 @@ module.exports = function start(ctx) {
     progress({kind: "app", phase: "install", p: 1, text: pageOnly ? "Installed: reloading" : "Installed: restarting Intent"});
     upd.appNew = false;
     setTimeout(() => {
-      if (pageOnly) { upd.page = m.page; upd.core = m.core; state("updated"); if (win) win.loadFile(path.join(ctx.userCoreDir, "index.html")); }
+      // only the page changed: reload it. What runs is now this version, so no "restart to finish" afterwards
+      if (pageOnly) { running.core = m.core; running.page = m.page; upd.page = m.page; upd.core = m.core; state("updated", {restart: false}); if (win) win.loadFile(path.join(ctx.userCoreDir, "index.html")); }
       else { quitting = true; app.relaunch({args: process.argv.slice(1).filter(a => a !== "--hidden" && a !== "--bundled-core").concat(["--after-update"])}); app.exit(0); }
     }, 1800);
     return {ok: true, pageOnly};
@@ -408,7 +424,9 @@ while ($true) {
     if (fs.existsSync(relogin)) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); try { fs.unlinkSync(relogin); } catch (e) {} }
     createWindow(); buildTray(); startFocusWatch();
     screen.on("display-added", buildTray); screen.on("display-removed", buildTray);
-    setTimeout(() => check(false), 15000); setInterval(() => check(false), 3 * 3600 * 1000);
+    // checks: 3 s after start, every hour, and whenever the window is opened and the last check is 10+ minutes old
+    setTimeout(() => check(false), 3000); setInterval(() => check(false), 3600 * 1000);
+    if (win) win.on("show", () => { if (Date.now() - (upd.checked || 0) > 600000) check(false); });
     if (process.env.MG75_SELFTEST) selftest();
   });
   app.on("before-quit", () => { quitting = true; if (fw) try { fw.kill(); } catch (e) {} });
@@ -437,6 +455,8 @@ while ($true) {
         await new Promise(r => setTimeout(r, 4000));
         const now = await win.webContents.executeJavaScript(`({url: location.href, marker: !!document.getElementById("selftest-marker"), studio: !!document.getElementById("lxlayers")})`);
         console.log("SELFTEST-INSTALL", JSON.stringify({ok: inst.ok, pageOnly: inst.pageOnly, error: inst.error, state: upd.state, core: upd.core, now, events: [...new Set(ev)].join(",")}));
+        const again = await check(true);                // after a page-only update: current, never "restart to finish"
+        console.log("SELFTEST-AFTER", JSON.stringify({state: again.state, restart: !!again.restart, appNew: !!again.appNew}));
       }
     } catch (e) { console.log("SELFTEST ERROR", e.message); }
     if (!process.env.MG75_SELFTEST_STAY) { quitting = true; app.exit(0); }

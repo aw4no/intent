@@ -1,19 +1,19 @@
 {
- "core": "1.1.71",
- "page": 108,
- "notes": "Intent 1.1.71: Follow my screen works again (it drew nothing: it read the screen copy's size the way a video frame gives it, and the copy is a canvas). AE64 firmware stays v0.44.",
+ "core": "1.1.72",
+ "page": 109,
+ "notes": "Intent 1.1.72: Monet palette for Follow my screen (a colour scheme picked from your screen, like Android's Material You). Updates: the app always sees a new release at once and downloads exactly that release (no more stale \"no update\" or damaged-file errors right after a release), checks 3 s after starting, every hour and when you open its window, and Update app installs and restarts or reloads by itself, with no \"restart to finish\" left over.",
  "files": {
-  "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
+  "core.js": "794f33d0b7c486651a99274e16332f853ecccba5f566b1db329c8dd11769f5e5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "9e29cedb73f05842d57a35d0e233909ea15ef11162e95a1cab6a9cb49f1dde29",
+  "index.html": "e107d4c00052363b180b73b9ab0c148c790e1e922cb5e57387debd77ad9dc2d1",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "6b81223dd700a1eb6780b5bc11faed1a8cb677ba4b6b71ee0469e23aabab7ca8"
+  "version.json": "fb2052bdf309be8169e8f1266d8443804792d5387542da912a8e8bee68a33216"
  },
  "sizes": {
-  "core.js": 33443,
+  "core.js": 35059,
   "preload.js": 838,
-  "index.html": 1065956,
+  "index.html": 1069844,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

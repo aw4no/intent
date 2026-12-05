@@ -6943,7 +6943,7 @@ const LX_TYPES = {
       ["count", "Last second of a cooldown: blink", "check"]],
     def: {row: "1", hpcol: "#3ee06a", low: 30, pulse: true, ecol: "elem", fixcol: "#ffd27a", count: true},
     draw(g, L, t) { lxDrawGenshin(g, L, t); }},
-  screen: {name: "Screen colours", props: [["connect", "", "button", "Choose screen"], ["mode", "Style", "select", [["mirror", "Mirror the screen"], ["ambient", "Average colour (ambient)"], ["edges", "Edges (ambilight)"]]],
+  screen: {name: "Screen colours", props: [["connect", "", "button", "Choose screen"], ["mode", "Style", "select", [["mirror", "Mirror the screen"], ["ambient", "Average colour (ambient)"], ["edges", "Edges (ambilight)"], ["monet", "Monet palette (a colour scheme picked from the screen)"]]],
       ["sat", "Colour boost", "range", 0.5, 2.5, 0.05]], def: {mode: "mirror", sat: 1.3},
     draw(g, L) { lxDrawScreen(g, L); }},
 };
@@ -7895,6 +7895,7 @@ function lxDrawScreen(g, L) {
   const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return;          // f is the screen copy (a canvas): width/height
   try {
     if (L.mode === "ambient") { lxSG.drawImage(f, 0, 0, 1, 1); const d = lxSG.getImageData(0, 0, 1, 1).data, c = lxBoost([d[0], d[1], d[2]], L.sat); g.fillStyle = `rgb(${c.join(",")})`; g.fillRect(0, 0, LX.W, LX.H); return; }
+    if (L.mode === "monet") { lxMonet(g, L, f); return; }
     if (L.mode === "edges") {                    // each key: the screen colour along the nearest edge (top rows = top edge, ...)
       lxSG.drawImage(f, 0, 0, 32, 12); const d = lxSG.getImageData(0, 0, 32, 12).data;
       for (let y = 0; y < 6; y++) for (let x = 0; x < 16; x++) { const sx = x * 2, sy = y < 3 ? 0 : 11, o = (sy * 32 + sx) * 4, edge = x === 0 ? (y * 2 * 32) * 4 : x === 15 ? (y * 2 * 32 + 31) * 4 : o;
@@ -7990,6 +7991,46 @@ async function lxAutoCapture() {
   } finally { lxCapBusy = false; }
 }
 window.lxRecapture = () => { if (LX.cap) LX.cap.stop(); if (LX.audio) { LX.audio.stream.getTracks().forEach(t => t.stop()); try { LX.audio.ac.close(); } catch (e) {} LX.audio = null; } lxCapNext = 0; lxAutoCapture(); };
+// ---- Monet palette (like Android's Material You): the screen's dominant colourful hue becomes a seed, and the keys
+// get a tonal scheme from it: primary, a calmer secondary of the same hue and a tertiary 60 degrees round, in OKLCH
+// so the tones look evenly bright. A grey screen gives a near-neutral scheme. The seed glides to a new screen colour
+// over about a second, and the scheme drifts slowly across the board.
+function lxOklch(L, C, h) {
+  const a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  return lin.map(v => { v = Math.max(0, Math.min(1, v)); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)); });
+}
+function lxToOklch(r, g, b) {
+  const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, R = f(r), G = f(g), B = f(b);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return [L, Math.hypot(a, bb), (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360];
+}
+function lxMonet(g, L, f) {
+  const now = performance.now(), M = L._mo || (L._mo = {h: 250, c: 0.02, th: 250, tc: 0.02, at: 0, t: now});
+  if (now - M.at > 250 && L._monf !== lxFCn) {                       // read the screen 4 times a second at most
+    M.at = now; L._monf = lxFCn;
+    lxSG.drawImage(f, 0, 0, 32, 12); const d = lxSG.getImageData(0, 0, 32, 12).data, bins = new Float32Array(36), cs = new Float32Array(36), hs = new Float32Array(36);
+    let tot = 0;
+    for (let o = 0; o < d.length; o += 4) {
+      const [l, c, h] = lxToOklch(d[o], d[o + 1], d[o + 2]); if (l < 0.15 || l > 0.97 || c < 0.03) continue;
+      const w = c * (1 - Math.abs(l - 0.65)), i = Math.floor(h / 10) % 36; bins[i] += w; cs[i] += c * w; hs[i] += h * w; tot += w;
+    }
+    let best = 0; for (let i = 1; i < 36; i++) if (bins[i] + bins[(i + 35) % 36] * 0.5 + bins[(i + 1) % 36] * 0.5 > bins[best] + bins[(best + 35) % 36] * 0.5 + bins[(best + 1) % 36] * 0.5) best = i;
+    if (tot > 0.4 && bins[best] > 0) { M.th = hs[best] / bins[best]; M.tc = cs[best] / bins[best]; }
+    else M.tc = 0.02;                                              // a grey screen: a near-neutral scheme, hue kept
+  }
+  const dt = Math.min(0.2, (now - M.t) / 1000); M.t = now; const k = 1 - Math.exp(-dt / 0.7);
+  const dh = ((M.th - M.h + 540) % 360) - 180; M.h = (M.h + dh * k + 360) % 360; M.c += (M.tc - M.c) * k;
+  const cp = Math.max(0.03, Math.min(0.2, M.c * 1.5)) * (L.sat || 1.3) / 1.3, h = M.h;
+  const P = lxOklch(0.72, cp, h), S = lxOklch(0.64, cp * 0.45, h), T = lxOklch(0.72, cp * 0.85, h + 60), D = lxOklch(0.5, cp * 0.9, h);
+  const rgb = c => `rgb(${c.join(",")})`, ph = (now / 24000) % 1, gr = g.createLinearGradient(-ph * LX.W * 2, 0, (2 - ph * 2) * LX.W, 0);
+  [[0, P], [0.25, T], [0.5, S], [0.75, D], [1, P]].forEach(([o, c]) => gr.addColorStop(o, rgb(c)));
+  g.fillStyle = gr; g.fillRect(0, 0, LX.W, LX.H);
+  const v = g.createLinearGradient(0, 0, 0, LX.H); v.addColorStop(0, "rgba(255,255,255,0.10)"); v.addColorStop(1, "rgba(0,0,0,0.22)");
+  g.fillStyle = v; g.fillRect(0, 0, LX.W, LX.H);
+}
 function lxBoost(c, s) { const m = (c[0] + c[1] + c[2]) / 3; return c.map(v => lxClamp(Math.round(m + (v - m) * s), 0, 255)); }
 
 // ---- media: GIF / animated WebP / pictures / videos, decoded once into keyboard-sized frames (plays from memory:
