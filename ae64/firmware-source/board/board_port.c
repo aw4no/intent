@@ -326,29 +326,40 @@ void board_fn_load_hook(void) {
 _Static_assert(INTENT_RECORD_OFFSET>=MAIN_RGB_OFFSET+16u+MAIN_RGB_BYTES,"Intent record overlaps Main RGB");
 _Static_assert(INTENT_RECORD_OFFSET+INTENT_RECORD_BYTES<=0x2000u,"Intent record exceeds profile allocation");
 _Static_assert(!(INTENT_RECORD_OFFSET%4u)&&!(INTENT_RECORD_BYTES%4u),"Intent record word alignment");
+#define LIVE_KEY_BYTES (90u*3u)
+static uint8_t live_shadow[LIVE_KEY_BYTES+STRIP_LEDS*3u];
+static void live_shadow_fill(void) {                   /* a new stream starts from what the LEDs show now */
+    const uint8_t *m=RAM(MAIN_RGB_MATRIX);uint8_t *c=live_shadow;
+    for(unsigned i=0;i<90u;i++,c+=3,m+=4) { c[0]=m[0];c[1]=m[1];c[2]=m[2]; }
+    m=RAM(STRIP_RGB_MATRIX);
+    for(unsigned i=0;i<STRIP_LEDS;i++,c+=3,m+=4) { c[0]=m[0];c[1]=m[1];c[2]=m[2]; }
+}
 static bool live_request(const uint8_t *q,uint8_t *r,uint32_t now) {
     if(q[0]!=0x10||(q[1]!=0x50&&q[1]!=0x51)||q[4]!='L'||q[5]!='I'||q[6]!='V'||q[7]!='1')return false;
     if(q[1]==0x50) {                                   /* one 15-cell row: no reply, it would only queue up */
         unsigned row=q[2];
-        if(row<6u) {
-            uint8_t *m=RAM(MAIN_RGB_MATRIX)+row*15u*4u;const uint8_t *c=q+8;
-            for(unsigned col=0;col<15u;col++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
-            live_at=(uint16_t)now?(uint16_t)now:1u;
-        } else if(row<9u) {                            /* v0.24: rows 6..8 = the side LEDs, 15 at a time */
+        /* v0.36: rows land in a back buffer and reach the LEDs together, on the frame mark. Written straight into
+         * the colours, the keyboard's own 10 ms frame often showed half of one frame and half of the next (the app
+         * sends a frame over two or three USB polls): a moving picture tore across the rows, seen as flicker. */
+        if(!live_at)live_shadow_fill();
+        if(row<6u) copy(live_shadow+row*45u,q+8,45);
+        else if(row<9u) {                              /* v0.24: rows 6..8 = the side LEDs, 15 at a time */
             unsigned first=(row-6u)*15u,n=STRIP_LEDS-first<15u?STRIP_LEDS-first:15u;
-            uint8_t *m=RAM(STRIP_RGB_MATRIX)+first*4u;const uint8_t *c=q+8;
-            for(unsigned i=0;i<n;i++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
-            live_at=(uint16_t)now?(uint16_t)now:1u;
+            copy(live_shadow+LIVE_KEY_BYTES+first*3u,q+8,n*3u);
         } else return true;
-        /* v0.27: the app marks the last row of each frame (byte 3 bit 0); only then is the frame shown at once.
-         * v0.26 asked for a new frame on every row, up to 8 renders per frame, which kept the keyboard busy
-         * drawing and slowed everything else. Without the mark (older apps) the keyboard's own 10 ms frame
-         * shows it. Same request the Fn colours use, plus the keys' and side LEDs' own animation deadlines. */
-        if(q[3]&1u) { store32(0x8d260,0);store32(0x8d264,0);store32(0x8d268,0); }
+        live_at=(uint16_t)now?(uint16_t)now:1u;
+        /* v0.27: the app marks the last row of each frame (byte 3 bit 0); the whole frame is shown at once */
+        if(q[3]&1u) {
+            uint8_t *m=RAM(MAIN_RGB_MATRIX);const uint8_t *c=live_shadow;
+            for(unsigned i=0;i<90u;i++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
+            m=RAM(STRIP_RGB_MATRIX);
+            for(unsigned i=0;i<STRIP_LEDS;i++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
+            store32(0x8d260,0);store32(0x8d264,0);store32(0x8d268,0);
+        }
         return true;
     }
     if(q[2]==1u)live_stop();                           /* 10 51 01: the app stopped, give the LEDs back now */
-    clear(r,64);copy(r,q,8);r[8]=0;r[9]=5;r[10]=live_at!=0;             /* 10 51: version 5 (stop + egg + side LEDs + frame mark), live */
+    clear(r,64);copy(r,q,8);r[8]=0;r[9]=6;r[10]=live_at!=0;             /* 10 51: version 6 (stop + egg + side LEDs + frame mark + whole frames), live */
     put16(r+12,(uint16_t)LIVE_TIMEOUT_MS);
     return true;
 }
@@ -1115,7 +1126,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,35,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,36,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

@@ -29,7 +29,7 @@ def main():
     e,sections,symbols=m.elf_read(out/'ae64-xinput-experimental.elf')
     check(struct.unpack_from('<I',e,36)[0]&6==0,'Hard-float ABI mismatch')
     for section in sections:
-        if section['type']==8 and section['bytes']:check(0x8a860<=section['address']<section['address']+section['bytes']<=0x8b960,'State outside heap reservation')
+        if section['type']==8 and section['bytes']:check(0x8a660<=section['address']<section['address']+section['bytes']<=0x8b960,'State outside heap reservation')
         if section['flags']&2 and section['type']!=8 and section['bytes']:
             off=section['address']-m.BASE;check(payload[off:off+section['bytes']]==e[section['offset']:section['offset']+section['bytes']],'ELF/image section mismatch')
     def decode_jal(at):
@@ -66,7 +66,7 @@ def main():
         if half&3==3:check(decode_jal(at+4)==(cont,0),'Trampoline continuation '+name)
         else:raise ValueError('Unexpected compressed trampoline; update audit decoder')
     check(payload[0x10670:0x10674]==bytes.fromhex('37850800') and payload[0x10678:0x1067c]==bytes.fromhex('13054596'),'Heap begin instructions moved')
-    check(payload[0x1066c:0x10670]+payload[0x10674:0x10678]==m.lui_addi(11,0x8a860),'Heap end reservation')
+    check(payload[0x1066c:0x10670]+payload[0x10674:0x10678]==m.lui_addi(11,0x8a660),'Heap end reservation')
     check(payload[0x1be98:0x1bff8]==stock[0x1ce98:0x1cff8],'Copied native flash helper changed')
     check(symbols['stock_tick']['address']==0x80033b92,'Hardware millisecond accessor')
     check(payload[0x12b92:0x12b9c]==bytes.fromhex('b7d7080003a5472f8280'),'Millisecond reads GPTMR counter')
