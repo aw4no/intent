@@ -1,19 +1,19 @@
 {
- "core": "1.1.70",
- "page": 107,
- "notes": "Intent 1.1.70 + AE64 firmware v0.44: the AE64 shows the studio or its own lighting, never both. With the studio on, its own effect is off everywhere: keys, the unstreamed top row, and the side lights (the studio's edges with Follow the studio, otherwise dark). Changing the own lighting while the studio runs no longer takes over the keys. The panel says which one is showing.",
+ "core": "1.1.71",
+ "page": 108,
+ "notes": "Intent 1.1.71: Follow my screen works again (it drew nothing: it read the screen copy's size the way a video frame gives it, and the copy is a canvas). AE64 firmware stays v0.44.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "5e3f4c8fed0fd183de4dae608396fa4eb5eb8fa02334b535dabb20479f45f533",
+  "index.html": "9e29cedb73f05842d57a35d0e233909ea15ef11162e95a1cab6a9cb49f1dde29",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "a0b69981724ec96faa63f7b22a395c7060ef2f699e05876d369e3ec9afe799dc"
+  "version.json": "6b81223dd700a1eb6780b5bc11faed1a8cb677ba4b6b71ee0469e23aabab7ca8"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1065982,
+  "index.html": 1065956,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

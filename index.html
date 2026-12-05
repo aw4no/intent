@@ -7892,7 +7892,7 @@ const lxMir = document.createElement("canvas"); lxMir.width = LX.W; lxMir.height
 const lxSG = lxSmall.getContext("2d", {willReadFrequently: true});
 function lxDrawScreen(g, L) {
   const f = lxSrc(); L._wait = f ? null : "screen"; if (!f) return;
-  const fw = f.displayWidth || f.videoWidth || f.codedWidth, fh = f.displayHeight || f.videoHeight || f.codedHeight; if (!fw || !fh) return;
+  const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return;          // f is the screen copy (a canvas): width/height
   try {
     if (L.mode === "ambient") { lxSG.drawImage(f, 0, 0, 1, 1); const d = lxSG.getImageData(0, 0, 1, 1).data, c = lxBoost([d[0], d[1], d[2]], L.sat); g.fillStyle = `rgb(${c.join(",")})`; g.fillRect(0, 0, LX.W, LX.H); return; }
     if (L.mode === "edges") {                    // each key: the screen colour along the nearest edge (top rows = top edge, ...)
