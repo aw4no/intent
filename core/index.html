@@ -1143,11 +1143,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
   <div data-only="ae64" class="panel">
     <div class="row"><div><h3>Side lights</h3><p class="lede" style="margin:0">The 38 LEDs round the edge of the AE64 Pro. With the studio on, they follow the edges of its picture.</p></div>
       <input type="checkbox" class="switch" id="aesdlive" aria-label="Studio on the side lights"></div>
-    <div class="cols" style="margin-top:10px">
-      <label class="label">LED 1 is at the <select id="aesdstart" style="width:100%"><option value="0">top left</option><option value="1">top right</option><option value="2">bottom right</option><option value="3">bottom left</option></select></label>
-      <label class="label">and they run <select id="aesddir" style="width:100%"><option value="1">clockwise</option><option value="-1">anticlockwise</option></select></label>
-    </div>
-    <div class="btns"><button class="ghost small" id="aesdfind" type="button">Find LED 1</button></div>
+    <div class="btns"><button class="ghost small" id="aesdfind" type="button">Walk round the LEDs</button></div>
     <p class="msg" id="aesdmsg"></p>
   </div>
   <div data-only="ae64" class="panel">
@@ -1170,14 +1166,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div class="slider"><div class="row"><span>Brightness</span><b id="aesdbrightv"></b></div><input type="range" id="aesdbright" min="0" max="100" step="1"></div>
       <div class="slider"><div class="row"><span>Speed</span><b id="aesdspeedv"></b></div><input type="range" id="aesdspeed" min="0" max="100" step="1"></div>
     </div>
-    <div class="btns"><button class="small" id="aeolsave" type="button">Save to keyboard</button></div>
-    <p class="msg" id="aeolmsg"></p>
-  </div><option value="0">Effect 1</option><option value="1">Effect 2</option><option value="2">Effect 3</option><option value="3">Effect 4</option><option value="4">Effect 5</option><option value="5">Effect 6</option><option value="6">Effect 7</option><option value="7">Effect 8</option><option value="8">Effect 9</option><option value="9">Effect 10</option><option value="10">Effect 11</option><option value="11">Effect 12</option><option value="12">Effect 13</option><option value="13">Effect 14</option><option value="14">Effect 15</option><option value="15">Effect 16</option><option value="16">Effect 17</option><option value="17">Effect 18</option><option value="18">Effect 19</option><option value="19">Effect 20</option></select></label>
-      <div class="slider"><div class="row"><span>Brightness</span></div><input type="range" id="aeolbright" min="0" max="4" step="1"></div>
-      <div class="slider"><div class="row"><span>Speed</span></div><input type="range" id="aeolspeed" min="0" max="4" step="1"></div>
-      <label class="label">Colour <input type="color" id="aeolcolor" value="#ffffff"></label>
-    </div>
-    <div class="btns"><button class="small" id="aeolsave" type="button">Save to keyboard</button></div>
+    <div class="btns"><button class="small" id="aeolsave" type="button">Save to keyboard</button><button class="ghost small" id="aeledtest" type="button">Check the LEDs</button></div>
     <p class="msg" id="aeolmsg"></p>
   </div>
 <!--/AE64--></section>
@@ -2553,11 +2542,17 @@ function logPress(last) {
 const SIDE_N = 38;
 AE.sideCfg = (() => { try { return Object.assign({on: true, start: 3, dir: 1}, JSON.parse(localStorage.getItem("ae64-side") || "{}")); } catch (e) { return {on: true, start: 3, dir: 1}; } })();
 const sideSave = () => { try { localStorage.setItem("ae64-side", JSON.stringify(AE.sideCfg)); } catch (e) {} };
-function sidePos(i, W = 15, H = 5) {             // board units; corners 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left
-  const P = 2 * (W + H), C = [0, W, W + H, 2 * W + H], s0 = C[AE.sideCfg.start % 4];
-  let s = ((s0 + AE.sideCfg.dir * (i + 0.5) / SIDE_N * P) % P + P) % P;
-  if (s < W) return [s, 0]; s -= W; if (s < H) return [W, s]; s -= H; if (s < W) return [W - s, H]; s -= W; return [0, H - s];
-}
+// where each side LED sits (board units, keys 0..15 x 0..5), as the keyboard numbers them: 0 and 1 at the right end
+// of the top edge, 2-6 down the right side, 7-20 along the bottom right to left, 21-26 up the left, 27-37 along the top
+const SIDE_XY = (() => {
+  const P = new Array(SIDE_N), top = [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 0, 1];
+  top.forEach((n, k) => { P[n] = [(k + 0.5) * 15 / top.length, 0]; });
+  for (let k = 0; k < 5; k++) P[2 + k] = [15, k + 0.5];                       // right, top to bottom
+  for (let k = 0; k < 14; k++) P[7 + k] = [15 - (k + 0.5) * 15 / 14, 5];      // bottom, right to left
+  for (let k = 0; k < 6; k++) P[21 + k] = [0, 5 - (k + 0.5) * 5 / 6];         // left, bottom to top
+  return P;
+})();
+const sidePos = i => SIDE_XY[i];
 AE.sample = function (d, k) {
   if (!AE.on) return;
   { const U = LX.U, gamma = LX.gamma, T = AE.sideTest;
@@ -2937,13 +2932,36 @@ async function setOwnLight() {
     say("olmsg", "Saved on the keyboard. It shows whenever the studio isn't sending.", "good");
   } catch (e) { say("olmsg", e.message, "bad"); }
 }
+// "Check the LEDs": what the keyboard reports about its lighting, then every LED white for two seconds through the
+// app's live path (keys and side LEDs), then back. The summary can be copied into a bug report.
+async function ledCheck() {
+  const out = [], line = t => { out.push(t); say("olmsg", out.join(" · "), "warn"); };
+  try {
+    line(`firmware ${AE.info && AE.info.customFirmware ? "Intent " + AE.info.customFirmware : "stock"}`);
+    let lv = 0; try { const r = await AE.t.ask([0x10, 0x51, 0, 0, 0x4c, 0x49, 0x56, 0x31], {timeout: 600}); lv = r[8] === 0 ? r[9] : 0; } catch (e) {}
+    line(lv ? `live lighting v${lv}` : "no live lighting (needs Intent firmware)");
+    const b = await AE.t.lightBase(0), sb = await AE.t.lightBase(1);
+    line(`keys: LEDs ${["off", "south", "north", "both"][b.open & 3] || b.open}, effect ${b.mode + 1}, brightness ${b.bright} %`);
+    line(`side: ${sb.open ? "on" : "off"}, effect ${sb.mode + 1}, brightness ${sb.bright} %`);
+    if (!lv) return;
+    const was = LX.on; LX.on = false; AE.stop(); await wait(100);
+    const white = new Uint8Array(45).fill(200);
+    for (let k = 0; k < 15; k++) {                    // ~1.5 s: the keyboard drops live frames after a second of silence
+      for (let row = 1; row <= (lv >= 3 ? 8 : 5); row++) { const f = new Uint8Array(53); f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(white, 8); await AE.t.post(f); }
+      await wait(100);
+    }
+    await AE.t.ask([0x10, 0x51, 1, 0, 0x4c, 0x49, 0x56, 0x31], {timeout: 600}).catch(() => {});
+    LX.on = was;
+    line("sent every LED white for 1.5 s: did the keys" + (lv >= 3 ? " and the side lights" : "") + " light up?");
+  } catch (e) { line("failed: " + e.message); }
+}
 // find where the side LEDs start: one LED at a time walks round; match the ring on the preview
 async function sideFind() {
-  if (AE.sideTest) { AE.sideTest = null; g("sdfind").textContent = "Find LED 1"; return; }
+  if (AE.sideTest) { AE.sideTest = null; g("sdfind").textContent = "Walk round the LEDs"; return; }
   if (AE.live < 3) return say("sdmsg", "Lighting the side LEDs from the app needs Intent v0.25 on the keyboard (App & Updates).", "warn");
   if (!LX.on) return say("sdmsg", "Turn the Lighting studio on first (above).", "warn");
   AE.sideTest = {i: 0}; g("sdfind").textContent = "Stop";
-  say("sdmsg", "One red LED walks round the keyboard. If the ring on the preview isn't on the same spot, change where LED 1 is and which way they run.", "warn");
+  say("sdmsg", "One red LED walks round the keyboard. The ring on the preview follows it.", "warn");
   while (AE.sideTest) { await wait(450); if (AE.sideTest) AE.sideTest.i = (AE.sideTest.i + 1) % SIDE_N; }
 }
 /* ---------- firmware: Intent for the AE64 Pro, built into this page (MIT flasher) ---------- */
@@ -3035,9 +3053,8 @@ function wire() {
   g("olsave").onclick = () => exclusive(setOwnLight, [g("olsave")]);
   for (const id of ["olbright", "olspeed", "sdbright", "sdspeed"]) g(id).oninput = olLabels;
   g("sdlive").checked = AE.sideCfg.on; g("sdlive").onchange = () => { AE.sideCfg.on = g("sdlive").checked; sideSave(); };
-  g("sdstart").value = AE.sideCfg.start; g("sdstart").onchange = () => { AE.sideCfg.start = +g("sdstart").value; sideSave(); };
-  g("sddir").value = AE.sideCfg.dir; g("sddir").onchange = () => { AE.sideCfg.dir = +g("sddir").value; sideSave(); };
   g("sdfind").onclick = sideFind;
+  g("ledtest").onclick = () => exclusive(ledCheck, [g("ledtest")]);
   g("glow").checked = AE.glowOn = (localStorage.getItem("ae64-glow") ?? "1") === "1";
   g("glow").onchange = () => { AE.glowOn = g("glow").checked; try { localStorage.setItem("ae64-glow", AE.glowOn ? "1" : "0"); } catch (e) {} };
   // macros and AE64 functions in the remap list (shown only with an AE64)
