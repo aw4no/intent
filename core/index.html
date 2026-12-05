@@ -299,6 +299,8 @@ body:not(.live) .stagebar{display:none}
 .lxf{display:flex;flex-direction:column;gap:5px;font-size:13px}
 .lxf.wide{grid-column:1/-1}
 .upgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+/* another keyboard: its firmware card sits next to the app's (the MG75's own card hides) */
+.upwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}.upwrap > .upcard{margin:0}
 .upcard{position:relative;border:1px solid var(--line2);background:linear-gradient(180deg,#0d0d0f,#070708);padding:18px 18px 14px 78px;min-height:150px}
 .upcard.hot{border-color:var(--on);box-shadow:var(--glow)}
 .upcard .upic{position:absolute;left:18px;top:18px;width:42px;height:42px;display:grid;place-items:center;border:1.5px solid var(--line2);font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--dim)}
@@ -1330,10 +1332,13 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
 </section>
 
-<section class="tab hide" data-tab="app"><!--AE64:panel-->
-  <div data-only="ae64" class="panel wide" id="aepFw">
-    <h3>AE64 Pro firmware</h3>
-    <div class="label" id="aefwnow">—</div>
+<section class="tab hide" data-tab="app">
+  <div class="panel wide" id="pApp">
+    <h3>The Intent app and updates</h3>
+    <div class="upwrap"><div id="upbody"></div><!--AE64:panel-->
+  <div data-only="ae64" class="upcard" id="aepFw"><div class="upic">FW</div>
+    <div class="uphead"><b>AE64 Pro firmware</b></div>
+    <div class="upstate" id="aefwnow">—</div>
     <div id="aefwneed" class="hide">
       <p class="lede" style="margin-top:10px">Intent v0.25 for the AE64 Pro: Intent Trigger (judged just past your actuation point, with the speed finder), side lights from the studio and Intent on lift, live lighting from the studio, the aw4no billboard. It is built on tuk3kCS's experimental AE64 firmware (native Xbox controller, Fn lighting) and keeps everything else. Settings stay.</p>
       <p class="msg warn">Experimental: it passes every test on the computer, but has not run on a real AE64 Pro yet. If anything goes wrong, a factory image can be put back with tuk3kCS's driver (its Firmware page).</p>
@@ -1344,10 +1349,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="msg" id="aefwmsg"></p>
     <p class="label">AE64 Pro support stands on the work of tuk3kCS: <a href="https://github.com/tuk3kCS/everglide-ae64-pro-webdriver" target="_blank" rel="noopener">everglide-ae64-pro-webdriver</a> worked out the keyboard's protocol and wrote its Xbox firmware; its flasher, gamepad and Fn-lighting modules (MIT) run inside Intent unchanged.</p>
   </div>
-<!--/AE64-->
-  <div class="panel wide" id="pApp">
-    <h3>The Intent app and updates</h3>
-    <div id="upbody"></div>
+<!--/AE64--></div>
     <p class="msg" id="upmsg"></p>
   </div>
 </section>
@@ -2112,7 +2114,7 @@ const AE = window.AE = {
   out: new Uint8Array(6 * 15 * 3), view: new Uint8Array(6 * 15 * 3), side: new Uint8Array(38 * 3), sideView: new Uint8Array(38 * 3), depth: new Uint16Array(64), intent: null, fnLayer: 2, gp: null,
   KEYS, CELLS, filters: [FILTER, BOOT], isAE: d => !!d && d.vendorId === 0x1ca6,
   id: "ae64", name: "AE64 Pro",
-  dock: {cal: ["aepCal"], test: ["pLive"], app: ["aepFw", "pApp"]},   // its own calibration and firmware beside the board                 // its own calibration beside the board
+  dock: {cal: ["aepCal"], test: ["pLive"]},                 // its own calibration beside the board                 // its own calibration beside the board
 };
 AE.match = d => AE.isAE(d) && d.collections.some(c => c.usagePage === 0xffb0);
 // which switch a key has, for the Switches animation (null = the default, Owlab Ti HE)
@@ -4829,7 +4831,7 @@ const fxEl = (tag, attrs, text) => {
 
 // ---- the dock: each tab's controls for the selected keys move next to the board
 const DOCK = {intent: ["pIntentLive"], keys: ["pAct", "pRT"], socd: ["pPair"], remap: ["pRemap"], adv: ["pAdv"],
-  xbox: ["pXmap"], light: [], switches: ["pSwApply"], cal: ["pCal"], test: ["pDoc", "pLive"], app: ["pApp"]};
+  xbox: ["pXmap"], light: [], switches: ["pSwApply"], cal: ["pCal"], test: ["pDoc", "pLive"]};
 const SWBOX = {intent: "INTENT · DRAG THE ZONES", keys: "ACTUATION · DRAG THE LINE", cal: "SENSOR · MAGNET OVER HALL CHIP", test: "LIVE · SELECTED KEY"};
 const dockHome = {};
 function dockTab(tab) {
@@ -8394,7 +8396,7 @@ function upRender() {
     el.innerHTML = `<div class="upgrid"><div class="upcard"><div class="upic">APP</div><div class="uphead"><b>Get the Intent app</b><span class="chip">Windows</span></div>
       <p>This is the web page: it can't update itself or flash the keyboard. The <b>Intent app</b> (Windows) does both with one button each, starts with Windows, and runs Auto Switch and Gaming mode with no clicks.</p>
       <div class="btns"><a class="btnlink" href="${UP_REPO}/releases/latest" target="_blank" rel="noopener">Download Intent for Windows</a><a class="btnlink ghost" href="${UP_REPO}" target="_blank" rel="noopener">Project page</a></div></div>
-      <div class="upcard mgonly"><div class="upic">FW</div><div class="uphead"><b>MG75 firmware</b><span class="chip">${dev ? "build " + (kbBuild || "< 44") : "not connected"}</span></div>
+      <div class="upcard" data-only="mg75"><div class="upic">FW</div><div class="uphead"><b>MG75 firmware</b><span class="chip">${dev ? "build " + (kbBuild || "< 44") : "not connected"}</span></div>
       <p class="label">The latest firmware updater is on the project page, under Releases.</p></div></div>`;
     return;
   }
@@ -8408,7 +8410,7 @@ function upRender() {
       <div class="upstate">${st}${u && u.checked ? `<span class="label"> · checked ${new Date(u.checked).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span>` : ""}</div>
       ${appNew ? notes : ""}
       <div class="btns">${appNew ? `<button id="upapp">Update app to ${esc(u.latest.core)}</button>` : u && u.restart ? `<button id="uprestart">Restart now</button>` : ""}<button class="ghost small" id="upcheck">Check now</button></div></div>
-    <div class="upcard mgonly${fwNew ? " hot" : ""}"><div class="upic">FW</div>
+    <div class="upcard${fwNew ? " hot" : ""}" data-only="mg75"><div class="upic">FW</div>
       <div class="uphead"><b>MG75 firmware</b><span class="chip">${dev ? "build " + (kbBuild || "< 44") : "–"}</span></div>
       <div class="upstate">${fwState}</div>
       ${fwNew && fw.notes ? `<div class="upnotes">${esc(fw.notes)}</div>` : ""}
