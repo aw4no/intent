@@ -105,15 +105,18 @@ static void intent_gates_own_presses(void) {
         scan(2);for(t=0;t<=600;t+=10){set(k,t);scan(1);}       /* slow, never deep */
         own_press(k,u);scan(1);set(k,0);scan(1);own_release(k,u);
         CHECK(!held(u)&&ledger_count()==0);                    /* dropped, nothing stuck */
-        /* v0.30: a quick jiggle let go before it was judged is a tap: one press and one release, at once */
+        /* v0.31: a quick jiggle let go before it was judged is a tap: pressed now, released ~1.25 ms later */
         taps=0;press_model=count_press;
         set(k,0);scan(3);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);CHECK(!held(u)&&taps==0);
-        set(k,0);own_release(k,u);CHECK(taps==1&&!held(u)&&ledger_count()==0);
+        set(k,0);own_release(k,u);CHECK(taps==1&&held(u));
         { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==7); }
-        own_release(k,u);CHECK(taps==1&&ledger_count()==0);              /* the release called again: nothing more */
-        /* re-pressed from the top right after the tap and held: judged and fired once, released once */
-        scan(1);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);own_press(k,u);
-        for(unsigned t2=300;t2<=1000;t2+=100){set(k,t2);scan(1);}CHECK(held(u));
+        own_release(k,u);CHECK(taps==1&&ledger_count()==1);              /* the release called again: nothing more */
+        scan(1);CHECK(held(u));scan(1);CHECK(!held(u)&&ledger_count()==0);
+        /* tapped, then pressed again before the tap's release: released first, then judged as a new press */
+        set(k,0);scan(3);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);set(k,0);own_release(k,u);CHECK(held(u)&&taps==2);
+        set(k,150);own_press(k,u);CHECK(!held(u)&&ledger_count()==0);       /* tap let go, new press judged */
+        own_press(k,u);
+        for(unsigned t2=300;t2<=1000;t2+=100){set(k,t2);scan(1);}CHECK(held(u)&&taps==3&&ledger_count()==1);
         set(k,0);scan(1);own_release(k,u);scan(3);CHECK(!held(u)&&ledger_count()==0);
         press_model=ledger_append;
     }

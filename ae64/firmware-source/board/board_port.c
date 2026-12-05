@@ -572,8 +572,9 @@ void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 &&
        (keyboard_suppression()&(UINT64_C(1)<<state.key_context)))return;
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
-    /* Pressed again while its tap's release is still pending: the PC still has it down. */
-    if(state.initialized && state.key_context<64 && intent_tap_repress(&intent,state.key_context,(uint8_t)usage))return;
+    /* Pressed again while its tap's release is still pending: let the tap go first, then this press as usual. */
+    if(state.initialized && state.key_context<64 && intent_tap_flush_key(&intent,state.key_context,(uint8_t)usage))
+        stock_keyboard_release_original(usage,state.key_context+1u);
     /* Pressed again while its lift was held: the PC still has it down. */
     if(state.initialized && state.key_context<64 && intent_lift_repress(&lift,state.key_context,(uint8_t)usage))return;
     egg_feed((uint8_t)usage);
@@ -654,15 +655,14 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64) {
         int ti=intent_find(&intent,state.key_context,(uint8_t)usage);
         unsigned tap=ti>=0?intent_tap(&intent,state.key_context,(uint8_t)usage):0u;
+        if(tap==2u)return;                                    /* the same release again: its release is already pending */
         if(tap==1u) {
-            /* v0.30: a quick tap goes out as press + release in one go. Each ledger change queues its own
-             * keyboard report, so the PC sees both; nothing is left waiting, so nothing can stay stuck
-             * (v0.28/v0.29 held the release back 2 ms, and a re-press in that window could leave the key
-             * down on the PC). */
-            const struct intent_slot sl=intent.slot[ti];
-            intent_note(state.key_context,sl.last,7u,(uint16_t)sl.peak*4u,255u);
+            /* a quick tap: pressed now, released 1.25 ms later by intent_flush (v0.30 sent both at once and the
+             * PC never saw them: fast letters went missing). A new press of the key before then releases it
+             * first (board_keyboard_press_hook), so a press can never be added twice. */
+            const struct intent_slot *sl=&intent.slot[ti];
+            intent_note(state.key_context,sl->last,7u,(uint16_t)sl->peak*4u,255u);
             stock_keyboard_press_original((uint8_t)usage,state.key_context+1u);
-            stock_keyboard_release_original(usage,state.key_context+1u);
             return;
         }
     }
@@ -1075,7 +1075,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,30,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,31,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

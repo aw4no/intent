@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.30.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.31.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -10,11 +10,13 @@
 |---|---|
 | **Factory firmware** | Everglide's AE64 Pro v0.1.0.0. Not in this repository: the build takes it as input and patches it. |
 | **[tuk3kCS/everglide-ae64-pro-webdriver](https://github.com/tuk3kCS/everglide-ae64-pro-webdriver) @ `c3c600e`** | The experimental base firmware (MIT, per-file notices): native Xbox/XInput controller with analog curves, Fn-layer RGB, USB persona switching. tuk3kCS also worked out the AE64 Pro's protocol. The Intent app loads three of his MIT modules unchanged (firmware flasher, gamepad model, gamepad protocol; marked in place in `core/index.html`). Intent's own AE64 connection (`ae64-hid.js` in the page) is written for Intent from the protocol's packet layouts. |
-| **Intent (this repo)** | Intent Trigger (v0.11 to v0.18, `board/intent_trigger.h`, see `firmware-source/INTENT_TRIGGER.md`), live lighting (v0.19), the aw4no billboard (v0.20) Intent on lift (v0.21) held presses re-judged (v0.22) presses judged past the actuation point (v0.23) the speed finder's measurements (v0.24) the side LEDs from the studio (v0.25) immediate live frames (v0.26) one frame per lighting frame (v0.27) quick taps plus reliable saves (v0.28) and taps that can't stick (v0.29, v0.30). |
+| **Intent (this repo)** | Intent Trigger (v0.11 to v0.18, `board/intent_trigger.h`, see `firmware-source/INTENT_TRIGGER.md`), live lighting (v0.19), the aw4no billboard (v0.20) Intent on lift (v0.21) held presses re-judged (v0.22) presses judged past the actuation point (v0.23) the speed finder's measurements (v0.24) the side LEDs from the studio (v0.25) immediate live frames (v0.26) one frame per lighting frame (v0.27) quick taps plus reliable saves (v0.28) and taps that register and can't stick (v0.29 to v0.31). |
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.30 add
+## What v0.19 to v0.31 add
+
+- **Taps the PC sees** (v0.31). v0.30's press and release in one call went out as no change at all on real hardware (fast letters and Space went missing). A tap is pressed at once and released 1.25 ms later (longer than a 1000 Hz report); a new press of the key before then releases the tap first and is then handled like any press, so one press always pairs with one release.
 
 - **Taps that can't stick** (v0.30). v0.28/v0.29 held a tap's release back 2 ms; a re-press from the top in that window opened a new judged press whose own press added a second hold, and the key stayed down on the PC (seen on real hardware as O repeating by itself). A tap now goes out as press and release in the same call (each ledger change queues its own report), and nothing is kept, so nothing can be left held. Tests: a tap, a repeated release, and a re-press held right after.
 

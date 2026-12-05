@@ -53,7 +53,7 @@ struct intent_slot { uint8_t key, usage, flags, t0, tl, tq, tf, tm; uint16_t ref
 #define INTENT_TOPS 6u                  /* keys tracked from the moment they leave the top */
 #define INTENT_SLOT_TAP 4u              /* v0.28: let go quickly before it was judged: sent as a tap, release pending */
 #define INTENT_TAP_Q 160u               /* a press let go within 40 ms of its actuation point is a tap ... */
-#define INTENT_TAP_HOLD_Q 8u            /* ... held 2 ms on the PC, so it can't fall between two USB reports */
+#define INTENT_TAP_HOLD_Q 5u            /* ... held 1.25 ms on the PC: longer than a USB report at 1000 Hz */
 
 struct intent_state {
     uint64_t key_mask;      /* keys the gate applies to */
@@ -254,12 +254,13 @@ static inline unsigned intent_tap(struct intent_state *s,unsigned key,uint8_t us
     }
     bool fast=(uint32_t)sl->peak*8u>=s->speed;
     if(!quick&&!fast)return 0;
-    sl->key=INTENT_NONE;                                /* v0.30: nothing is kept: the caller presses and releases at once */
+    sl->flags|=INTENT_SLOT_TAP;sl->tq=s->clock;
     return 1;
 }
-/* The tap's key pressed again before its release went out: the PC still holds it, so the press is
- * swallowed and the pending release cancelled (the next native release lets it go). true = swallow. */
-static inline bool intent_tap_repress(struct intent_state *s,unsigned key,uint8_t usage) {
+/* v0.31: the tap's key pressed again before its release went out: the caller releases it first, then the
+ * new press is handled like any other (one press, one release each: nothing can be left held). true = it
+ * had a pending release (now cleared). */
+static inline bool intent_tap_flush_key(struct intent_state *s,unsigned key,uint8_t usage) {
     int i=intent_find(s,key,usage);
     if(i<0||!(s->slot[i].flags&INTENT_SLOT_TAP))return false;
     s->slot[i].key=INTENT_NONE;return true;
