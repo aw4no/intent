@@ -1,19 +1,19 @@
 {
- "core": "1.1.67",
- "page": 104,
- "notes": "Intent 1.1.67 + AE64 firmware v0.42: the press glow starts at 0.3 mm, so keys that read a little deep untouched no longer wash the studio in white; readings over 6 mm are ignored. Lighting tab: the keys' and side lights' own lighting are one panel with Keys / Side lights / Fine-tuning.",
+ "core": "1.1.68",
+ "page": 105,
+ "notes": "Intent 1.1.68 + AE64 firmware v0.43: while the studio is on, the keys show exactly its picture: the keyboard's own effect and brightness no longer show through or mix in.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "7fa27a4a63c810f57960437e159e4279cc717d263050741c7330e1933561cc95",
+  "index.html": "bed2758d355d0ba5d113ee4433faa67a7a0ab63a4946a48b9d9354a6364e557f",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "3baac08a51989ac415f1bdbd301094c79d4c89abea45f4f5393ad91eb0e648b6"
+  "version.json": "9a8964c72bcbdadbda0cdc673440fd2d4f98e93f968072746a037d0154ee0523"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1063349,
+  "index.html": 1063460,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

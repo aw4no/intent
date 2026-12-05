@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.42.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.43.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.42 add
+## What v0.19 to v0.43 add
+
+- **The studio wins over the keyboard's own effect** (v0.43). Live rows are overrides in the Main RGB matrix, but the user saw the keyboard's own lighting interfere with the studio. While streaming, `live_draw()` now writes the matrix's rows 1..5 straight into the rendered frame (0x8d084, 0xFFRRGGBB) in the render hook, after the keyboard's effect and before the Fn colours, the billboard and the press glow. Row 0 (not streamed) stays the keyboard's own. Test: the fixture's effect (5a) is replaced by the streamed frame on every streamed cell.
 
 - **Glow ignores keys at rest** (v0.42). In Gaming mode the user saw the studio turn to shades of white: keys that read a few tenths of a millimetre untouched (the app's key check flags anything over 0.15 mm) each mixed in some white. The glow now starts at 0.3 mm (0.3 to 2.5 mm = none to 85 %), and a reading over 6 mm (not a reading; the app drops those too) draws nothing. Tests: 0.25 mm and 6.001 mm draw nothing.
 

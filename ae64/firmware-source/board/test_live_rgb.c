@@ -22,6 +22,10 @@ int main(void) {
     for(unsigned row=0;row<6;row++)for(unsigned col=0;col<15;col++){
         const uint8_t *m=ram+0x8cf1c+(row*15+col)*4;CHECK(m[0]==10&&m[1]==20&&m[2]==30+row&&m[3]==0xff);
     }
+    /* v0.43: streaming, the rendered frame is the studio's whatever the keyboard's own effect drew (the fixture: 5a) */
+    board_fn_render_hook();
+    for(unsigned row=1;row<6;row++)for(unsigned col=0;col<15;col++)CHECK(word32(0x8d084+(row*15+col)*4)==(0xff000000u|(uint32_t)(30+row)<<16|20u<<8|10u));
+    CHECK(word32(0x8d084)==0x5a5a5a5au);                               /* row 0 isn't streamed: the keyboard's own */
     uint8_t after=ram[0x8cf1c+MAIN_RGB_BYTES];live_row(12,1,2,3);CHECK(ram[0x8cf1c+MAIN_RGB_BYTES]==after);   /* bad row: ignored */
     uint8_t *q=ram+0x8115c;memset(q,0,64);q[0]=0x10;q[1]=0x51;memcpy(q+4,"LIV1",4);board_dispatch_hook();
     CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==7&&last_reply[10]==1);

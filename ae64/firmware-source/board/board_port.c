@@ -519,8 +519,16 @@ static void egg_draw(void) {
     }
 }
 static void glow_draw(void);
+/* v0.43: while the app streams, its frame is what the keys show, whatever the keyboard's own effect is. The live
+ * rows sit in the Main RGB matrix as overrides, but some of the keyboard's own effects (and its own brightness)
+ * still showed through them; the studio's colours are now written straight into the rendered frame, rows 1..5,
+ * after the keyboard's effect and before the Fn colours, the billboard and the press glow. */
+static void live_draw(void) {
+    if(!live_at)return;
+    for(unsigned n=15;n<90;n++)store32(0x8d084u+n*4u,load32(MAIN_RGB_MATRIX+n*4u)|UINT32_C(0xff000000));
+}
 void board_fn_render_hook(void) {
-    stock_fn_render();fn_ensure_current();
+    stock_fn_render();live_draw();fn_ensure_current();
     uint8_t layer=load8(0x82b9d);
     if(!fn_colors.loaded||!(load32(STOCK_FLAGS)&0x20u)||layer<1||layer>3||
        !(fn_colors.data[FN_STORAGE_COLORS]&(1u<<(layer-1u)))) { egg_draw();glow_draw();return; }
@@ -1193,7 +1201,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,42,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,43,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }
