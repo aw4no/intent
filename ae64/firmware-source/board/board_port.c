@@ -653,7 +653,9 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
     uint16_t dropped_peak=0,dropped_at=0;
     if(state.initialized && state.key_context<64) {
         int ti=intent_find(&intent,state.key_context,(uint8_t)usage);
-        if(ti>=0 && intent_tap(&intent,state.key_context,(uint8_t)usage)) {
+        unsigned tap=ti>=0?intent_tap(&intent,state.key_context,(uint8_t)usage):0u;
+        if(tap==2u)return;                                    /* the same release again: the tap is already out */
+        if(tap) {
             const struct intent_slot *sl=&intent.slot[ti];
             intent_note(state.key_context,sl->last,7u,(uint16_t)sl->peak*4u,255u);   /* v0.28: a quick tap, sent */
             stock_keyboard_press_original((uint8_t)usage,state.key_context+1u);
@@ -1069,7 +1071,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,28,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,29,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

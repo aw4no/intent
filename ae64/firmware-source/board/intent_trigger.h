@@ -239,11 +239,13 @@ static inline bool intent_release(struct intent_state *s,unsigned key,uint8_t us
  * (let go within INTENT_TAP_Q of the actuation point, or already moving at half the speed line) is a real
  * tap: the caller sends the press now and the slot keeps the release for INTENT_TAP_HOLD_Q. Only a slow creep
  * that is let go again is still dropped. true = tap. */
-static inline bool intent_tap(struct intent_state *s,unsigned key,uint8_t usage) {
+/* 0 = not a tap (drop it), 1 = a new tap (send the press now), 2 = already a tap waiting for its release
+ * (a repeated release call: send nothing, or the key would be pressed twice and one press never released). */
+static inline unsigned intent_tap(struct intent_state *s,unsigned key,uint8_t usage) {
     int i=intent_find(s,key,usage);
-    if(i<0)return false;
+    if(i<0)return 0;
     struct intent_slot *sl=&s->slot[i];
-    if(sl->flags&INTENT_SLOT_TAP)return true;
+    if(sl->flags&INTENT_SLOT_TAP)return 2;
     /* quick: down from the top and up again within 40 ms (a slow creep that is let go again takes longer) */
     bool quick=false;
     for(unsigned t=0;t<INTENT_TOPS;t++)if(s->top[t].key==key) {
@@ -251,9 +253,9 @@ static inline bool intent_tap(struct intent_state *s,unsigned key,uint8_t usage)
         quick=!(sl->flags&INTENT_SLOT_LONG)&&q<INTENT_TAP_Q&&q>=(uint8_t)(s->clock-sl->tq);
     }
     bool fast=(uint32_t)sl->peak*8u>=s->speed;
-    if(!quick&&!fast)return false;
+    if(!quick&&!fast)return 0;
     sl->flags|=INTENT_SLOT_TAP;sl->tq=s->clock;
-    return true;
+    return 1;
 }
 /* The tap's key pressed again before its release went out: the PC still holds it, so the press is
  * swallowed and the pending release cancelled (the next native release lets it go). true = swallow. */
