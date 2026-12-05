@@ -81,6 +81,10 @@ int main(void) {
       const unsigned qlit[]={2*15+1,3*15+1,4*15+2,1*15+1,2*15+0,2*15+2},qdark[]={4*15+0,5*15+1,3*15+0,3*15+2};
       for(unsigned i=0;i<sizeof qlit/sizeof *qlit;i++)CHECK((word32(0x8d084+qlit[i]*4)&0xffu)>0x80u);
       for(unsigned i=0;i<sizeof qdark/sizeof *qdark;i++)CHECK(word32(0x8d084+qdark[i]*4)==0x5a5a5a5au);
+      ram[rq+0x1a]=0;ram[rq+0x1b]=0;
+      /* a key reading 0.25 mm untouched draws nothing */
+      ram[rq+0x1a]=250;ram[rq+0x1b]=0;board_fn_render_hook();for(unsigned n=15;n<90;n++)CHECK(word32(0x8d084+n*4)==0x5a5a5a5au);
+      ram[rq+0x1a]=0x71;ram[rq+0x1b]=0x17;board_fn_render_hook();for(unsigned n=15;n<90;n++)CHECK(word32(0x8d084+n*4)==0x5a5a5a5au);   /* 6000+: no reading */
       ram[rq+0x1a]=0;ram[rq+0x1b]=0; }
     /* aw4no egg: a w 4 n o (a repeated report of the same press is fine) */
     const uint8_t word[]={0x04,0x04,0x1a,0x21,0x11,0x12};

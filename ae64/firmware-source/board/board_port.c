@@ -107,8 +107,7 @@ static struct { uint8_t key,head,len,last9,last8,lastf,lost,pad; struct { uint16
 static uint16_t live_at;
 #define LIVE_TIMEOUT_MS 2500u
 #define LIVE_HOLD_MS 25u
-#define GLOW_DEFAULT 1u                 /* on, key only */
-#define GLOW_DEFAULT_BRIGHT 200u
+#define GLOW_START_UM 300u
 /* aw4no easter egg (v0.20): typing a-w-4-n-o plays a chrome AW4NO billboard
  * over black, drawn over whatever effect runs, then that effect carries on.
  * 16 bits (the reservation is full): bits 13-15 letters matched, bits 0-12
@@ -540,7 +539,7 @@ static uintptr_t record(unsigned row,unsigned column) { return RECORD_BASE+row*0
 static bool calibrated(uintptr_t performance_record) { uint8_t c=load8(performance_record+8);return c==1u||c==2u; }
 static uintptr_t performance(unsigned row,unsigned column) { return PERFORMANCE_BASE+row*0xd2u+column*10u; }
 /* v0.40: the key press glow, drawn by the keyboard on every frame it renders (its own effects and the app's
- * studio alike), over everything else: travel 0.06 mm .. 2.5 mm = none .. 85 % white, times the brightness. */
+ * studio alike), over everything else: travel 0.3 mm .. 2.5 mm = none .. 85 % white, times the brightness. */
 static void glow_draw(void) {
     if(!(glow.v&1u)||!state.initialized)return;
     uint8_t acc[90];bool any=false;clear(acc,sizeof acc);
@@ -549,8 +548,9 @@ static void glow_draw(void) {
         if(glow_x[n]==GLOW_NONE||glow_k[n]!=col)continue;        /* one cell per key (the spacebar's own column) */
         const uintptr_t r=record((unsigned)row,(unsigned)col);const uint16_t f=load16(r);
         if(!(f&1u)||(f&8u)||!calibrated(performance((unsigned)row,(unsigned)col)))continue;
-        uint32_t t=load16(r+0x1a);if(t<60u)continue;if(t>2500u)t=2500u;
-        const unsigned dd=(unsigned)(t*217u/2500u*glow.bright/255u);
+        /* from 0.3 mm: some keys read a little deep untouched, and lit every key a faint white over the studio */
+        uint32_t t=load16(r+0x1a);if(t<GLOW_START_UM||t>6000u)continue;if(t>2500u)t=2500u;   /* over 6 mm: not a reading (the app ignores those too) */
+        const unsigned dd=(unsigned)((t-GLOW_START_UM)*217u/(2500u-GLOW_START_UM)*glow.bright/255u);
         if(dd){glow_shape(acc,(glow.v>>1)&7u,row,n,dd);any=true;}
     }
     if(!any)return;
@@ -1193,7 +1193,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,41,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,42,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }
