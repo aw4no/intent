@@ -1345,7 +1345,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="label">AE64 Pro support stands on the work of tuk3kCS: <a href="https://github.com/tuk3kCS/everglide-ae64-pro-webdriver" target="_blank" rel="noopener">everglide-ae64-pro-webdriver</a> worked out the keyboard's protocol and wrote its Xbox firmware; its flasher, gamepad and Fn-lighting modules (MIT) run inside Intent unchanged.</p>
   </div>
 <!--/AE64-->
-  <div class="panel wide">
+  <div class="panel wide" id="pApp">
     <h3>The Intent app and updates</h3>
     <div id="upbody"></div>
     <p class="msg" id="upmsg"></p>
@@ -1397,7 +1397,7 @@ function customVersion(r, board) {
 
 class Link {
   constructor(device) {
-    this.device = device; this.wait = null; this.chain = Promise.resolve(); this.owner = null; this.listeners = new Set();
+    this.device = device; this.wait = null; this.chain = Promise.resolve(); this.lq = Promise.resolve(); this.owner = null; this.listeners = new Set();
     this.onReport = e => this.take(new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength).slice());
   }
   get connected() { return !!(this.device && this.device.opened); }
@@ -1433,6 +1433,9 @@ class Link {
   }
   // fire and forget (live lighting rows): queued behind questions so it never cuts one off
   post(bytes) { const out = this.frame(bytes); const run = () => this.connected ? this.device.sendReport(0, out) : null; const p = this.chain.then(run, run); this.chain = p.catch(() => {}); return p; }
+  // live lighting: straight out, not behind questions waiting for their answers (a frame that waits is a stutter).
+  // These reports have no answer, so they can't be taken for one; only a firmware update stops them.
+  postNow(bytes) { if (this.owner || !this.connected) return Promise.resolve(); const out = this.frame(bytes); const p = this.lq.then(() => this.device.sendReport(0, out)); this.lq = p.catch(() => {}); return p; }
   // names the MIT flasher / gamepad / Fn-RGB modules call
   transact(b, o) { return this.ask(b, o); }
   raw(b, o) { return this.ask(b, o); }
@@ -2109,7 +2112,7 @@ const AE = window.AE = {
   out: new Uint8Array(6 * 15 * 3), view: new Uint8Array(6 * 15 * 3), side: new Uint8Array(38 * 3), sideView: new Uint8Array(38 * 3), depth: new Uint16Array(64), intent: null, fnLayer: 2, gp: null,
   KEYS, CELLS, filters: [FILTER, BOOT], isAE: d => !!d && d.vendorId === 0x1ca6,
   id: "ae64", name: "AE64 Pro",
-  dock: {cal: ["aepCal"], test: ["pLive"]},                 // its own calibration beside the board
+  dock: {cal: ["aepCal"], test: ["pLive"], app: ["aepFw", "pApp"]},   // its own calibration and firmware beside the board                 // its own calibration beside the board
 };
 AE.match = d => AE.isAE(d) && d.collections.some(c => c.usagePage === 0xffb0);
 // which switch a key has, for the Switches animation (null = the default, Owlab Ti HE)
@@ -2462,7 +2465,10 @@ function startReader() {
           if (s.lift) { if (lastLift >= 0 && s.lift.seq !== lastLift && s.lift.last) liftSeen(s.lift.last); lastLift = s.lift.seq; }
         }
         showDepth(); if (currentTab === "xbox") AE.liveXbox(); if (currentTab === "test") AE.liveKey();
-        await wait(deep ? 8 : 80);
+        // in front on a live page: as fast as it answers; only for the lighting's glow: 30 times a second, which leaves
+        // the link free for the lighting itself
+        const front = pageActive() && ["test", "intent", "cal", "keys", "xbox", "socd", "adv"].includes(currentTab);
+        await wait(front ? 8 : deep ? 30 : 80);
       } catch (e) { await wait(400); }
     }
   })();
@@ -2588,22 +2594,40 @@ AE.stageColors = function () {
     fxKey(cellOf(k), m / 255, m > 4 ? `${Math.round(R * 255 / m)},${Math.round(G * 255 / m)},${Math.round(B * 255 / m)}` : null);
   }
 };
+// Frames go out as they're made: only the rows that changed (plus every row twice a second, so the keyboard
+// never times out), straight to the keyboard ahead of any question, and if a frame is still going out when the
+// next one is ready, the newest is sent right after it (never queued up, never skipped for long).
+const sentRows = new Map();
+let sendAgain = false, sentAll = 0;
+async function sendFrame() {
+  const now = performance.now(), all = now - sentAll > 500; if (all) sentAll = now;
+  const rows = [];
+  for (let row = 1; row <= 5; row++) rows.push([row, AE.out.subarray(row * 45, row * 45 + 45)]);
+  if (AE.live >= 3 && (AE.sideCfg.on || AE.sideTest)) for (let row = 6; row <= 8; row++) { const a = (row - 6) * 45; rows.push([row, AE.side.subarray(a, Math.min(SIDE_N * 3, a + 45))]); }
+  const jobs = [];
+  for (const [row, data] of rows) {
+    const last = sentRows.get(row);
+    if (!all && last && last.length === data.length && last.every((v, i) => v === data[i])) continue;
+    sentRows.set(row, data.slice());
+    const f = new Uint8Array(53); f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(data, 8); jobs.push(AE.t.postNow(f));
+  }
+  await Promise.all(jobs);
+}
 AE.send = function () {
   if (!AE.on) return false;
   if (!AE.t || !AE.t.connected || !AE.live || AE.busy || AE.paused || AE.t.exclusiveToken) return true;
   if (AE.streaming && !lxStudioActive()) { AE.stop(); return true; }
-  if (!lxStudioActive() || AE.sending) return true;
+  if (!lxStudioActive()) return true;
+  if (AE.sending) { sendAgain = true; return true; }
   AE.sending = true;
   (async () => {
-    try { for (let row = 1; row <= 5; row++) { const f = new Uint8Array(53); f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(AE.out.subarray(row * 45, row * 45 + 45), 8); await AE.t.post(f); }
-      if (AE.live >= 3 && (AE.sideCfg.on || AE.sideTest)) for (let row = 6; row <= 8; row++) {           // v0.25: the side LEDs
-        const f = new Uint8Array(53), a = (row - 6) * 45; f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(AE.side.subarray(a, Math.min(SIDE_N * 3, a + 45)), 8); await AE.t.post(f); }
-      LX.sent++; AE.streaming = true; } catch (e) {} finally { AE.sending = false; }
+    try { do { sendAgain = false; await sendFrame(); LX.sent++; AE.streaming = true; } while (sendAgain && AE.t && AE.t.connected && !AE.t.exclusiveToken); }
+    catch (e) {} finally { AE.sending = false; }
   })();
   return true;
 };
 AE.stop = function () {
-  if (!AE.streaming) return; AE.streaming = false;
+  if (!AE.streaming) return; AE.streaming = false; sentRows.clear();
   if (AE.t && AE.t.connected && AE.live >= 2 && !AE.t.exclusiveToken) AE.t.ask([0x10, 0x51, 1, 0, 0x4c, 0x49, 0x56, 0x31], {timeout: 600}).catch(() => {});
 };
 AE.preview = function (cv) {
@@ -4805,7 +4829,7 @@ const fxEl = (tag, attrs, text) => {
 
 // ---- the dock: each tab's controls for the selected keys move next to the board
 const DOCK = {intent: ["pIntentLive"], keys: ["pAct", "pRT"], socd: ["pPair"], remap: ["pRemap"], adv: ["pAdv"],
-  xbox: ["pXmap"], light: [], switches: ["pSwApply"], cal: ["pCal"], test: ["pDoc", "pLive"]};
+  xbox: ["pXmap"], light: [], switches: ["pSwApply"], cal: ["pCal"], test: ["pDoc", "pLive"], app: ["pApp"]};
 const SWBOX = {intent: "INTENT · DRAG THE ZONES", keys: "ACTUATION · DRAG THE LINE", cal: "SENSOR · MAGNET OVER HALL CHIP", test: "LIVE · SELECTED KEY"};
 const dockHome = {};
 function dockTab(tab) {
