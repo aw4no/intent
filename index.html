@@ -2111,7 +2111,7 @@ const SPECIAL = c => (c >= 0xf500 && c < 0xf510) ? "Macro " + (c - 0xf500 + 1) :
 /* ---------- state ---------- */
 const AE = window.AE = {
   on: false, t: null, info: null, ready: false, busy: false, paused: false, connecting: false, live: 0, streaming: false, sending: false,
-  out: new Uint8Array(6 * 15 * 3), view: new Uint8Array(6 * 15 * 3), side: new Uint8Array(38 * 3), sideView: new Uint8Array(38 * 3), depth: new Uint16Array(64), intent: null, fnLayer: 2, gp: null,
+  out: new Float32Array(6 * 15 * 3), view: new Uint8Array(6 * 15 * 3), side: new Float32Array(38 * 3), sideView: new Uint8Array(38 * 3), depth: new Uint16Array(64), intent: null, fnLayer: 2, gp: null,
   KEYS, CELLS, filters: [FILTER, BOOT], isAE: d => !!d && d.vendorId === 0x1ca6,
   id: "ae64", name: "AE64 Pro",
   dock: {cal: ["aepCal"], test: ["pLive"]},                 // its own calibration beside the board                 // its own calibration beside the board
@@ -2573,7 +2573,7 @@ AE.sample = function (d, k) {
         for (let y = Math.round(cy - 3); y < Math.round(cy + 3); y++) for (let x = Math.round(cx - 3); x < Math.round(cx + 3); x++) { if (x < 0 || y < 0 || x >= LX.W || y >= LX.H) continue; const o = (y * LX.W + x) * 4; r += d[o]; gg += d[o + 1]; b += d[o + 2]; n++; }
         rgb = n ? [r / n, gg / n, b / n] : [0, 0, 0];
       }
-      for (let ch = 0; ch < 3; ch++) { const v = rgb[ch] / 255 * (T ? 1 : k); AE.sideView[i * 3 + 2 - ch] = rgb[ch]; AE.side[i * 3 + 2 - ch] = Math.round(255 * (gamma && !T ? Math.pow(v, 2.2) : v)); }
+      for (let ch = 0; ch < 3; ch++) { const v = rgb[ch] / 255 * (T ? 1 : k); AE.sideView[i * 3 + 2 - ch] = rgb[ch]; AE.side[i * 3 + 2 - ch] = 255 * v; }
     } }
   const U = LX.U, gamma = LX.gamma, sharp = LX.sharp;
   for (const c of CELLS) {
@@ -2585,7 +2585,7 @@ AE.sample = function (d, k) {
     if (!n) continue;
     const o = (c.row * 15 + c.col) * 3, rgb = [r / n, gg / n, b / n];
     if (AE.glowOn) { const dd = Math.min(1, AE.depth[c.key.i] / 2500) * 0.85; for (let ch = 0; ch < 3; ch++) rgb[ch] += (255 - rgb[ch]) * dd; }
-    for (let ch = 0; ch < 3; ch++) { const v = rgb[ch] / 255 * k; AE.view[o + 2 - ch] = rgb[ch]; AE.out[o + 2 - ch] = Math.round(255 * (gamma ? Math.pow(v, 2.2) : v)); }
+    for (let ch = 0; ch < 3; ch++) { const v = rgb[ch] / 255 * k; AE.view[o + 2 - ch] = rgb[ch]; AE.out[o + 2 - ch] = 255 * v; }
   }
 };
 // the stage board shows it too (the preview runs this; one colour per key, the middle of the spacebar)
@@ -2596,16 +2596,28 @@ AE.stageColors = function () {
     fxKey(cellOf(k), m / 255, m > 4 ? `${Math.round(R * 255 / m)},${Math.round(G * 255 / m)},${Math.round(B * 255 / m)}` : null);
   }
 };
-// Frames go out as they're made: only the rows that changed (plus every row twice a second, so the keyboard
-// never times out), straight to the keyboard ahead of any question, and if a frame is still going out when the
-// next one is ready, the newest is sent right after it (never queued up, never skipped for long).
+// Frames go out at 60 a second whatever the studio's own rate, eased: each LED glides toward the studio's latest
+// colour (in light, ~45 ms), so motion is soft and a late or skipped frame never shows as a jump. Only rows that
+// changed go out (plus every row twice a second, so the keyboard never times out), straight to the keyboard ahead
+// of any question; one frame at a time, the newest always next.
+const KEY_N = 6 * 45, SIDE_B = SIDE_N * 3;
+const ease = {cur: new Float32Array(KEY_N + SIDE_B), out: new Uint8Array(KEY_N + SIDE_B), t: 0, timer: 0, fresh: true};
 const sentRows = new Map();
-let sendAgain = false, sentAll = 0;
+let sentAll = 0;
+function easeStep(now) {
+  const dt = ease.t ? Math.min(0.1, (now - ease.t) / 1000) : 1; ease.t = now;
+  const a = ease.fresh ? 1 : 1 - Math.exp(-dt / 0.045); ease.fresh = false;
+  // easing happens on the colours as the eye sees them; the light curve is applied last, so a fade dims evenly
+  const C = ease.cur, O = ease.out, g = LX.gamma, lit = v => Math.round(g ? 255 * Math.pow(v / 255, 2.2) : v);
+  for (let i = 0; i < KEY_N; i++) { const T = AE.out[i], v = C[i] + (T - C[i]) * a; C[i] = Math.abs(v - T) < 0.3 ? T : v; O[i] = lit(C[i]); }
+  const st = !!AE.sideTest;
+  for (let i = 0; i < SIDE_B; i++) { const T = AE.side[i], v = C[KEY_N + i] + (T - C[KEY_N + i]) * (st ? 1 : a); C[KEY_N + i] = Math.abs(v - T) < 0.3 ? T : v; O[KEY_N + i] = st ? Math.round(C[KEY_N + i]) : lit(C[KEY_N + i]); }
+}
 async function sendFrame() {
   const now = performance.now(), all = now - sentAll > 500; if (all) sentAll = now;
   const rows = [];
-  for (let row = 1; row <= 5; row++) rows.push([row, AE.out.subarray(row * 45, row * 45 + 45)]);
-  if (AE.live >= 3 && (AE.sideCfg.on || AE.sideTest)) for (let row = 6; row <= 8; row++) { const a = (row - 6) * 45; rows.push([row, AE.side.subarray(a, Math.min(SIDE_N * 3, a + 45))]); }
+  for (let row = 1; row <= 5; row++) rows.push([row, ease.out.subarray(row * 45, row * 45 + 45)]);
+  if (AE.live >= 3 && (AE.sideCfg.on || AE.sideTest)) for (let row = 6; row <= 8; row++) { const a = KEY_N + (row - 6) * 45; rows.push([row, ease.out.subarray(a, Math.min(KEY_N + SIDE_B, a + 45))]); }
   const jobs = [];
   for (const [row, data] of rows) {
     const last = sentRows.get(row);
@@ -2615,20 +2627,23 @@ async function sendFrame() {
   }
   await Promise.all(jobs);
 }
+function pump() {
+  if (!AE.on || !AE.t || !AE.t.connected || !AE.live || AE.t.exclusiveToken || !lxStudioActive() || !LX.on) { clearInterval(ease.timer); ease.timer = 0; return; }
+  if (AE.busy || AE.paused || AE.sending) return;
+  easeStep(performance.now());
+  AE.sending = true;
+  sendFrame().then(() => { LX.sent++; AE.streaming = true; }, () => {}).finally(() => { AE.sending = false; });
+}
 AE.send = function () {
   if (!AE.on) return false;
   if (!AE.t || !AE.t.connected || !AE.live || AE.busy || AE.paused || AE.t.exclusiveToken) return true;
   if (AE.streaming && !lxStudioActive()) { AE.stop(); return true; }
   if (!lxStudioActive()) return true;
-  if (AE.sending) { sendAgain = true; return true; }
-  AE.sending = true;
-  (async () => {
-    try { do { sendAgain = false; await sendFrame(); LX.sent++; AE.streaming = true; } while (sendAgain && AE.t && AE.t.connected && !AE.t.exclusiveToken); }
-    catch (e) {} finally { AE.sending = false; }
-  })();
+  if (!ease.timer) { ease.fresh = !AE.streaming; ease.t = 0; ease.timer = setInterval(pump, 16); pump(); }
   return true;
 };
 AE.stop = function () {
+  clearInterval(ease.timer); ease.timer = 0;
   if (!AE.streaming) return; AE.streaming = false; sentRows.clear();
   if (AE.t && AE.t.connected && AE.live >= 2 && !AE.t.exclusiveToken) AE.t.ask([0x10, 0x51, 1, 0, 0x4c, 0x49, 0x56, 0x31], {timeout: 600}).catch(() => {});
 };
