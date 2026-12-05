@@ -1,19 +1,19 @@
 {
- "core": "1.1.35",
- "page": 72,
- "notes": "Intent 1.1.35: App & Updates groups the app and the keyboard's firmware side by side, in the page; the MG75 firmware card only shows with an MG75.",
+ "core": "1.1.36",
+ "page": 73,
+ "notes": "Intent 1.1.36: AE64 firmware v0.26 shows each lighting frame the moment it arrives: studio lighting as smooth as on the MG75.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "265e77b7755749c5aab091194132ae2b3a820c019876ddc04d98daf9d661b1af",
+  "index.html": "dae6f47dc703079ed5edcaa4df945834fc9a36c847855277b9f7c053bb118b73",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "720e276a02152f9468d649b5e3e8af1f428437b742b14df232b8a68f0ef0dfd6"
+  "version.json": "704d961a9e530f83c8287ff3da71d9cbe115341c38664e574e1794d5fc95b0d9"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1010456,
+  "index.html": 1010533,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30

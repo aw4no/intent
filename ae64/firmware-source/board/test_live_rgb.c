@@ -23,7 +23,7 @@ int main(void) {
     }
     uint8_t after=ram[0x8cf1c+MAIN_RGB_BYTES];live_row(12,1,2,3);CHECK(ram[0x8cf1c+MAIN_RGB_BYTES]==after);   /* bad row: ignored */
     uint8_t *q=ram+0x8115c;memset(q,0,64);q[0]=0x10;q[1]=0x51;memcpy(q+4,"LIV1",4);board_dispatch_hook();
-    CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==3&&last_reply[10]==1);
+    CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==4&&last_reply[10]==1);
     now=1000+2400;board_schedule_hook();
     CHECK(ram[0x8cf1c]==10);                                          /* still live at 2.4 s */
     now=1000+2600;board_schedule_hook();
@@ -40,8 +40,10 @@ int main(void) {
     /* v0.24: side LEDs, rows 6..8 (15 + 15 + 8), restored from the native strip record */
     { uint8_t strip_own[38*4];for(unsigned i=0;i<sizeof strip_own;i++)strip_own[i]=(uint8_t)(i*7);
       memcpy(ram+0x8cb1c,strip_own,sizeof strip_own);uint8_t past=ram[0x8cb1c+38*4];
+      memset(ram+0x8d260,0xaa,12);
       now=30000;for(unsigned row=6;row<9;row++)live_row(row,5,6,7);
       for(unsigned i=0;i<38;i++){const uint8_t *m=ram+0x8cb1c+i*4;CHECK(m[0]==5&&m[1]==6&&m[2]==7&&m[3]==0xff);}
+      { uint32_t d0,d2;memcpy(&d0,ram+0x8d260,4);memcpy(&d2,ram+0x8d268,4);CHECK(d0==0&&d2==0); }   /* a frame was requested */
       CHECK(ram[0x8cb1c+38*4]==past);                                   /* the 39th..45th cells of row 8 are not written */
       memset(q,0,64);q[0]=0x10;q[1]=0x51;q[2]=1;memcpy(q+4,"LIV1",4);board_dispatch_hook();
       uint8_t want[38*4];uint32_t m0,m1;memcpy(&m0,shared_rgb_flash,4);memcpy(&m1,shared_rgb_flash+4,4);

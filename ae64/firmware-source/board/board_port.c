@@ -322,16 +322,21 @@ static bool live_request(const uint8_t *q,uint8_t *r,uint32_t now) {
             uint8_t *m=RAM(MAIN_RGB_MATRIX)+row*15u*4u;const uint8_t *c=q+8;
             for(unsigned col=0;col<15u;col++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
             live_at=(uint16_t)now?(uint16_t)now:1u;
+            /* v0.26: show it now. Without this the new colours waited for the next frame of the keyboard's own
+             * effect (slow or static effects: tens of ms or more), which made the app's lighting choppy. Same
+             * request the Fn colours use; the keys' own animation deadline too, since every key is overridden. */
+            store32(0x8d260,0);store32(0x8d264,0);
         } else if(row<9u) {                            /* v0.24: rows 6..8 = the side LEDs, 15 at a time */
             unsigned first=(row-6u)*15u,n=STRIP_LEDS-first<15u?STRIP_LEDS-first:15u;
             uint8_t *m=RAM(STRIP_RGB_MATRIX)+first*4u;const uint8_t *c=q+8;
             for(unsigned i=0;i<n;i++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
             live_at=(uint16_t)now?(uint16_t)now:1u;
+            store32(0x8d260,0);store32(0x8d268,0);
         }
         return true;
     }
     if(q[2]==1u)live_stop();                           /* 10 51 01: the app stopped, give the LEDs back now */
-    clear(r,64);copy(r,q,8);r[8]=0;r[9]=3;r[10]=live_at!=0;             /* 10 51: version 3 (stop + egg + side LEDs), live */
+    clear(r,64);copy(r,q,8);r[8]=0;r[9]=4;r[10]=live_at!=0;             /* 10 51: version 4 (stop + egg + side LEDs + immediate frames), live */
     put16(r+12,(uint16_t)LIVE_TIMEOUT_MS);
     return true;
 }
@@ -344,6 +349,7 @@ static void live_stop(void) {
     if(load32(SHARED_RGB_FLASH)==UINT32_C(0x20250508)&&load32(SHARED_RGB_FLASH+4)==UINT32_C(0x20260929))
         copy(RAM(STRIP_RGB_MATRIX),RAM(SHARED_RGB_FLASH+0x400u),STRIP_LEDS*4u);
     else clear(RAM(STRIP_RGB_MATRIX),STRIP_LEDS*4u);
+    store32(0x8d260,0);store32(0x8d264,0);store32(0x8d268,0);       /* the keyboard's own lighting, at once */
 }
 static uintptr_t intent_record_address(uint8_t profile) {
     return profile<4u?UINT32_C(0x800b2000)+(uintptr_t)profile*0x4000u+INTENT_RECORD_OFFSET:0;
@@ -1043,7 +1049,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,25,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,26,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }
