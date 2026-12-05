@@ -6729,6 +6729,7 @@ function lxStartAudio(stream) {
   anL.fftSize = anR.fftSize = 1024; src.connect(sp); sp.connect(anL, 0); sp.connect(anR, 1);
   LX.audio = {ac, an, anL, anR, anT, anC, ff: new Float32Array(anT.frequencyBinCount), stream, f: new Uint8Array(an.frequencyBinCount), w: new Uint8Array(an.fftSize), bl: new Float32Array(1024), br: new Float32Array(1024), peak: new Float32Array(16), beat: 0};
   stream.getAudioTracks()[0].addEventListener("ended", () => { LX.audio = null; lxRenderList(); });
+  if (ac.state === "suspended") ac.resume().catch(() => {});
 }
 // one share for both: the screen's colours and its sound (Gaming mode)
 async function lxConnectBoth() {
@@ -7511,7 +7512,7 @@ function lxUseScreen(stream) {
   // the next arrives, and stopping closes the last, cancels the reader and stops the track (and its whole stream)
   let rd = null;
   const cap = {frame: null, alive: true, track: tr, fps: 0, stop() {
-    this.alive = false; try { rd && rd.cancel().catch(() => {}); } catch (e) {} for (const t of stream.getTracks()) t.stop();
+    this.alive = false; try { rd && rd.cancel().catch(() => {}); } catch (e) {} for (const t of stream.getVideoTracks()) t.stop();   // only the picture: the same share carries the game's sound
     if (this.frame) { if (this.frame.close) this.frame.close(); else { this.frame.srcObject = null; } } this.frame = null; if (LX.cap === this) LX.cap = null;
     lxFC.width = lxFC.height = 1; lxFCf = null; }};                   // and the 8 MB copy of the screen
   if (window.MediaStreamTrackProcessor) {
@@ -7587,6 +7588,13 @@ function lxAudioFollow(f) {
   }
 }
 setInterval(lxWatchOutput, 3000);
+// the sound share can end without telling us (the track stopped, the audio engine suspended): connect it again
+setInterval(() => {
+  const A = LX.audio; if (!A) return;
+  const tr = A.stream.getAudioTracks()[0];
+  if (A.ac.state === "suspended") A.ac.resume().catch(() => {});
+  if (!tr || tr.readyState === "ended" || A.ac.state === "closed") { try { A.ac.close(); } catch (e) {} LX.audio = null; lxCapNext = 0; lxAutoCapture(); }
+}, 2000);
 // screen capture costs CPU while you play: capture only what the effects use. The lamp reads a 24 x 9 colour grid,
 // so 256 x 144 is plenty, and the frame rate is the highest any layer asks for (Gaming mode 10 by default,
 // 0 = no screen at all: sound only). Applied again whenever layers change.
