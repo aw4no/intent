@@ -1001,12 +1001,50 @@ static void intent_gate(void) {
         else intent_note(k,t,t>=intent.deep_um?3u:4u,0xffffu,255u);              /* past the deep point / no room: now */
     }
 }
+/* v0.38 stuck-key guard. Whatever the cause (an event the native processor never acted on, a lift that never
+ * saw the key come up, a judged press left waiting), a key that has been physically up (scanner latch r+8 bit 0
+ * clear, no event pending) for STUCK_UP_MS must not still be held on the PC. Its own entries in the keyboard
+ * ledger (owner = key+1, the identity the press hook gives every physical key) are released, and any Intent or
+ * lift slot of it is cleared. Keys the controller owns and Fn keys are left alone; a lift gets STUCK_LIFT_MS. */
+#define STUCK_UP_MS 40u
+#define STUCK_LIFT_MS 200u
+static uint8_t stuck_down_at[64];                      /* low byte of the ms clock, the age held at 200 */
+static uint8_t stuck_count;                            /* releases the guard had to make (app: 10 40 status) */
+static uint8_t stuck_last_ms;
+static void stuck_guard(void) {
+    const uint8_t now=(uint8_t)stock_tick();
+    if(now==stuck_last_ms)return;                      /* once a millisecond is plenty */
+    stuck_last_ms=now;
+    const uint64_t blocked=keyboard_suppression();
+    const uint32_t count=load32(0x8d1fc);
+    if(count>KEYBOARD_POLICY_CAPACITY)return;
+    const volatile uint8_t *ledger=RAM(0x80608);
+    for(unsigned k=0;k<64;k++) {
+        const uintptr_t r=key_record(k);
+        const bool pend=(load16(r)&REC_PENDING)!=0;
+        if((load8(r+8)&1u)||pend) { stuck_down_at[k]=now;continue; }
+        if(blocked&(UINT64_C(1)<<k)||state.fn_origin[k])continue;
+        uint8_t up=(uint8_t)(now-stuck_down_at[k]);
+        if(up>=STUCK_LIFT_MS) { up=STUCK_LIFT_MS;stuck_down_at[k]=(uint8_t)(now-STUCK_LIFT_MS); }   /* keep the age from wrapping round */
+        if(up<STUCK_UP_MS)continue;
+        bool parked=false;
+        for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)if(lift.slot[i].key==k)parked=true;
+        if(parked&&up<STUCK_LIFT_MS)continue;
+        for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)if(lift.slot[i].key==k)lift.slot[i].key=INTENT_NONE;
+        for(unsigned i=0;i<INTENT_SLOTS;i++)if(intent.slot[i].key==k)intent.slot[i].key=INTENT_NONE;
+        for(uint32_t i=load32(0x8d1fc);i-->0;) {
+            if(i>=KEYBOARD_POLICY_CAPACITY)break;
+            if(ledger[i*2u+1u]==(uint8_t)(k+1u)) { uint8_t u=ledger[i*2u];stock_keyboard_release_original(u,k+1u);stuck_count++; }
+        }
+    }
+}
 void board_scan_hook(void) {
     stock_scan();
     if(!state.initialized)return;
     trace_state();
     intent_update();
     intent_gate();
+    stuck_guard();
     trace_state();
     if(state.profile!=load8(0x82ba8))gp_load_current();
     keyboard_policy_update();
@@ -1123,7 +1161,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,38,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,39,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

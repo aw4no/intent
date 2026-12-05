@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.38.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.39.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.38 add
+## What v0.19 to v0.39 add
+
+- **Stuck-key guard** (v0.39). The user still saw Tab held down. Whatever holds a key (a release event the native processor never acted on, a lift that never saw the key come up, a judged press left waiting), a key that has been physically up for 40 ms (scanner latch r+8 bit 0 clear, nothing pending) is now let go: its own ledger entries (owner key+1) are released through the native release, and its Intent and lift slots are cleared. A parked lift gets 200 ms. Keys the controller owns and Fn keys are left alone. 64 B of state; memory layout unchanged from v0.35. Test: a lost key-up on Tab is let go after 40 ms, a held Tab is never touched.
 
 - **Keystrokes go out at once, as on the MG75** (v0.38). v0.35 held every press from the top at its actuation point and judged the movement after it, so quick, light keystrokes were held, then sent late as a tap or dropped as a creep: the user kept losing letters with Intent on. Now, as the MG75 does, a new press whose approach from the top (when it left INTENT_ARM_UM to now) is at the speed line or faster goes straight to the native processor (note kind 1). A press that left the top in the same pass, or whose start wasn't recorded (more than six keys down), counts as fast. Only a slow approach waits to be judged (fast window after actuation, deep point, creep dropped when let go). Tests: one-step keystroke, double keystroke, 60 um/ms press all pass through; the 10 um/ms creep is still never typed.
 

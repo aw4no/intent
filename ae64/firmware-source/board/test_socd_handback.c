@@ -142,6 +142,18 @@ static void intent_gates_own_presses(void) {
         process_model=NULL;press_model=ledger_append;umap[k]=0;
     }
 }
+/* v0.38: a key whose release never reached the processor is let go once it has been up 40 ms */
+static void stuck_key_guard(void) {
+    setup();memset(T,0,sizeof T);umap[KTAB]=UTAB;process_model=proc;ms(5);
+    T[KTAB]=1500;ms(2);CHECK(held(UTAB));
+    process_model=NULL;T[KTAB]=0;ms(2);process_model=proc;           /* the key-up event is lost */
+    ms(30);CHECK(held(UTAB));                                          /* not yet: 32 ms up */
+    ms(15);CHECK(!held(UTAB)&&ledger_count()==0);                      /* let go by the guard */
+    T[KTAB]=1500;ms(2);CHECK(held(UTAB));T[KTAB]=0;ms(2);CHECK(!held(UTAB));   /* the key works as before */
+    /* a held key is never touched */
+    T[KTAB]=1500;ms(200);CHECK(held(UTAB));T[KTAB]=0;ms(2);CHECK(!held(UTAB)&&ledger_count()==0);
+    process_model=NULL;umap[KTAB]=0;
+}
 static void calibration_status_new(void) {
     /* calibrated (1 or 2): judged, a super-slow touch waits for the deep point; uncalibrated (0): passes, kind 4 */
     for(unsigned status=0;status<=2;status++) {
@@ -253,7 +265,7 @@ static void suppressed_keeps_alias(void) {
 }
 
 int main(void) {
-    handback();intent_gates_own_presses();calibration_status_new();native_socd();fallback_bounds();suppressed_keeps_alias();
+    handback();intent_gates_own_presses();stuck_key_guard();calibration_status_new();native_socd();fallback_bounds();suppressed_keeps_alias();
     printf("PASS: SOCD hand-back with Intent Trigger (post-dispatch latch, key-up/idle contexts), own-press gating incl. Tab, calibration status 1/2/0, stock SOCD handler with native tokens (Intent on/off, slow override), release fallback bounds and controller-only alias; %u checks.\n",checks);
     return 0;
 }
