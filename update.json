@@ -1,19 +1,19 @@
 {
- "core": "1.1.46",
- "page": 83,
- "notes": "Intent 1.1.46: the AE64's own lighting shows on the keyboard as you change it (the studio steps aside for a few seconds), and the top Save to keyboard saves it too, reading it back to confirm.",
+ "core": "1.1.47",
+ "page": 84,
+ "notes": "Intent 1.1.47: no more random flicker on the AE64: dim LEDs stay steady (dithering is now an option, off by default) and a row the keyboard missed is put right within a few frames.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "33bd6a696034af734b4f8d49dddd68dc6043cee1a8ef72e36ad4c3cae7e7446e",
+  "index.html": "3f6ef8cae3dea410eeb5ca12d324bb5b0c6a3ac6a62ff88676187c855a127e79",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "cb45a264492cb9f155e189a9e246c10c3e17175ded6973127ee85032a3e09b77"
+  "version.json": "c3963f1e518fcd71685b3d3d5c21f67916da0f7c2a6671c75be708c549023258"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1025389,
+  "index.html": 1026491,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
