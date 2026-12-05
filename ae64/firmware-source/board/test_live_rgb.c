@@ -13,7 +13,7 @@ static void live_row(unsigned row,uint8_t b,uint8_t g,uint8_t r) {
     board_dispatch_hook();
 }
 int main(void) {
-    base_board_tests();
+    base_board_tests();for(unsigned k=0;k<64;k++){ram[rec(k)+0x1a]=0;ram[rec(k)+0x1b]=0;}   /* keys at rest */
     uint8_t own[MAIN_RGB_BYTES];
     ram[0x82ba8]=0;board_fn_load_hook();memcpy(own,ram+0x8cf1c,MAIN_RGB_BYTES);
     memset(last_reply,0xee,64);now=1000;
@@ -24,7 +24,7 @@ int main(void) {
     }
     uint8_t after=ram[0x8cf1c+MAIN_RGB_BYTES];live_row(12,1,2,3);CHECK(ram[0x8cf1c+MAIN_RGB_BYTES]==after);   /* bad row: ignored */
     uint8_t *q=ram+0x8115c;memset(q,0,64);q[0]=0x10;q[1]=0x51;memcpy(q+4,"LIV1",4);board_dispatch_hook();
-    CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==6&&last_reply[10]==1);
+    CHECK(last_reply[0]==0x10&&last_reply[1]==0x51&&last_reply[8]==0&&last_reply[9]==7&&last_reply[10]==1);
     now=1000+2400;board_schedule_hook();
     CHECK(ram[0x8cf1c]==10);                                          /* still live at 2.4 s */
     now=1000+2600;board_schedule_hook();
@@ -58,6 +58,22 @@ int main(void) {
       /* a native side-LED write while streaming: LEDs handed back first */
       now=31000;live_row(6,1,1,1);memset(q,0,64);q[0]=5;q[1]=4;q[2]=1;board_dispatch_hook();
       CHECK(memcmp(ram+0x8cb1c,want,sizeof want)==0); }
+    /* v0.40 key press glow, drawn by the keyboard: A at 2.5 mm, shape X = Shift, X, Ctrl (and Esc, 4, Tab, W, space) */
+    { unsigned ka=29,r=rec(ka);                                     /* A: row 3, column 1 */
+      ram[r]=(uint8_t)((ram[r]|1u)&~8u);ram[0x865cc+3*0xd2+1*10+8]=1;
+      ram[r+0x1a]=(uint8_t)2500;ram[r+0x1b]=(uint8_t)(2500>>8);
+      uint8_t *g=ram+0x8115c;memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=1|(4<<1);g[9]=255;board_dispatch_hook();
+      CHECK(last_reply[8]==0&&last_reply[9]==(1|(4<<1))&&last_reply[10]==255);
+      ram[0x82b9d]=0;memset(ram+0x8d2d0,0,4);board_fn_render_hook();
+      const unsigned lit[]={3*15+1,4*15+0,4*15+3,5*15+0,2*15+2,1*15+0,1*15+4,2*15+0},dark[]={4*15+2,2*15+1,3*15+2,3*15+0};
+      for(unsigned i=0;i<sizeof lit/sizeof *lit;i++)CHECK((word32(0x8d084+lit[i]*4)&0xffu)>0x80u);   /* the fixture's effect is 5a */
+      for(unsigned i=0;i<sizeof dark/sizeof *dark;i++)CHECK(word32(0x8d084+dark[i]*4)==0x5a5a5a5au);
+      CHECK((word32(0x8d084+(3*15+1)*4)&0xffu)>=200u);              /* the key itself: 85 % white */
+      /* off: nothing drawn; a bad shape is refused */
+      memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=0;g[9]=200;board_dispatch_hook();
+      board_fn_render_hook();CHECK(word32(0x8d084+(3*15+1)*4)==0x5a5a5a5au);
+      memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=1|(7<<1);g[9]=200;board_dispatch_hook();CHECK(last_reply[8]!=0);
+      ram[r+0x1a]=0;ram[r+0x1b]=0; }
     /* aw4no egg: a w 4 n o (a repeated report of the same press is fine) */
     const uint8_t word[]={0x04,0x04,0x1a,0x21,0x11,0x12};
     now=20000;for(unsigned i=0;i<sizeof word;i++)board_keyboard_press_hook(word[i],0);

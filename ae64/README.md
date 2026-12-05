@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.39.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.40.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.39 add
+## What v0.19 to v0.40 add
+
+- **Key press glow inside the keyboard** (v0.40), like the MG75's. `glow_draw()` runs in the render hook (0xA594, every frame the keyboard renders: its own effects and the studio's live frames), after the Fn colours and the aw4no billboard: each calibrated key with travel past 0.06 mm mixes white into its LEDs, 0..85 % from 0.06 to 2.5 mm, times the brightness, in one of seven shapes (key only, plus, big plus, full plus, X, star, corner rays). The shapes use the keys' real centres (`glow_shape.h`, 1/8 key units, staggered rows; the app's preview uses the same tables), so X from A lights Shift, X and Ctrl, not Z. `10 53` reads/sets it ([8] bit 0 on, bits 1..3 shape; [9] brightness); it is saved in the Intent record, now v3 (bytes 23..24; v1/v2 records read as glow on, key only, 200). `10 51` reports version 7. 2 B of state. Tests: X from A lights the right cells and no others, off draws nothing, shape 7 refused, v3/v2/v1 records.
 
 - **Stuck-key guard** (v0.39). The user still saw Tab held down. Whatever holds a key (a release event the native processor never acted on, a lift that never saw the key come up, a judged press left waiting), a key that has been physically up for 40 ms (scanner latch r+8 bit 0 clear, nothing pending) is now let go: its own ledger entries (owner key+1) are released through the native release, and its Intent and lift slots are cleared. A parked lift gets 200 ms. Keys the controller owns and Fn keys are left alone. 64 B of state; memory layout unchanged from v0.35. Test: a lost key-up on Tab is let go after 40 ms, a held Tab is never touched.
 

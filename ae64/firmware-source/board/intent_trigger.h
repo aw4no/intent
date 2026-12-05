@@ -348,7 +348,9 @@ static inline int intent_lift_step(struct intent_state *s,struct intent_lift *l,
     return 0;
 }
 /* ---------- persistent record ---------- */
-struct intent_config { uint8_t enabled; uint16_t deep_um,speed; uint64_t key_mask; uint8_t lift_on; uint16_t lift_speed; };
+struct intent_config { uint8_t enabled; uint16_t deep_um,speed; uint64_t key_mask; uint8_t lift_on; uint16_t lift_speed; uint8_t glow,glow_bright; };
+/* v3 (v0.40): the key press glow, [0] bit 0 on, bits 1..3 shape 0..6; brightness 1..255 */
+static inline bool intent_glow_valid(uint8_t glow,uint8_t bright) { return !(glow&0xf0u)&&((glow>>1)&7u)<=6u&&(bright||!(glow&1u)); }
 
 static inline uint32_t intent_crc32(const uint8_t *p,unsigned n) {
     uint32_t c=0xffffffffu;
@@ -359,30 +361,31 @@ static inline void intent_put(uint8_t *p,uint64_t v,unsigned n) { for(unsigned i
 static inline uint64_t intent_get(const uint8_t *p,unsigned n) { uint64_t v=0;for(unsigned i=0;i<n;i++)v|=(uint64_t)p[i]<<(8*i);return v; }
 
 static inline struct intent_config intent_current(const struct intent_state *s) {
-    return (struct intent_config){s->enabled,s->deep_um,s->speed,s->key_mask,0,0};
+    return (struct intent_config){s->enabled,s->deep_um,s->speed,s->key_mask,0,0,1,200};
 }
 static inline struct intent_config intent_default_config(void) {
-    return (struct intent_config){INTENT_DEFAULT_ENABLED,INTENT_DEFAULT_DEEP_UM,INTENT_DEFAULT_SPEED,~UINT64_C(0),0,0};
+    return (struct intent_config){INTENT_DEFAULT_ENABLED,INTENT_DEFAULT_DEEP_UM,INTENT_DEFAULT_SPEED,~UINT64_C(0),0,0,1,200};
 }
 static inline void intent_apply(struct intent_state *s,struct intent_config c) {
     s->enabled=c.enabled;s->deep_um=c.deep_um;s->speed=c.speed;s->key_mask=c.key_mask;
 }
 static inline void intent_record_encode(struct intent_config c,uint8_t profile,uint8_t out[INTENT_RECORD_BYTES]) {
     for(unsigned i=0;i<INTENT_RECORD_BYTES;i++)out[i]=0;
-    out[0]='I';out[1]='N';out[2]='T';out[3]='1';out[4]=2;out[5]=profile;out[6]=c.enabled;
+    out[0]='I';out[1]='N';out[2]='T';out[3]='1';out[4]=3;out[5]=profile;out[6]=c.enabled;
     intent_put(out+8,c.deep_um,2);intent_put(out+10,c.speed,2);intent_put(out+12,c.key_mask,8);
     out[20]=c.lift_on;intent_put(out+21,c.lift_speed,2);           /* v2 (v0.21): Intent on lift */
+    out[23]=c.glow;out[24]=c.glow_bright;                          /* v3 (v0.40): key press glow */
     intent_put(out+28,intent_crc32(out,28),4);
 }
 /* Erased flash (all 0xff), a different profile, bad CRC or out-of-range
  * values are rejected; the caller then uses defaults. */
 static inline bool intent_record_decode(const uint8_t *in,uint8_t profile,struct intent_config *c) {
-    if(!in||in[0]!='I'||in[1]!='N'||in[2]!='T'||in[3]!='1'||(in[4]!=1&&in[4]!=2)||in[5]!=profile||in[7])return false;
-    for(unsigned i=in[4]==2?23u:20u;i<28;i++)if(in[i])return false;      /* v1 records: lift off */
+    if(!in||in[0]!='I'||in[1]!='N'||in[2]!='T'||in[3]!='1'||(in[4]<1||in[4]>3)||in[5]!=profile||in[7])return false;
+    for(unsigned i=in[4]==3?25u:in[4]==2?23u:20u;i<28;i++)if(in[i])return false;      /* v1 records: lift off */
     if((uint32_t)intent_get(in+28,4)!=intent_crc32(in,28))return false;
     struct intent_config v={in[6],(uint16_t)intent_get(in+8,2),(uint16_t)intent_get(in+10,2),intent_get(in+12,8),
-                            in[4]==2?in[20]:0u,in[4]==2?(uint16_t)intent_get(in+21,2):0u};
-    if(!intent_config_valid(v.enabled,v.deep_um,v.speed)||!intent_lift_valid(v.lift_on,v.lift_speed))return false;
+                            in[4]>=2?in[20]:0u,in[4]>=2?(uint16_t)intent_get(in+21,2):0u,in[4]==3?in[23]:1u,in[4]==3?in[24]:200u};
+    if(!intent_config_valid(v.enabled,v.deep_um,v.speed)||!intent_lift_valid(v.lift_on,v.lift_speed)||!intent_glow_valid(v.glow,v.glow_bright))return false;
     *c=v;return true;
 }
 

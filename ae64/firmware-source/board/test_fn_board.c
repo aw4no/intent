@@ -17,7 +17,8 @@ static unsigned upload_fn(uint8_t profile,uint8_t layer,const uint8_t *colors,ui
 }
 static uint32_t word(unsigned address) { uint32_t value;memcpy(&value,ram+address,4);return value; }
 int main(void) {
-    base_board_tests();memset(profile_flash,0xff,sizeof(profile_flash));uint8_t colors[FN_RGB_BYTES];
+    base_board_tests();for(unsigned k=0;k<64;k++){ram[rec(k)+0x1a]=0;ram[rec(k)+0x1b]=0;}   /* keys at rest: no press glow */
+    memset(profile_flash,0xff,sizeof(profile_flash));uint8_t colors[FN_RGB_BYTES];
     memset(ram+0x8cc4c,0xa7,360);memset(ram+0x8d084+360,0x74,4);
     for(unsigned profile=0;profile<4;profile++) {
         ram[0x82ba8]=(uint8_t)profile;board_fn_load_hook();

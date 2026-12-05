@@ -1,19 +1,19 @@
 {
- "core": "1.1.64",
- "page": 101,
- "notes": "Intent 1.1.64 + AE64 firmware v0.39: no more stuck keys (a key that has been up for 40 ms is always let go, whatever held it), quick keystrokes go out at once like on the MG75, and the key press glow follows the real key positions (X, plus and the other shapes line up with the keys), reacts faster and fades out smoothly.",
+ "core": "1.1.65",
+ "page": 102,
+ "notes": "Intent 1.1.65 + AE64 firmware v0.40: the key press glow now runs inside the keyboard like on the MG75: instant, on top of the keyboard's own lighting and the studio, all seven shapes on the real key positions, saved to the keyboard. The app no longer reads key depth flat out for the glow, so studio lighting is smooth again.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "4fef914df6249c573aaba08160492ac774cc651722ce11fc0c6f949cc00aa561",
+  "index.html": "4a9addf1c3a0b1314c5627cc133da53eb5a67c30345a386ab482aa1e23fe6f12",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "2a9d0f47848262bf24a4b138f1a50524221cf2629612d587ac4ce69b926e999d"
+  "version.json": "64633b0d6de103bfacab02a5966a1fee9e95cf27c10566793445dbe976744cdd"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1054323,
+  "index.html": 1061489,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

@@ -11,6 +11,7 @@
 #define INTENT_DEFAULT_ENABLED 0
 #endif
 #include "intent_trigger.h"
+#include "glow_shape.h"
 
 #define RECORD_BASE UINT32_C(0x82bb8)
 #define PERFORMANCE_BASE UINT32_C(0x865cc)
@@ -87,6 +88,7 @@ static struct intent_state intent;
 /* Intent on lift (v0.21): 24 B in the 32 B the board state's alignment leaves
  * at the start of the reservation (memory.ld places .bss.front first). */
 static struct intent_lift lift __attribute__((section(".bss.front")));
+static struct { uint8_t v,bright; } glow;          /* v0.40 key press glow; set from the Intent record at load */
 /* Last own press that reached the keyboard: where it fired and how fast the
  * key was moving, so the host can show real numbers while tuning. */
 static struct { uint8_t seq,key,kind,age; uint16_t travel,speed; } intent_last;
@@ -105,6 +107,8 @@ static struct { uint8_t key,head,len,last9,last8,lastf,lost,pad; struct { uint16
 static uint16_t live_at;
 #define LIVE_TIMEOUT_MS 2500u
 #define LIVE_HOLD_MS 25u
+#define GLOW_DEFAULT 1u                 /* on, key only */
+#define GLOW_DEFAULT_BRIGHT 200u
 /* aw4no easter egg (v0.20): typing a-w-4-n-o plays a chrome AW4NO billboard
  * over black, drawn over whatever effect runs, then that effect carries on.
  * 16 bits (the reservation is full): bits 13-15 letters matched, bits 0-12
@@ -328,7 +332,7 @@ _Static_assert(INTENT_RECORD_OFFSET>=MAIN_RGB_OFFSET+16u+MAIN_RGB_BYTES,"Intent 
 _Static_assert(INTENT_RECORD_OFFSET+INTENT_RECORD_BYTES<=0x2000u,"Intent record exceeds profile allocation");
 _Static_assert(!(INTENT_RECORD_OFFSET%4u)&&!(INTENT_RECORD_BYTES%4u),"Intent record word alignment");
 static bool live_request(const uint8_t *q,uint8_t *r,uint32_t now) {
-    if(q[0]!=0x10||(q[1]!=0x50&&q[1]!=0x51)||q[4]!='L'||q[5]!='I'||q[6]!='V'||q[7]!='1')return false;
+    if(q[0]!=0x10||(q[1]!=0x50&&q[1]!=0x51&&q[1]!=0x53)||q[4]!='L'||q[5]!='I'||q[6]!='V'||q[7]!='1')return false;
     if(q[1]==0x50) {                                   /* one 15-cell row: no reply, it would only queue up */
         unsigned row=q[2];
         if(row<6u) {
@@ -350,8 +354,14 @@ static bool live_request(const uint8_t *q,uint8_t *r,uint32_t now) {
         else { uint32_t hold=now+LIVE_HOLD_MS;store32(0x8d260,hold);store32(0x8d264,hold);store32(0x8d268,hold); }
         return true;
     }
+    if(q[1]==0x53) {                                   /* v0.40: 10 53 [2]=1 set [8] glow [9] brightness; reply [8] status [9] glow [10] brightness [11] saved */
+        clear(r,64);copy(r,q,8);
+        if(q[2]==1u) { if(intent_glow_valid(q[8],q[9])) { glow.v=q[8];glow.bright=q[9];store32(0x8d260,0); } else r[8]=GP_VENDOR_FORMAT; }
+        r[9]=glow.v;r[10]=glow.bright;r[11]=state.profile_valid&&intent_record_saved(state.profile);
+        return true;
+    }
     if(q[2]==1u)live_stop();                           /* 10 51 01: the app stopped, give the LEDs back now */
-    clear(r,64);copy(r,q,8);r[8]=0;r[9]=6;r[10]=live_at!=0;             /* 10 51: version 6 (stop + egg + side LEDs + frame mark + whole frames), live */
+    clear(r,64);copy(r,q,8);r[8]=0;r[9]=7;r[10]=live_at!=0;             /* 10 51: version 6 (stop + egg + side LEDs + frame mark + whole frames), live */
     put16(r+12,(uint16_t)LIVE_TIMEOUT_MS);
     return true;
 }
@@ -370,13 +380,13 @@ static uintptr_t intent_record_address(uint8_t profile) {
     return profile<4u?UINT32_C(0x800b2000)+(uintptr_t)profile*0x4000u+INTENT_RECORD_OFFSET:0;
 }
 static struct intent_config intent_config_now(void) {
-    struct intent_config c=intent_current(&intent);c.lift_on=lift.on;c.lift_speed=lift.speed;return c;
+    struct intent_config c=intent_current(&intent);c.lift_on=lift.on;c.lift_speed=lift.speed;c.glow=glow.v;c.glow_bright=glow.bright;return c;
 }
 static bool intent_record_saved(uint8_t profile) {
     struct intent_config c,ram=intent_config_now();uintptr_t a=intent_record_address(profile);
     return a&&intent_record_decode(RAM(a),profile,&c)&&c.enabled==ram.enabled&&
            c.deep_um==ram.deep_um&&c.speed==ram.speed&&c.key_mask==ram.key_mask&&
-           c.lift_on==ram.lift_on&&c.lift_speed==ram.lift_speed;
+           c.lift_on==ram.lift_on&&c.lift_speed==ram.lift_speed&&c.glow==ram.glow&&c.glow_bright==ram.glow_bright;
 }
 /* Called after the native erase, like the other trailers. Programs the
  * current RAM settings and verifies the mapped flash afterwards. */
@@ -391,7 +401,7 @@ static void intent_load_current(void) {
     uint8_t profile=load8(0x82ba8);uintptr_t a=intent_record_address(profile);
     struct intent_config c;
     if(!a||!intent_record_decode(RAM(a),profile,&c))c=intent_default_config();
-    uint32_t saved=irq_lock();intent_apply(&intent,c);lift.on=c.lift_on;lift.speed=c.lift_speed;irq_unlock(saved);
+    uint32_t saved=irq_lock();intent_apply(&intent,c);lift.on=c.lift_on;lift.speed=c.lift_speed;glow.v=c.glow;glow.bright=c.glow_bright;irq_unlock(saved);
 }
 static bool save_active_trailers(const uint8_t *wire,uint32_t revision,bool enabled,uint32_t usb_revision,
                                  const uint8_t *new_rgb,uint32_t rgb_revision) {
@@ -509,17 +519,18 @@ static void egg_draw(void) {
         store32(0x8d084u+(row*15u+col)*4u,c);
     }
 }
+static void glow_draw(void);
 void board_fn_render_hook(void) {
     stock_fn_render();fn_ensure_current();
     uint8_t layer=load8(0x82b9d);
     if(!fn_colors.loaded||!(load32(STOCK_FLAGS)&0x20u)||layer<1||layer>3||
-       !(fn_colors.data[FN_STORAGE_COLORS]&(1u<<(layer-1u)))) { egg_draw();return; }
+       !(fn_colors.data[FN_STORAGE_COLORS]&(1u<<(layer-1u)))) { egg_draw();glow_draw();return; }
     const uint8_t *colors=fn_colors.data+(layer-1u)*FN_RGB_BYTES;
     for(unsigned row=0;row<6;row++)for(unsigned col=0;col<15;col++) {
         const uint8_t *c=colors+(row*21u+col)*3u;
         store32(0x8d084u+(row*15u+col)*4u,UINT32_C(0xff000000)|(uint32_t)c[0]<<16|(uint32_t)c[1]<<8|c[2]);
     }
-    egg_draw();
+    egg_draw();glow_draw();
 }
 static uintptr_t record(unsigned row,unsigned column) { return RECORD_BASE+row*0x5e8u+column*0x48u; }
 /* Per-key calibration status (performance record +8, driver field "calibrate"):
@@ -528,6 +539,27 @@ static uintptr_t record(unsigned row,unsigned column) { return RECORD_BASE+row*0
  * only 1, so every key read as invalid after a recalibration. */
 static bool calibrated(uintptr_t performance_record) { uint8_t c=load8(performance_record+8);return c==1u||c==2u; }
 static uintptr_t performance(unsigned row,unsigned column) { return PERFORMANCE_BASE+row*0xd2u+column*10u; }
+/* v0.40: the key press glow, drawn by the keyboard on every frame it renders (its own effects and the app's
+ * studio alike), over everything else: travel 0.06 mm .. 2.5 mm = none .. 85 % white, times the brightness. */
+static void glow_draw(void) {
+    if(!(glow.v&1u)||!state.initialized)return;
+    uint8_t acc[90];bool any=false;clear(acc,sizeof acc);
+    for(int row=1;row<=5;row++)for(int col=0;col<15;col++) {
+        const int n=row*15+col;
+        if(glow_x[n]==GLOW_NONE||glow_k[n]!=col)continue;        /* one cell per key (the spacebar's own column) */
+        const uintptr_t r=record((unsigned)row,(unsigned)col);const uint16_t f=load16(r);
+        if(!(f&1u)||(f&8u)||!calibrated(performance((unsigned)row,(unsigned)col)))continue;
+        uint32_t t=load16(r+0x1a);if(t<60u)continue;if(t>2500u)t=2500u;
+        const unsigned dd=(unsigned)(t*217u/2500u*glow.bright/255u);
+        if(dd){glow_shape(acc,(glow.v>>1)&7u,row,n,dd);any=true;}
+    }
+    if(!any)return;
+    for(unsigned n=15;n<90;n++)if(acc[n]) {
+        const uintptr_t a=0x8d084u+n*4u;uint32_t c=load32(a),o=c&UINT32_C(0xff000000);
+        for(unsigned sh=0;sh<24;sh+=8){uint32_t x=(c>>sh)&255u;x+=(255u-x)*acc[n]/255u;o|=x<<sh;}
+        store32(a,o);
+    }
+}
 static uint8_t record_key(uintptr_t address) {
     if(address<RECORD_BASE || address>=RECORD_BASE+6u*0x5e8u)return GP_NONE;
     unsigned delta=(unsigned)(address-RECORD_BASE),row=delta/0x5e8u,col=(delta%0x5e8u)/0x48u;
@@ -1126,7 +1158,7 @@ void board_dispatch_hook(void) {
         /* A side-LED colour write while the app streams: hand the LEDs back first, so the
          * native save that follows stores the user's colours, not a streamed frame. */
         if(request[0]==0x05&&request[1]==0x04&&request[2]==1)live_stop();
-        if(live_request(request,state.reply,stock_tick())) { if(request[1]==0x51)stock_vendor_reply(state.reply);return; }
+        if(live_request(request,state.reply,stock_tick())) { if(request[1]==0x51||request[1]==0x53)stock_vendor_reply(state.reply);return; }
         if(usb_switch_request(request,state.reply,stock_tick())) { stock_vendor_reply(state.reply);return; }
         if(request[0]==0x10&&request[1]==0x52) {          /* v0.34 event trace: [2] key (0xff off, 0xfe keep), [3] 1 = clear */
             uint32_t saved=irq_lock();
@@ -1161,7 +1193,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,39,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,40,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }
