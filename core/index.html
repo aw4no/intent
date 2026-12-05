@@ -1103,7 +1103,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <input type="checkbox" class="switch" id="lxon" aria-label="Send the studio to the keyboard">
     </div>
     <div class="lxq" style="margin-top:10px"><span class="label">Quick start:</span>
-      <button class="small" data-lxq="gaming">Gaming mode</button><button class="ghost small" data-lxq="hud">Gaming + health bar</button><button class="ghost small" data-lxq="billboard">Billboard text</button><button class="ghost small" data-lxq="audio">Music visualizer</button><button class="ghost small" data-lxq="screen">Follow my screen</button><button class="ghost small" data-lxq="clock">Clock + sky</button><button class="ghost small" data-lxq="rainbow">Rainbow</button><button class="ghost small" data-lxq="chill">Plasma + stars</button>
+      <button class="small" data-lxq="gaming">Gaming mode</button><button class="ghost small" data-lxq="hud">Gaming + health bar</button><button class="ghost small" data-lxq="genshin">Genshin Impact</button><button class="ghost small" data-lxq="billboard">Billboard text</button><button class="ghost small" data-lxq="audio">Music visualizer</button><button class="ghost small" data-lxq="screen">Follow my screen</button><button class="ghost small" data-lxq="clock">Clock + sky</button><button class="ghost small" data-lxq="rainbow">Rainbow</button><button class="ghost small" data-lxq="chill">Plasma + stars</button>
       <button class="ghost small hide" id="lxundo">Undo</button></div>
     <div class="lxprevw"><canvas id="lxprev" width="960" height="360"></canvas>
       <div class="lxperf label" id="lxperf"></div>
@@ -6343,6 +6343,13 @@ const LX_TYPES = {
       ["lowcol", "Heartbeat colour", "color"], ["lowbr", "Heartbeat brightness", "range", 0.1, 1, 0.05]],
     def: {row: "0", color: "#e8343c", low: 30, tol: 0.5, anycol: false, max: "100", trail: true, pulse: true, lowcol: "#a00008", lowbr: 0.95},
     draw(g, L, t) { lxDrawHud(g, L, t); }},
+  genshin: {name: "Genshin Impact: health and cooldowns", props: [["connect", "", "button", "Choose screen"], ["gipick", "", "gipick", "Check the HUD boxes"], ["giv", "", "info"],
+      ["row", "Health on", "select", [["1", "Number row"], ["0", "F-row (MG75)"], ["5", "Bottom row"]]], ["hpcol", "Health colour", "color"],
+      ["low", "Low below (%)", "range", 10, 60, 1], ["pulse", "Heartbeat on the whole board when low", "check"],
+      ["ecol", "Skill (E) and Burst (Q) colour", "select", [["elem", "The character's element (from the icon)"], ["fixed", "Fixed"]]], ["fixcol", "Fixed colour", "color"],
+      ["count", "Last second of a cooldown: blink", "check"]],
+    def: {row: "1", hpcol: "#3ee06a", low: 30, pulse: true, ecol: "elem", fixcol: "#ffd27a", count: true},
+    draw(g, L, t) { lxDrawGenshin(g, L, t); }},
   screen: {name: "Screen colours", props: [["connect", "", "button", "Choose screen"], ["mode", "Style", "select", [["mirror", "Mirror the screen"], ["ambient", "Average colour (ambient)"], ["edges", "Edges (ambilight)"]]],
       ["sat", "Colour boost", "range", 0.5, 2.5, 0.05]], def: {mode: "mirror", sat: 1.3},
     draw(g, L) { lxDrawScreen(g, L); }},
@@ -6962,7 +6969,7 @@ function lxOcrTemplates() {
 // the text in a box of the frame -> "1840/2000" (digits and "/" only), or null when it can't be read cleanly.
 // HUD text is light on dark, dark on light, or light with a dark outline over a busy scene: four ways of cutting the
 // ink out are tried (the preferred one first) and the one whose characters match best wins.
-function lxOcrRead(f, rect, pref) {
+function lxOcrRead(f, rect, pref, dot) {
   const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return null;
   const sw = rect.w * fw, sh = rect.h * fh; if (sw < 2 || sh < 2) return null;
   const H = 40, W = Math.max(8, Math.min(360, Math.round(sw * H / sh))), c = LX_OCR.c;
@@ -6982,14 +6989,14 @@ function lxOcrRead(f, rect, pref) {
   for (const wi of order) {
     const [light, t] = ways[wi], m = new Uint8Array(N);
     for (let i = 0; i < N; i++) m[i] = light ? lum[i] > t : lum[i] < t;
-    const r = lxOcrCut(m, W, H); if (!r) continue; r.way = wi;
+    const r = lxOcrCut(m, W, H, dot); if (!r) continue; r.way = wi;
     if (!win || r.err < win.err) win = r;
     if (wi === pref && r.err < 0.05) break;                                          // the usual way still reads cleanly: done
   }
   if (!win || win.err > 0.13) return null;
   LX_OCR.way = win.way; return win.text;
 }
-function lxOcrCut(m, W, H) {                         // ink mask -> {text, err} (mean match error of the characters)
+function lxOcrCut(m, W, H, dot) {                    // ink mask -> {text, err} (mean match error of the characters); dot: keep a decimal point
   const N = W * H, lab = new Int32Array(N), comps = [], stack = [];
   for (let i = 0; i < N; i++) { if (!m[i] || lab[i]) continue;
     const id = comps.length + 1, cp = {id, x0: W, y0: H, x1: -1, y1: -1, n: 0}; lab[i] = id; stack.push(i);
@@ -7007,8 +7014,12 @@ function lxOcrCut(m, W, H) {                         // ink mask -> {text, err} 
   ch = ch.filter(c => c.y1 - c.y0 + 1 >= tall * 0.6);
   if (!ch.length || ch.length > 12) return null;
   ch.sort((a, b) => a.x0 - b.x0);
-  const T = lxOcrTemplates(); let out = "", err = 0, n = 0;
+  // a decimal point: a small round blob sitting on the baseline between two characters
+  const base = Math.max(...ch.map(c => c.y1)), dots = !dot ? [] : comps.filter(q => q.n >= 3 && q.x0 > 0 && q.y0 > 0 && q.x1 < W - 1 && q.y1 < H - 1 && q.y1 - q.y0 + 1 <= tall * 0.32 && q.x1 - q.x0 + 1 <= tall * 0.38 && q.y1 >= base - tall * 0.18);
+  const T = lxOcrTemplates(); let out = "", err = 0, n = 0, prev = null;
   for (const c of ch) {
+    if (prev && dots.some(q => q.x0 >= prev.x1 - 1 && q.x1 <= c.x0 + 1) && !out.includes(".")) out += ".";
+    prev = c;
     const mm = new Uint8Array(N); for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) { const j = y * W + x; mm[j] = lab[j] === c.id ? 1 : 0; }
     const [v, a] = lxOcrGlyph(mm, W, c.x0, c.y0, c.x1, c.y1);
     let bd = 1e9, bc = "?";
@@ -7098,6 +7109,118 @@ function lxHudPick(L) {
     L.ref = col; L.full = Math.max(0.5, lxHudRead({_f: cv, rect, ref: col, tol: L.tol, anycol: L.anycol}) || 1);
     const m = Math.max(...col, 1), lit = col.map(v => Math.round(v / m * 240));                    // shown at full brightness on the keys
     L.color = "#" + lit.map(v => v.toString(16).padStart(2, "0")).join(""); lxSave(); lxRenderProps(); close(); msg("lxmsg", "Bar picked. It now shows on the keys.", "good"); };
+}
+// ---- Genshin Impact: the active character's health, the Elemental Skill (E) cooldown and the Elemental Burst (Q)
+// energy and cooldown, read off the HUD and shown on those very keys.
+// The HUD sits in the same place at every 16:9 resolution, so three boxes (fractions of the screen) find it; "Check the
+// HUD boxes" shows them on a still of your screen to move if your layout differs (another aspect ratio, a UI scale).
+//   health  the bar under the character: its length, like the Health bar layer (any colour: it turns red when low)
+//   E / Q   each icon is measured against how it looked when ready: how much strong colour it still has. A skill on
+//           cooldown goes grey with seconds written over it (read with the same number reader as the HUD layer, decimals
+//           included); the burst icon fills with colour as energy builds and glows when full.
+const GI_DEF = {hp: {x: 0.405, y: 0.927, w: 0.19, h: 0.011}, e: {x: 0.842, y: 0.872, w: 0.046, h: 0.082}, q: {x: 0.9, y: 0.842, w: 0.062, h: 0.11}};
+const GI = (() => { try { return Object.assign(JSON.parse(JSON.stringify(GI_DEF)), JSON.parse(localStorage.getItem("intent-genshin") || "{}")); } catch (e) { return JSON.parse(JSON.stringify(GI_DEF)); } })();
+const giSave = () => { try { localStorage.setItem("intent-genshin", JSON.stringify(GI)); } catch (e) {} };
+const giC = document.createElement("canvas"); giC.width = giC.height = 32;
+const giG = giC.getContext("2d", {willReadFrequently: true});
+function giIcon(f, r) {                              // {col: share of strongly coloured pixels in the circle, rgb: their colour}
+  const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return null;
+  giG.drawImage(f, r.x * fw, r.y * fh, Math.max(1, r.w * fw), Math.max(1, r.h * fh), 0, 0, 32, 32);
+  const d = giG.getImageData(0, 0, 32, 32).data; let n = 0, k = 0, R = 0, G = 0, B = 0;
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { if ((x - 15.5) ** 2 + (y - 15.5) ** 2 > 225) continue; n++;
+    const o = (y * 32 + x) * 4, [, sa, v] = lxHsvOf(d[o], d[o + 1], d[o + 2]); if (sa > 0.35 && v > 0.35) { k++; R += d[o]; G += d[o + 1]; B += d[o + 2]; } }
+  return {col: n ? k / n : 0, rgb: k ? [R / k, G / k, B / k] : null};
+}
+function giSeconds(f, r) {                           // the cooldown written over an icon: "8.5" -> 8.5, or null
+  const inner = {x: r.x + r.w * 0.15, y: r.y + r.h * 0.22, w: r.w * 0.7, h: r.h * 0.56};
+  const s = lxOcrRead(f, inner, null, true); if (!s || s.includes("/")) return null;
+  const v = parseFloat(s); return isFinite(v) && v > 0 && v < 100 ? v : null;
+}
+function giTrack(st, which, f, r, t, refCol) {        // one icon's state: {ready, fill 0..1, cd: {total, left}|null, rgb}
+  const S = st[which] || (st[which] = {ready: true, fill: 1, cd: null, rgb: null, readAt: 0, flash: -9, was: true});
+  const ic = giIcon(f, r); if (!ic) return S;
+  if (ic.rgb && ic.col > 0.18) S.rgb = S.rgb ? S.rgb.map((v, i) => v * 0.9 + ic.rgb[i] * 0.1) : ic.rgb;
+  const ref = Math.max(0.12, refCol || 0.3), ratio = ic.col / ref;
+  if (t - S.readAt > 0.2) { S.readAt = t; const sec = ratio < 0.75 ? giSeconds(f, r) : null;          // 5 number reads a second
+    if (sec != null) { if (!S.cd || sec > S.cd.left + 0.6) S.cd = {total: sec, left: sec, at: t}; else { S.cd.left = sec; S.cd.at = t; S.cd.total = Math.max(S.cd.total, sec); } }
+    else if (S.cd && (ratio >= 0.75 || t - S.cd.at > 1.2)) S.cd = null; }
+  if (S.cd) S.cd.now = Math.max(0, S.cd.left - (t - S.cd.at));                                 // count down smoothly between reads
+  S.fill = lxClamp(ratio, 0, 1); S.ready = !S.cd && ratio >= (which === "q" ? 0.9 : 0.75);
+  if (S.ready && !S.was) S.flash = t; S.was = S.ready;
+  return S;
+}
+function lxKeyRect(n) {                              // a key's box on the studio canvas (whatever keyboard is on screen)
+  const c = cellOfName(n); if (!(c >= 0) || !GEO[c]) return null;
+  return [GEO[c][0] * LX.U, (c % 6) * LX.U, GEO[c][1] * LX.U, LX.U];
+}
+function giKey(g, n, S, t, L) {
+  const R = lxKeyRect(n); if (!R) return;
+  const [x, y, w, h] = R, base = L.ecol === "fixed" || !S.rgb ? lxHex(L.fixcol || "#ffd27a") : (() => { const m = Math.max(...S.rgb, 1); return S.rgb.map(v => v / m * 255); })();
+  const col = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+  g.fillStyle = "#000"; g.fillRect(x, y, w, h);
+  if (S.cd) {                                       // cooling down: a dim ember filling up as the seconds run out
+    const p = S.cd.total ? 1 - S.cd.now / S.cd.total : 0, blink = L.count !== false && S.cd.now < 1 && Math.floor(t * 8) % 2;
+    g.fillStyle = col([255, 40, 30], 0.18); g.fillRect(x, y, w, h);
+    g.fillStyle = col(base, blink ? 0.9 : 0.45); g.fillRect(x, y + h * (1 - p), w, h * p); return;
+  }
+  if (S.ready) {                                    // ready: full colour, a white flash the moment it comes back, the burst breathes
+    const fl = Math.max(0, 1 - (t - S.flash) / 0.35), br = n === "Q" ? 0.75 + 0.25 * Math.sin(t * 6) : 1;
+    g.fillStyle = col(base, br); g.fillRect(x, y, w, h);
+    if (fl > 0) { g.fillStyle = `rgba(255,255,255,${fl.toFixed(3)})`; g.fillRect(x, y, w, h); } return;
+  }
+  g.fillStyle = col(base, 0.12); g.fillRect(x, y, w, h);         // charging (burst energy): fills from the bottom
+  g.fillStyle = col(base, 0.7); g.fillRect(x, y + h * (1 - S.fill), w, h * S.fill);
+}
+function lxDrawGenshin(g, L, t) {
+  const f = LX.cap && LX.cap.frame;
+  if (!f) { L._wait = "screen"; return; }
+  L._wait = null;
+  const st = L._gi || (L._gi = {});
+  // health: the Health bar layer's reader and drawing, on GI's box
+  const hp = L._hp || (L._hp = {type: "hud", src: "bar", ref: [80, 210, 90], anycol: true, tol: 0.5});
+  Object.assign(hp, {rect: GI.hp, full: GI.hpFull || 1, row: L.row, color: L.hpcol, low: L.low, trail: true, pulse: L.pulse, lowcol: "#a00008", lowbr: 0.9});
+  lxDrawHud(g, hp, t);
+  const E = giTrack(st, "e", f, GI.e, t, GI.eRef), Q = giTrack(st, "q", f, GI.q, t, GI.qRef);
+  giKey(g, "E", E, t, L); giKey(g, "Q", Q, t, L);
+  if (t - (st.seen || 0) > 0.4 && pageActive() && LX.sel === L.id) { st.seen = t; const el = document.getElementById("lxgiv");
+    if (el) el.textContent = `Health ${Math.round((hp._st ? hp._st.v : 0) * 100)} % · Skill ${E.cd ? E.cd.now.toFixed(1) + " s" : E.ready ? "ready" : "…"} · Burst ${Q.cd ? Q.cd.now.toFixed(1) + " s" : Q.ready ? "ready" : Math.round(Q.fill * 100) + " %"}`; }
+}
+// "Check the HUD boxes": a still of the screen with the three boxes; drag a new one for any that's off. Do it with the
+// skill and burst ready and health full: that's what the readings are measured against.
+function lxGiPick(L) {
+  const f = LX.cap && LX.cap.frame;
+  if (!f) { msg("lxmsg", "Connect the screen first (the button above), with Genshin Impact on it.", "warn"); return; }
+  const [fw, fh] = lxFrameWH(f), ov = document.createElement("div"); ov.className = "hudpick";
+  const NAMES = {hp: "health bar", e: "Elemental Skill icon (E)", q: "Elemental Burst icon (Q)"}, box = JSON.parse(JSON.stringify({hp: GI.hp, e: GI.e, q: GI.q}));
+  let cur = "hp";
+  ov.innerHTML = `<div class="hudbox"><div class="hudhead"><b>Check the Genshin HUD boxes</b><span class="vseg">${Object.keys(NAMES).map(k => `<button class="small" data-gk="${k}">${k === "hp" ? "Health" : k.toUpperCase()}</button>`).join("")}</span>
+      <span class="label">Health full, skill and burst ready. If a box is off, pick it above and drag a new one. Esc to cancel.</span></div>
+    <div class="hudstage"><canvas width="${fw}" height="${fh}"></canvas><i class="hudsel" data-b="hp"></i><i class="hudsel" data-b="e"></i><i class="hudsel" data-b="q"></i></div>
+    <div class="btns"><button class="small" data-h="ok">Use these</button><button class="ghost small" data-h="def">Back to the defaults</button><button class="ghost small" data-h="no">Cancel</button><span class="label" data-h="info"></span></div></div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector("canvas"), info = ov.querySelector('[data-h="info"]'); cv.getContext("2d").drawImage(f, 0, 0, fw, fh);
+  const show = () => { const r = cv.getBoundingClientRect(), s = ov.querySelector(".hudstage").getBoundingClientRect();
+    for (const k of Object.keys(NAMES)) { const b = box[k], el = ov.querySelector(`[data-b="${k}"]`);
+      Object.assign(el.style, {left: r.left - s.left + b.x * r.width + "px", top: r.top - s.top + b.y * r.height + "px", width: b.w * r.width + "px", height: b.h * r.height + "px", opacity: k === cur ? 1 : 0.45}); }
+    ov.querySelectorAll("[data-gk]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.gk === cur)));
+    const e = giIcon(cv, box.e), q = giIcon(cv, box.q), h = lxHudRead({_f: cv, rect: box.hp, ref: [80, 210, 90], anycol: true, tol: 0.5});
+    info.textContent = `Now dragging: ${NAMES[cur]} · health fills ${Math.round((h || 0) * 100)} % of its box · skill icon ${Math.round((e ? e.col : 0) * 100)} % colour · burst ${Math.round((q ? q.col : 0) * 100)} %`; };
+  ov.querySelectorAll("[data-gk]").forEach(b => b.onclick = () => { cur = b.dataset.gk; show(); });
+  let a = null; const pos = e => { const r = cv.getBoundingClientRect(); return [lxClamp((e.clientX - r.left) / r.width, 0, 1), lxClamp((e.clientY - r.top) / r.height, 0, 1)]; };
+  cv.onpointerdown = e => { a = pos(e); cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (!a) return; const p = pos(e), r = {x: Math.min(a[0], p[0]), y: Math.min(a[1], p[1]), w: Math.abs(p[0] - a[0]), h: Math.abs(p[1] - a[1])}; if (r.w > 0.004 && r.h > 0.003) { box[cur] = r; show(); } };
+  cv.onpointerup = () => { a = null; };
+  const close = () => { ov.remove(); document.removeEventListener("keydown", esc); window.removeEventListener("resize", show); }, esc = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc); window.addEventListener("resize", show);
+  ov.querySelector('[data-h="no"]').onclick = close;
+  ov.querySelector('[data-h="def"]').onclick = () => { Object.assign(box, JSON.parse(JSON.stringify(GI_DEF))); show(); };
+  ov.querySelector('[data-h="ok"]').onclick = () => {
+    Object.assign(GI, box);
+    const e = giIcon(cv, box.e), q = giIcon(cv, box.q);
+    GI.eRef = e && e.col > 0.12 ? e.col : null; GI.qRef = q && q.col > 0.12 ? q.col : null;          // "ready" looks like this
+    GI.hpFull = Math.max(0.5, lxHudRead({_f: cv, rect: box.hp, ref: [80, 210, 90], anycol: true, tol: 0.5}) || 1);
+    giSave(); L._gi = null; L._hp = null; close(); msg("lxmsg", "Genshin HUD set. Health, skill and burst now show on the keys.", "good"); };
+  requestAnimationFrame(show);
 }
 function lxDrawAudio(g, L, t) {
   const A = LX.audio;
@@ -7194,11 +7317,11 @@ setInterval(lxWatchOutput, 3000);
 // 0 = no screen at all: sound only). Applied again whenever layers change.
 function lxCapFps() {
   let f = 0;
-  for (const L of LX.layers) if (L.on) f = Math.max(f, L.type === "game" ? (L.scr === "off" ? 0 : +L.scr || 10) : L.type === "screen" ? 20 : L.type === "hud" ? 10 : 0);
+  for (const L of LX.layers) if (L.on) f = Math.max(f, L.type === "game" ? (L.scr === "off" ? 0 : +L.scr || 10) : L.type === "screen" ? 20 : L.type === "hud" ? 10 : L.type === "genshin" ? 15 : 0);
   return f;
 }
 // a HUD bar is a few pixels tall: read it from a sharper picture (1280 x 720, a number 1920 x 1080); everything else is happy at 256 x 144
-const lxCapRes = () => LX.layers.some(L => L.on && L.type === "hud" && L.src === "number") ? [1920, 1080] :
+const lxCapRes = () => LX.layers.some(L => L.on && ((L.type === "hud" && L.src === "number") || L.type === "genshin")) ? [1920, 1080] :
   LX.layers.some(L => L.on && L.type === "hud") ? [1280, 720] : [256, 144];
 const lxCapVideo = () => { const [w, h] = lxCapRes(); return {width: {max: w}, height: {max: h}, frameRate: {max: Math.max(5, lxCapFps() || 10)}}; };
 function lxCapTune() {                           // keep a running capture at the smallest size and rate that's needed
@@ -7213,7 +7336,7 @@ function lxReleaseCapture() {
 }
 function lxNeeds() {
   const on = LX.layers.filter(L => L.on);
-  return {screen: on.some(L => (L.type === "game" && L.scr !== "off") || L.type === "screen" || L.type === "hud"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
+  return {screen: on.some(L => (L.type === "game" && L.scr !== "off") || L.type === "screen" || L.type === "hud" || L.type === "genshin"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
 }
 async function lxAutoCapture() {
   if (LX_APP) {                                  // nothing needs the screen or sound for 10 s: let go of them (the app takes them back when needed)
@@ -7447,7 +7570,9 @@ function lxRenderProps() {
     if (kind === "select") return `<label class="lxf"><span>${label}</span><select data-k="${k}">${a.map(([o, n]) => `<option value="${o}" ${String(v) === o ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
     if (kind === "range") return `<label class="lxf"><span>${label} <b>${(+v).toFixed(st < 1 ? 2 : 0)}</b></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
     if (kind === "file") return `<label class="lxf wide"><span>${label}${L.fileName ? ": " + L.fileName.replace(/</g, "&lt;") : ""}</span><input type="file" data-k="file" accept="image/*,video/*"></label>`;
+    if (kind === "info" && k === "giv") return `<div class="lxf wide"><span class="label" id="lxgiv">${LX.cap ? "Reading…" : "Waiting for the screen."}</span></div>`;
     if (kind === "info") return k === "hudv" ? `<div class="lxf wide"><span class="label" id="lxhudv">${L.rect ? "Reading…" : "No bar picked yet."}</span></div>` : `<div class="lxf wide scread" id="lxscore">${scReadout(L)}</div>`;
+    if (kind === "gipick") return `<div class="lxf"><span>${GI.eRef ? "HUD boxes: checked" : "HUD boxes: the defaults (16:9)"}</span><button class="small" data-gipick="1">${a}</button></div>`;
     if (kind === "pick") return `<div class="lxf"><span>${L.rect ? (L.src === "number" ? "Number: picked" : "Bar: picked") : "Nothing picked yet"}</span><button class="small" data-pick="1">${a}</button></div>`;
     if (kind === "button") return `<div class="lxf"><span>${L.type === "audio" ? (LX.audio ? "Sound: connected" : "Sound: not connected") : L.type === "game" ? `Screen: ${LX.cap ? "on" : "off"} · sound: ${LX.audio ? "on" : "off"}` : (LX.cap ? "Screen: connected" : "Screen: not connected")}</span><button class="small" data-act="${L.type}">${a}</button></div>`;
     return "";
@@ -7471,6 +7596,7 @@ function lxRenderProps() {
   });
   el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => b.dataset.act === "audio" ? lxConnectAudio(L.src) : b.dataset.act === "game" ? lxConnectBoth() : lxConnectScreen());
   el.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => lxHudPick(L));
+  el.querySelectorAll("[data-gipick]").forEach(b => b.onclick = () => lxGiPick(L));
 }
 const LX_QUICK = {
   billboard: () => [lxNew("gradient", {c1: "#140026", c2: "#001a33", speed: 0.3, name: "Background"}), lxNew("text", {name: "Billboard"})],
@@ -7478,6 +7604,7 @@ const LX_QUICK = {
   screen: () => [lxNew("screen", {name: "Screen"})],
   gaming: () => [lxNew("game", {name: "Gaming mode"})],
   hud: () => [lxNew("game", {name: "Gaming mode"}), lxNew("hud", {name: "Health bar"})],
+  genshin: () => [lxNew("game", {name: "Gaming mode", profile: "cinematic"}), lxNew("genshin", {name: "Genshin Impact"})],
   clock: () => [lxNew("sky", {name: "Sky"}), lxNew("clock", {name: "Clock", blend: "lighter"})],
   rainbow: () => [lxNew("rainbow", {name: "Rainbow"})],
   chill: () => [lxNew("plasma", {speed: 0.4, name: "Plasma"}), lxNew("stars", {name: "Twinkle", blend: "lighter"})],
@@ -7514,6 +7641,7 @@ function lxInit() {
     if (b.dataset.lxq === "audio") msg("lxmsg", 'Press "Connect sound" and share your screen with "Also share system audio" ticked.', "warn");
     else if (b.dataset.lxq === "screen") msg("lxmsg", 'Press "Choose screen" to pick the screen to follow.', "warn");
     else if (b.dataset.lxq === "hud") msg("lxmsg", LX_APP ? 'Open your game, then select "Health bar" and press "Pick the bar on screen".' : 'Press "Share screen + sound" on Gaming mode, then select "Health bar" and press "Pick the bar on screen".', "warn");
+    else if (b.dataset.lxq === "genshin") msg("lxmsg", LX_APP ? 'Open Genshin Impact: health, skill (E) and burst (Q) show on the keys. If they look off, select "Genshin Impact" and press "Check the HUD boxes".' : 'Press "Share screen + sound" and pick the screen Genshin Impact is on. Then, with health full and skill and burst ready, select "Genshin Impact" and press "Check the HUD boxes".', "warn");
     else if (b.dataset.lxq === "gaming") msg("lxmsg", 'Press "Share screen + sound": pick "Entire screen" (the one your game is on) and tick "Also share system audio".', "warn");
   });
   // looks: named sets of layers in this browser
@@ -7806,6 +7934,7 @@ const AS_NOT_GAMES = ["explorer", "searchhost", "shellexperiencehost", "startmen
 const AS_LOOKS = {                                   // built-in looks (saved looks from the Lighting tab can be used too)
   "builtin:comp": {name: "Gaming · competitive (Valorant)", make: () => [lxNew("game", {name: "Gaming mode", profile: "competitive", scr: "off", amb: LX_GPROF.competitive.amb, sat: LX_GPROF.competitive.sat})]},
   "builtin:icon": {name: "The game's own colours (from its icon)", make: th => [lxNew("theme", th ? {name: "Theme · " + th.name.slice(0, 20), title: th.name, c1: lxHexOf(th.pal[0]), c2: lxHexOf(th.pal[1]), c3: lxHexOf(th.pal[2])} : {name: "Game theme"})]},
+  "builtin:genshin": {name: "Genshin Impact (health, skill and burst on the keys)", make: () => LX_QUICK.genshin()},
   "builtin:cine": {name: "Gaming · cinematic (AAA)", make: () => [lxNew("game", {name: "Gaming mode", profile: "cinematic"})]},
   "builtin:music": {name: "Music visualizer", make: () => [lxNew("solid", {color: "#05010d", name: "Background"}), lxNew("audio", {name: "Spectrum", src: "system"})]},
   "builtin:screen": {name: "Follow my screen", make: () => [lxNew("screen", {name: "Screen", mode: "edges"})]},
@@ -7815,13 +7944,14 @@ const AS_LOOKS = {                                   // built-in looks (saved lo
   "own": {name: "Keyboard's own lighting (studio off)", make: null},
 };
 const AS_DEFAULT = () => [
+  {id: "rgi", on: true, name: "Genshin Impact", exe: "GenshinImpact, YuanShen", title: "", game: false, look: "builtin:genshin", profile: 0},
   {id: "r1", on: true, name: "Valorant", exe: "VALORANT-Win64-Shipping", title: "", game: false, look: "builtin:comp", profile: 0},
   {id: "r2", on: true, name: "Music and video", exe: "Spotify, AppleMusic, TIDAL, MusicBee, foobar2000, Deezer", title: "YouTube, Spotify, SoundCloud, Twitch, Netflix, Apple Music", game: false, look: "builtin:music", profile: 0},
   {id: "r3", on: true, name: "Fullscreen games (AAA)", exe: "", title: "", game: true, look: "builtin:icon", profile: 0},
   {id: "r4", on: true, name: "Everything else", exe: "*", title: "", game: false, look: "mine", profile: 0},
 ];
 const AS = {on: false, rules: AS_DEFAULT(), cur: null, focus: null, pend: null, timer: 0, manual: null, lastApp: null, intro: true};
-function asSave() { try { localStorage.setItem("mg75-auto", JSON.stringify({v: 3, on: AS.on, rules: AS.rules, manual: AS.manual, intro: AS.intro})); } catch (e) {} }
+function asSave() { try { localStorage.setItem("mg75-auto", JSON.stringify({v: 3, on: AS.on, rules: AS.rules, manual: AS.manual, intro: AS.intro, gi: 1})); } catch (e) {} }
 const asList = v => String(v || "").split(",").map(x => x.trim().toLowerCase().replace(/\.exe$/, "")).filter(Boolean);
 function asIsGame(f) { const e = (f.exe || "").toLowerCase(); return !!f.fullscreen && !!e && !AS_NOT_GAMES.includes(e); }
 function asMatch(r, f) {
@@ -7854,7 +7984,7 @@ async function asApply(r) {
   if (AS.cur !== r.id) return;                                  // another window took over while the icon was read
   if (r.look === "mine") { if (AS.manual) { LX.layers = JSON.parse(JSON.stringify(AS.manual.layers)); LX.sel = null; LX.on = AS.manual.on; if (!LX.on) lxStop(); for (const x of LX.layers) if (x.type === "media") lxGet(x.id).then(bl => bl && lxLoadMedia(x, bl)); } }
   else if (r.look === "own" || (L && !L.make)) { LX.on = false; lxStop(); }
-  else if (L) { const hud = LX.layers.filter(x => x.type === "hud" && x.rect); LX.layers = []; LX.sel = null; L.make(th); LX.layers.push(...hud); LX.on = true; }   // a picked health bar stays
+  else if (L) { const hud = r.look === "builtin:genshin" ? [] : LX.layers.filter(x => x.type === "hud" && x.rect); LX.layers = []; LX.sel = null; L.make(th); LX.layers.push(...hud); LX.on = true; }   // a picked health bar stays
   else if (r.look && r.look.startsWith("look:")) {
     let looks = {}; try { looks = JSON.parse(localStorage.getItem("mg75-looks") || "{}"); } catch (e) {}
     const l = looks[r.look.slice(5)];
@@ -7915,7 +8045,8 @@ function asRender() {
 }
 function asInit() {
   if (!$("asrules")) return;
-  try { const s = JSON.parse(localStorage.getItem("mg75-auto") || "null"); if (s) { AS.on = !!s.on; if (Array.isArray(s.rules) && s.rules.length) AS.rules = s.rules; AS.manual = s.manual || null;
+  try { const s = JSON.parse(localStorage.getItem("mg75-auto") || "null"); if (s) { AS.on = !!s.on; if (Array.isArray(s.rules) && s.rules.length) { AS.rules = s.rules;
+      if (!s.gi && !AS.rules.some(r => r.id === "rgi")) AS.rules.unshift(AS_DEFAULT()[0]); } AS.manual = s.manual || null;
     if (!s.v) for (const r of AS.rules) if (r.id === "r4" && r.exe === "*" && r.look === "own") r.look = "mine";
     if ((s.v || 0) < 3) for (const r of AS.rules) if (r.id === "r3" && r.game && r.look === "builtin:cine") r.look = "builtin:icon";   // games get their own colours
     if (s.intro === false) AS.intro = false; } } catch (e) {}   // the first default turned the studio off for every other program

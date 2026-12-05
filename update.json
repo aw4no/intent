@@ -1,19 +1,19 @@
 {
- "core": "1.1.30",
- "page": 67,
- "notes": "Intent 1.1.30: each keyboard gets its own side bar and pages: an MG75 shows the MG75's tabs, an AE64 Pro the AE64's. Keyboards now plug in through one adapter interface.",
+ "core": "1.1.31",
+ "page": 68,
+ "notes": "Intent 1.1.31: Genshin Impact mode: health on the number row, Elemental Skill cooldown on E, Elemental Burst energy and cooldown on Q. Auto Switch picks it when the game is in front.",
  "files": {
   "core.js": "2a38729bc853b28b4ac18171ae9a5552c76de2f34f5e61d44267d691693a67de",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "5cafc6cfdefab34147eff3f0264bac9eccceb78bb7d147c0f62a434e40c97b62",
+  "index.html": "2ed545583a8c4491d398dc607095969970c91b9a35971cadf62ec4f34b706954",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "381284f956a3d72ed59e95e7fd3a6c47e5a7e25b1ea627fd198410ce573aeaaa"
+  "version.json": "d13b2d5576734579c5f00a0348e72a1831ff694b2fcaedd198384f0eb8e9b5b8"
  },
  "sizes": {
   "core.js": 33252,
   "preload.js": 838,
-  "index.html": 992249,
+  "index.html": 1005719,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
