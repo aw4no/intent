@@ -253,8 +253,13 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
         if(fn_protocol.active && (uint32_t)(now-fn_protocol.last_activity)>GP_TRANSACTION_TIMEOUT_MS)fn_protocol.active=false;
         if(!state.initialized||!state.profile_valid||state.profile!=load8(0x82ba8)||state.usb_phase||
            state.vendor.staging_active||fn_protocol.active)status=GP_VENDOR_CONFLICT;
-        else if(!intent_record_saved(state.profile) &&
-                !save_profile(state.vendor.active,state.vendor.revision,state.usb_preference_enabled,state.usb_revision))status=GP_VENDOR_STORAGE;
+        else if(!intent_record_saved(state.profile)) {
+            /* v0.28: the answer is about the Intent record. One of the other trailers (controller, Fn colours,
+             * per-profile RGB) failing its check made every Intent save report a failure even though the
+             * Intent settings were written; that is reported only when the Intent record itself didn't stick. */
+            save_profile(state.vendor.active,state.vendor.revision,state.usb_preference_enabled,state.usb_revision);
+            if(!intent_record_saved(state.profile))status=GP_VENDOR_STORAGE;
+        }
     }
     r[8]=status;
     if(!status) {
@@ -567,6 +572,8 @@ void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 &&
        (keyboard_suppression()&(UINT64_C(1)<<state.key_context)))return;
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
+    /* Pressed again while its tap's release is still pending: the PC still has it down. */
+    if(state.initialized && state.key_context<64 && intent_tap_repress(&intent,state.key_context,(uint8_t)usage))return;
     /* Pressed again while its lift was held: the PC still has it down. */
     if(state.initialized && state.key_context<64 && intent_lift_repress(&lift,state.key_context,(uint8_t)usage))return;
     egg_feed((uint8_t)usage);
@@ -618,7 +625,7 @@ static uint8_t partner_holder(uint8_t usage,uint8_t token) {
 static void intent_fire_pending(unsigned key) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
-        if(!intent_slot_used(slot)||slot.key!=key)continue;
+        if(!intent_slot_used(slot)||slot.key!=key||(slot.flags&INTENT_SLOT_TAP))continue;
         uint16_t travel=load16(key_record(key)+0x1a);
         intent_note(key,travel,4u,0xffffu,255u);
         intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
@@ -644,6 +651,15 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
     /* A deferred press never reached the ledger: drop it, nothing to remove. */
     uint16_t dropped_peak=0,dropped_at=0;
+    if(state.initialized && state.key_context<64) {
+        int ti=intent_find(&intent,state.key_context,(uint8_t)usage);
+        if(ti>=0 && intent_tap(&intent,state.key_context,(uint8_t)usage)) {
+            const struct intent_slot *sl=&intent.slot[ti];
+            intent_note(state.key_context,sl->last,7u,(uint16_t)sl->peak*4u,255u);   /* v0.28: a quick tap, sent */
+            stock_keyboard_press_original((uint8_t)usage,state.key_context+1u);
+            return;
+        }
+    }
     if(state.initialized && state.key_context<64 &&
        intent_drop(&intent,state.key_context,(uint8_t)usage,&dropped_peak,&dropped_at)) {
         intent_note(state.key_context,dropped_at,6u,dropped_peak,255u);   /* let go before it fired: nothing sent */
@@ -738,6 +754,10 @@ static void intent_flush(void) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
         if(!intent_slot_used(slot))continue;
+        if(slot.flags&INTENT_SLOT_TAP) {                     /* a tap: let it go once it has been down long enough */
+            if((uint8_t)(intent.clock-slot.tq)>=INTENT_TAP_HOLD_Q) { intent.slot[i].key=INTENT_NONE;stock_keyboard_release_original(slot.usage,slot.key+1u); }
+            continue;
+        }
         uintptr_t r=key_record(slot.key);
         /* Released (missed release edge), or now controller-only: drop. */
         if((blocked&(UINT64_C(1)<<slot.key)) || !(load8(r+8)&1u)) { intent_release(&intent,slot.key,slot.usage);continue; }
@@ -1049,7 +1069,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,27,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,28,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

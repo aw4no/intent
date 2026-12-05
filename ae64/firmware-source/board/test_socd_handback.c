@@ -103,6 +103,15 @@ static void intent_gates_own_presses(void) {
         scan(2);for(t=0;t<=600;t+=10){set(k,t);scan(1);}       /* slow, never deep */
         own_press(k,u);scan(1);set(k,0);scan(1);own_release(k,u);
         CHECK(!held(u)&&ledger_count()==0);                    /* dropped, nothing stuck */
+        /* v0.28: a quick jiggle let go before it was judged is a tap: pressed, held ~2 ms, released */
+        set(k,0);scan(3);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);CHECK(!held(u));
+        set(k,0);own_release(k,u);CHECK(held(u));
+        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==7); }
+        scan(1);scan(3);CHECK(!held(u)&&ledger_count()==0);
+        /* pressed again before the tap's release went out: stays down, one release lets it go */
+        set(k,0);scan(3);set(k,200);scan(1);own_press(k,u);set(k,0);own_release(k,u);CHECK(held(u));
+        set(k,250);own_press(k,u);CHECK(held(u)&&ledger_count()==1);scan(5);CHECK(held(u));
+        set(k,0);scan(1);own_release(k,u);scan(1);CHECK(!held(u)&&ledger_count()==0);
     }
 }
 
