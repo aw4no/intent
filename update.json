@@ -1,19 +1,19 @@
 {
- "core": "1.1.43",
- "page": 80,
- "notes": "Intent 1.1.43: smoother AE64 colour transitions: a softer colour curve (choose it on the Lighting tab), and dim colours no longer drop out, the AE64 switches off any LED below level 9, so those are now shown at level 9 for the right share of frames.",
+ "core": "1.1.44",
+ "page": 81,
+ "notes": "Intent 1.1.44: Gaming mode can follow the screen 30 times a second (new layers start at 20), so opening or closing a window fades in smoothly.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "2e40fb51a05eba9da9e64790bea9acc5ae7d062462ab5925fc1a151f2ec4c7e1",
+  "index.html": "ab7585d58791f567be7603d2f7885c5119e9bd71d582de2e310b591bb01de6e9",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "91d11317f3eff869e3c55f72504e1557f1399f7b78770a24060b6d12d4509664"
+  "version.json": "a8ac81ab75660c706551067c4b3d5d6852c19bdd96187058413b41bc61abcd39"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1022613,
+  "index.html": 1022646,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
