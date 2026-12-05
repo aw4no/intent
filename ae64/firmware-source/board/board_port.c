@@ -133,6 +133,7 @@ _Static_assert(sizeof(struct board_state)<=4096,"Reserved state memory");
 static uint8_t load8(uintptr_t a) { return *(volatile uint8_t *)RAM(a); }
 static uint16_t load16(uintptr_t a) { return *(volatile uint16_t *)RAM(a); }
 static uint32_t load32(uintptr_t a) { return *(volatile uint32_t *)RAM(a); }
+static void store16(uintptr_t a,uint16_t v) { *(volatile uint16_t *)RAM(a)=v; }
 static void store8(uintptr_t a,uint8_t v) { *(volatile uint8_t *)RAM(a)=v; }
 static void store32(uintptr_t a,uint32_t v) { *(volatile uint32_t *)RAM(a)=v; }
 static void copy(void *dst,const void *src,size_t n) {
@@ -595,28 +596,11 @@ void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 &&
        (keyboard_suppression()&(UINT64_C(1)<<state.key_context)))return;
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
-    /* Pressed again while its tap is still down on the PC: it stays down (one press, one release). */
-    if(state.initialized && state.key_context<64 && intent_tap_repress(&intent,state.key_context,(uint8_t)usage))return;
     /* Pressed again while its lift was held: the PC still has it down. */
     if(state.initialized && state.key_context<64 && intent_lift_repress(&lift,state.key_context,(uint8_t)usage))return;
     egg_feed((uint8_t)usage);
-    /* Intent Trigger: a slow press below the deep point waits in a slot and
-     * is replayed by intent_flush() once it speeds up or goes deep enough. */
-    /* Judge only a press made while the context record is processing its own
-     * press. SOCD hands a held key's output back while processing the
-     * opposite key's *release* (event 11, then idle 0); that press must never
-     * be judged by, or parked on, the releasing key. The r+8 latch cannot be
-     * used here: native processing sets it only after this dispatch. */
-    if(state.initialized && state.key_context<64) {
-        uintptr_t r=key_record(state.key_context);
-        uint8_t event=load8(r+9);
-        if(event!=11u && event!=0u) {
-            const uint64_t bit=UINT64_C(1)<<state.key_context;uint16_t travel=load16(r+0x1a);
-            bool judged=intent_active(&intent)&&(intent.key_mask&bit)&&(intent.armed&bit);
-            if(intent_defer(&intent,state.key_context,(uint8_t)usage,(uint8_t)owner,travel))return;
-            intent_note(state.key_context,travel,judged&&travel>=intent.deep_um?3u:4u,0xffffu,255u);
-        }
-    }
+    /* v0.35: Intent decides on the key's own event before the native processor sees it (intent_gate in the
+     * scan hook), so by the time a press reaches here it is already decided: nothing is held back here. */
     stock_keyboard_press_original(usage,owner);
 }
 /* Native owner token of a physical key: (row+1)*(col+1), as computed by the
@@ -643,18 +627,6 @@ static uint8_t partner_holder(uint8_t usage,uint8_t token) {
         if(k!=state.key_context && native_token(k)==token && ledger_holds(usage,(uint8_t)(k+1u))) { found=(uint8_t)k;n++; }
     return n==1u?found:GP_NONE;
 }
-/* The override is real: fire the context key's held press first, so a
- * counter-strafe never leaves a gap with nothing pressed. */
-static void intent_fire_pending(unsigned key) {
-    for(unsigned i=0;i<INTENT_SLOTS;i++) {
-        struct intent_slot slot=intent.slot[i];
-        if(!intent_slot_used(slot)||slot.key!=key||(slot.flags&(INTENT_SLOT_TAP|INTENT_SLOT_HELD)))continue;
-        uint16_t travel=load16(key_record(key)+0x1a);
-        intent_note(key,travel,4u,0xffffu,255u);
-        intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
-        stock_keyboard_press_original(slot.usage,slot.key+1u);
-    }
-}
 void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
     if(trace.key<64 && state.key_context==trace.key) { trace_state();trace_add(3,(uint8_t)usage,(uint8_t)owner,load8(key_record(trace.key)+9)); }
     const uint8_t native=(uint8_t)owner;
@@ -664,7 +636,6 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
        !ledger_holds((uint8_t)usage,(uint8_t)(state.key_context+1u))) {
         uint8_t partner=partner_holder((uint8_t)usage,native);
         if(partner<64 && !(keyboard_suppression()&(UINT64_C(1)<<partner))) {
-            intent_fire_pending(state.key_context);
             stock_keyboard_release_original(usage,partner+1u);
             return;
         }
@@ -673,25 +644,6 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
      * Suppressed releases then cannot remove an unbound alias with the same
      * usage and a colliding native row/column product token. */
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
-    /* v0.33: a press still waiting at its release: a keystroke goes out as a tap, a creep is dropped. */
-    if(state.initialized && state.key_context<64) {
-        int ti=intent_find(&intent,state.key_context,(uint8_t)usage);
-        if(ti>=0) {
-            const struct intent_slot sl=intent.slot[ti];
-            unsigned tap=intent_tap(&intent,ti);
-            if(tap==1u) { intent_note(state.key_context,sl.last,7u,sl.approach==255u?0xffffu:(uint16_t)sl.approach*4u,255u);
-                          stock_keyboard_press_original((uint8_t)usage,state.key_context+1u);return; }
-            if(tap==2u)return;                                  /* the same release again: the tap's release is pending */
-            if(tap==3u) { stock_keyboard_release_original(usage,state.key_context+1u);return; }   /* held tap: let go now */
-        }
-    }
-    /* A deferred press never reached the ledger: drop it, nothing to remove. */
-    uint16_t dropped_peak=0,dropped_at=0;
-    if(state.initialized && state.key_context<64 &&
-       intent_drop(&intent,state.key_context,(uint8_t)usage,&dropped_peak,&dropped_at)) {
-        intent_note(state.key_context,dropped_at,6u,dropped_peak,255u);   /* let go before it fired: nothing sent */
-        return;
-    }
     if(state.initialized && state.key_context<64 && load8(key_record(state.key_context)+9)==11u &&
        !(keyboard_suppression()&(UINT64_C(1)<<state.key_context)))
         owner=release_owner((uint8_t)usage,(uint8_t)owner);
@@ -775,36 +727,7 @@ static void lift_flush(uint64_t blocked) {
         }
     }
 }
-static void intent_flush(void) {
-    const uint64_t blocked=keyboard_suppression();
-    lift_flush(blocked);
-    for(unsigned i=0;i<INTENT_SLOTS;i++) {
-        struct intent_slot slot=intent.slot[i];
-        if(!intent_slot_used(slot))continue;
-        if(slot.flags&(INTENT_SLOT_TAP|INTENT_SLOT_HELD)) {
-            bool up=!(load8(key_record(slot.key)+8)&1u);
-            /* pending: released once the PC has seen it; held: only if its release edge was missed */
-            if((slot.flags&INTENT_SLOT_TAP)?(uint8_t)(intent.clock-slot.tq)>=INTENT_TAP_HOLD_Q:up) {
-                intent.slot[i].key=INTENT_NONE;stock_keyboard_release_original(slot.usage,slot.key+1u);
-            }
-            continue;
-        }
-        uintptr_t r=key_record(slot.key);
-        /* Released (missed release edge), or now controller-only: drop. */
-        if((blocked&(UINT64_C(1)<<slot.key)) || !(load8(r+8)&1u)) { intent_release(&intent,slot.key,slot.usage);continue; }
-        /* Turning the gate off releases pending presses instead of losing them. */
-        uint16_t travel=load16(r+0x1a),v=0;
-        unsigned go=intent_slot_step(&intent,&intent.slot[i],travel,&v);
-        if(go) {
-            const struct intent_slot *sl=&intent.slot[i];
-            uint8_t took=(uint8_t)(intent.fine-sl->tf),age=(uint8_t)((intent.clock-sl->tq)>=63u?255u:(uint8_t)(took/4u));
-            if(go==1u)intent_note(slot.key,travel,(sl->flags&INTENT_SLOT_RESTARTED)?2u:1u,v,age);     /* the speed that set it off */
-            else intent_note(slot.key,travel,travel>=intent.deep_um?3u:4u,(uint16_t)sl->peak*4u,255u);   /* deep: its fastest window */
-            intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
-            stock_keyboard_press_original(slot.usage,slot.key+1u);
-        }
-    }
-}
+static void intent_flush(void) { lift_flush(keyboard_suppression()); }
 void board_key_process_hook(void) {
     state.key_context=GP_NONE;stock_key_process();state.key_context=GP_NONE;
     if(state.initialized){trace_state();intent_flush();fn_reconcile();fn_transition();}
@@ -996,11 +919,87 @@ static void intent_update(void) {
     }
     intent_scan_end(&intent,&scan,cycle);
 }
+/* ---------- v0.35: Intent owns the press decision, on the key's own event ----------
+ * Measured on the keyboard (v0.34 trace): the scanner writes the key's event (r+9: 1 press, 2 held, 11 release,
+ * 0 idle) and sets the record's pending bit (0x80); the native processor then acts on it once (press/SOCD/layers
+ * on 1, release on 11, nothing on 2 and 0). Intent sits between the two:
+ *  - a judged press (event 1) is hidden (pending cleared) while Intent waits; the scanner's own history is
+ *    never touched, so it carries on as usual;
+ *  - when Intent fires, event 1 is shown again (r+9 = 1, pending): the native processor presses it exactly
+ *    as it would have, with remaps, Fn layers and SOCD;
+ *  - let go before it was judged: a keystroke (approach at the speed line) is shown as event 1 now and its
+ *    event 11 2 ms later (the PC sees both); a creep is let go with nothing sent;
+ *  - pressed again before that release: the native press is hidden (the PC already holds it) and its own
+ *    release later lets it go. One native press always pairs with one native release. */
+#define REC_PENDING 0x80u
+static void gate_show(uintptr_t r,uint8_t event) {
+    store8(r+9,event);store16(r,(uint16_t)(load16(r)|REC_PENDING));store32(STOCK_FLAGS,load32(STOCK_FLAGS)|1u);
+}
+static void gate_hide(uintptr_t r) { uint16_t f=load16(r);if(f&REC_PENDING)store16(r,(uint16_t)(f&~REC_PENDING)); }
+static void intent_gate(void) {
+    const bool on=intent_active(&intent);
+    const uint64_t blocked=keyboard_suppression();
+    uint64_t shown=0;                                   /* events this pass put back: not new presses */
+    for(unsigned i=0;i<INTENT_SLOTS;i++) {
+        struct intent_slot *sl=&intent.slot[i];
+        if(!intent_slot_used(*sl))continue;
+        const unsigned k=sl->key;const uintptr_t r=key_record(k);
+        const uint8_t e=load8(r+9);const bool pend=(load16(r)&REC_PENDING)!=0;
+        if(sl->flags&INTENT_SLOT_TAP) {
+            if(pend&&e==1u) { gate_hide(r);sl->key=INTENT_NONE;continue; }       /* pressed again: it stays down */
+            gate_hide(r);
+            if(!on||(uint8_t)(intent.clock-sl->tq)>=INTENT_TAP_HOLD_Q) { sl->key=INTENT_NONE;gate_show(r,11u);shown|=UINT64_C(1)<<k; }
+            continue;
+        }
+        if(blocked&(UINT64_C(1)<<k)) { sl->key=INTENT_NONE;continue; }          /* the controller has it now */
+        const bool up=pend&&(e==11u||e==0u);
+        if(!on) { sl->key=INTENT_NONE;if(!up&&(e==1u||e==2u)){gate_show(r,1u);shown|=UINT64_C(1)<<k;}continue; }   /* gate off: pass it on */
+        if(up) {                                                                /* let go before it was judged */
+            unsigned tap=intent_tap(&intent,(int)i);
+            if(tap==1u) {
+                intent_note(k,sl->last,7u,sl->approach==255u?0xffffu:(uint16_t)sl->approach*4u,255u);
+                gate_show(r,1u);shown|=UINT64_C(1)<<k;                          /* press now, release 2 ms later */
+            } else {
+                intent_note(k,sl->at,6u,(uint16_t)sl->peak*4u,255u);
+                sl->key=INTENT_NONE;                                            /* its event 11 releases nothing */
+            }
+            continue;
+        }
+        gate_hide(r);
+        uint16_t travel=load16(r+0x1a),v=0;
+        unsigned go=intent_slot_step(&intent,sl,travel,&v);
+        if(go) {
+            uint8_t took=(uint8_t)(intent.fine-sl->tf),age=(uint8_t)((intent.clock-sl->tq)>=63u?255u:(uint8_t)(took/4u));
+            if(go==1u)intent_note(k,travel,(sl->flags&INTENT_SLOT_RESTARTED)?2u:1u,v,age);
+            else intent_note(k,travel,travel>=intent.deep_um?3u:4u,(uint16_t)sl->peak*4u,255u);
+            sl->key=INTENT_NONE;intent_disarm(&intent,k);gate_show(r,1u);shown|=UINT64_C(1)<<k;
+        }
+    }
+    if(!on)return;
+    /* new presses: the scanner's event 1, still pending, on a key Intent judges */
+    const uint64_t mask=intent.key_mask&~blocked&~shown;
+    if(!mask)return;
+    for(unsigned k=0;k<64;k++) {
+        if(!(mask&(UINT64_C(1)<<k)))continue;
+        const uintptr_t r=key_record(k);
+        if(!(load16(r)&REC_PENDING)||load8(r+9)!=1u)continue;
+        if(!(intent.armed&(UINT64_C(1)<<k))) {                                   /* re-press / uncalibrated: not judged */
+            if(intent_find(&intent,k,0)<0)intent_note(k,load16(r+0x1a),4u,0xffffu,255u);
+            continue;
+        }
+        if(intent_find(&intent,k,0)>=0)continue;
+        const uint16_t t=load16(r+0x1a);
+        if(intent_defer(&intent,k,0,0,t))gate_hide(r);                          /* Intent waits: the processor doesn't see it */
+        else intent_note(k,t,t>=intent.deep_um?3u:4u,0xffffu,255u);              /* past the deep point / no room: now */
+    }
+}
 void board_scan_hook(void) {
     stock_scan();
     if(!state.initialized)return;
     trace_state();
     intent_update();
+    intent_gate();
+    trace_state();
     if(state.profile!=load8(0x82ba8))gp_load_current();
     keyboard_policy_update();
     /* Empty/off/hidden controller mappings do not need a second sensor sweep. */
@@ -1116,7 +1115,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,34,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,35,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

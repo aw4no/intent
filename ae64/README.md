@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.34.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.35.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.34 add
+## What v0.19 to v0.35 add
+
+- **Intent decides on the key's own event** (v0.35, stage 1 of owning the press decision). The v0.34 trace on the user's keyboard showed the native pipeline: the scanner writes the key's event (r+9: 1 press, 2 held, 11 release, 0 idle) and sets the record's pending bit 0x80, and the processor acts once per pending event (press with SOCD/layers on 1, release on 11). Intent now works between the two instead of intercepting the processor's press calls: a judged press is hidden (pending cleared; the scanner's history is untouched), and when Intent fires, event 1 is shown again and the native processor presses it exactly as it would have. A keystroke let go before it was judged is shown as event 1 and its event 11 2 ms later; a creep is let go with nothing sent; pressed again before that release, the press is hidden and its own release lets it go. The ledger-level Intent code (deferred press calls, taps from the release hook, SOCD pending fire) is gone; Intent on lift is unchanged. Tests model the measured scanner/processor and cover creep, deep point, fast press, typed tap, re-press inside the tap, gate switched off, unjudged keys, calibration states and SOCD with Intent on/off.
 
 - **Key event trace** (v0.34). Stage 0 of Intent taking over the press decision: `10 52` follows one key and logs, in order, every change of its native event (r+9), latch (r+8) and record flags, and every press/release the native processor makes for it (usage, owner, event), timed in 1/64 ms. 30 entries, drained 9 per reply. Read-only: key handling is exactly v0.33. The patch state grows by 256 B (native heap end 0x8A860, 12,028 B left: the two known 4 KB thread stacks plus ~3.8 KB).
 

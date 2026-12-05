@@ -86,72 +86,75 @@ static void handback(void) {
     }
 }
 
-/* Intent Trigger gates every key's own first press (the v0.13 regression). */
+/* v0.35: Intent gates the key's own event before the native processor. Scanner and processor modelled on the
+ * keyboard's measured behaviour (v0.34 trace): event 1 press, 2 held, 11 release, 0 idle, each change sets the
+ * pending bit 0x80; the processor acts once per pending event (1 press, 11 release). */
+static unsigned T[64],umap[64];
+static void proc(void) {
+    for(unsigned k=0;k<64;k++) {
+        unsigned r=rec(k);if(!(ram[r]&0x80u))continue;ram[r]&=(uint8_t)~0x80u;
+        if(ram[r+9]==1)dispatch_press(k,umap[k]);else if(ram[r+9]==11)dispatch_release(k,umap[k]);
+    }
+}
+static void scanner(void) {
+    for(unsigned k=0;k<64;k++) {
+        unsigned r=rec(k);p16(r+0x1a,T[k]);bool down=T[k]>=100,was=(ram[r+8]&1u)!=0;
+        uint8_t e=down?(was?2:1):(was?11:0);ram[r+8]=down?1:0;
+        if(ram[r+9]!=e){ram[r+9]=e;ram[r]|=0x80u;}
+    }
+}
+static void ms(unsigned n) { while(n--){ for(unsigned q=0;q<4;q++){ now+=q==3;scanner();board_scan_hook();board_key_process_hook(); } } }
 static void intent_gates_own_presses(void) {
     const unsigned keys[3]={KA,KD,KTAB},usages[3]={UA,UD,UTAB};
     for(unsigned i=0;i<3;i++) {
-        setup();unsigned k=keys[i],u=usages[i];
-        unsigned t=0;for(;t<100;t+=10){set(k,t);scan(1);}     /* 10 um/ms creep */
-        set(k,t);own_press(k,u);scan(1);CHECK(!held(u));       /* held back */
-        for(;t<1000;t+=10){set(k,t);scan(1);CHECK(!held(u));}
-        set(k,1000);scan(1);CHECK(held(u));                    /* fires at the deep point */
-        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);
-          CHECK(kind==3&&tr>=1000&&(sp==0xffffu||sp<40)); }     /* held, fired deep, slow */
-        set(k,0);scan(1);own_release(k,u);CHECK(ledger_count()==0);
-        scan(2);tap_down(k);own_press(k,u);CHECK(held(u));     /* fast tap: immediate */
-        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);
-          CHECK(kind==3&&tr==1500); }                            /* already past the deep point: fired at once */
-        set(k,0);scan(1);own_release(k,u);CHECK(ledger_count()==0);
-        scan(2);for(t=0;t<=600;t+=10){set(k,t);scan(1);}       /* slow, never deep */
-        own_press(k,u);scan(1);set(k,0);scan(1);own_release(k,u);
-        CHECK(!held(u)&&ledger_count()==0);                    /* dropped, nothing stuck */
-        /* v0.33 A: a typed keystroke (fast from the top) let go before it was judged: a tap, released 2 ms later */
-        taps=0;press_model=count_press;
-        set(k,0);scan(3);set(k,300);scan(1);own_press(k,u);CHECK(!held(u)&&taps==0);
-        set(k,0);own_release(k,u);CHECK(held(u)&&taps==1);
+        const unsigned k=keys[i],u=usages[i];
+        setup();memset(T,0,sizeof T);umap[k]=u;scan_model=NULL;process_model=proc;taps=0;press_model=count_press;ms(5);
+        /* creep 10 um/ms to 600 and back: never typed */
+        for(unsigned t=0;t<=600;t+=10){T[k]=t;ms(1);CHECK(!held(u));}
+        for(int t=600;t>=0;t-=50){T[k]=(unsigned)t;ms(1);CHECK(!held(u));}
+        CHECK(taps==0&&ledger_count()==0);
+        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==6); }
+        /* creep to the deep point: pressed there, released when let go */
+        ms(5);for(unsigned t=0;t<1000;t+=10){T[k]=t;ms(1);CHECK(!held(u));}
+        T[k]=1000;ms(1);CHECK(held(u)&&taps==1);
+        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==3); }
+        T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
+        /* a fast press: through at once */
+        ms(5);T[k]=400;ms(1);T[k]=1500;ms(1);CHECK(held(u)&&taps==2);
+        T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
+        /* a typed tap let go before it was judged: pressed, ~2 ms, released */
+        ms(5);T[k]=300;ms(1);CHECK(!held(u));T[k]=0;ms(1);CHECK(held(u)&&taps==3);
         { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==7); }
-        /* C: the release called again: nothing more */
-        own_release(k,u);CHECK(taps==1&&ledger_count()==1);
-        scan(1);CHECK(held(u));scan(2);CHECK(!held(u)&&ledger_count()==0);
-        /* D: pressed again while the tap is pending, then held: stays down, one release lets it go */
-        set(k,0);scan(3);set(k,300);scan(1);own_press(k,u);set(k,0);own_release(k,u);CHECK(held(u)&&taps==2);
-        set(k,400);own_press(k,u);own_press(k,u);CHECK(held(u)&&ledger_count()==1&&taps==2);
-        for(unsigned n=0;n<10;n++){set(k,400+n*100);scan(1);own_press(k,u);}CHECK(held(u)&&ledger_count()==1&&taps==2);
-        set(k,0);own_release(k,u);CHECK(!held(u)&&ledger_count()==0);scan(3);CHECK(!held(u)&&ledger_count()==0);
-        /* F: a held tap whose release edge is missed is let go when the key is up */
-        set(k,0);scan(3);set(k,300);scan(1);own_press(k,u);set(k,0);own_release(k,u);own_press(k,u);CHECK(held(u));
-        ram[rec(k)+8]=0;scan(1);CHECK(!held(u)&&ledger_count()==0);
-        /* G: an ordinary judged press still works afterwards */
-        set(k,0);scan(3);for(unsigned t2=50;t2<=1000;t2+=50){set(k,t2);scan(1);if(t2==300)own_press(k,u);}
-        CHECK(held(u));set(k,0);scan(1);own_release(k,u);CHECK(!held(u)&&ledger_count()==0);
-        press_model=ledger_append;
+        ms(2);CHECK(!held(u)&&ledger_count()==0);
+        /* tapped, pressed again before the tap's release: stays down, one release */
+        ms(5);T[k]=300;ms(1);T[k]=0;ms(1);CHECK(held(u)&&taps==4);T[k]=1500;scanner();board_scan_hook();board_key_process_hook();
+        ms(10);CHECK(held(u)&&taps==4&&ledger_count()==1);
+        T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
+        /* waiting when Intent is switched off: passed on */
+        ms(5);for(unsigned t=0;t<=500;t+=10){T[k]=t;ms(1);}CHECK(!held(u));
+        board_test_intent()->enabled=0;ms(1);CHECK(held(u)&&taps==5);
+        T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
+        board_test_intent()->enabled=1;
+        /* a key Intent doesn't judge: straight through */
+        board_test_intent()->key_mask=0;ms(5);for(unsigned t=0;t<=300;t+=10){T[k]=t;ms(1);}CHECK(held(u)&&taps==6);
+        T[k]=0;ms(2);CHECK(!held(u)&&ledger_count()==0);
+        for(unsigned q=0;q<INTENT_SLOTS;q++)CHECK(board_test_intent()->slot[q].key==INTENT_NONE);
+        process_model=NULL;press_model=ledger_append;umap[k]=0;
     }
 }
-
-/* v0.16 hardware bug: after recalibration the status byte is 2 ("New").
- * Every key read as invalid, looked like a fresh tap and fired at once,
- * reporting a constant 2*(travel-40) mm/s (122 at 0.1 mm). */
 static void calibration_status_new(void) {
-    for(unsigned status=1;status<=2;status++) {
-        setup();ram[perf(KA)+8]=(uint8_t)status;scan(2);
-        unsigned t=0;for(;t<101;t+=1){set(KA,t);scan(1);}        /* 1 mm/s super-slow touch */
-        own_press(KA,UA);scan(1);CHECK(!held(UA));                /* held, not fired at once */
-        uint8_t kind,seq0,seq1;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq0);
-        for(;t<1000;t+=10){set(KA,t);scan(1);}
-        set(KA,1000);scan(1);CHECK(held(UA));
-        board_test_intent_last(&kind,&tr,&sp,&seq1);
-        CHECK(seq1!=seq0 && kind==3 && sp<20 && sp!=122);         /* reports slow */
-        set(KA,0);scan(1);own_release(KA,UA);CHECK(ledger_count()==0);
-        scan(2);tap_down(KA);own_press(KA,UA);CHECK(held(UA));    /* a tap still fires at once */
-        board_test_intent_last(&kind,&tr,&sp,&seq1);CHECK(kind==3);
-        set(KA,0);scan(1);own_release(KA,UA);
+    /* calibrated (1 or 2): judged, a super-slow touch waits for the deep point; uncalibrated (0): passes, kind 4 */
+    for(unsigned status=0;status<=2;status++) {
+        setup();memset(T,0,sizeof T);umap[KA]=UA;process_model=proc;ram[perf(KA)+8]=(uint8_t)status;ms(3);
+        for(unsigned t=0;t<=300;t+=1){T[KA]=t;ms(1);}
+        uint8_t kind,seq;uint16_t tr,sp;
+        if(status) {
+            CHECK(!held(UA));for(unsigned t=300;t<1000;t+=10){T[KA]=t;ms(1);}T[KA]=1000;ms(1);CHECK(held(UA));
+            board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==3);
+        } else { CHECK(held(UA));board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==4); }
+        T[KA]=0;ms(2);CHECK(!held(UA)&&ledger_count()==0);
+        process_model=NULL;umap[KA]=0;
     }
-    /* Uncalibrated (0): not judged, passes, reported as kind 4. */
-    setup();ram[perf(KA)+8]=0;scan(2);
-    for(unsigned t=0;t<101;t+=1){set(KA,t);scan(1);}
-    own_press(KA,UA);CHECK(held(UA));
-    uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==4);
-    set(KA,0);scan(1);own_release(KA,UA);CHECK(ledger_count()==0);
 }
 
 /* Model of the stock SOCD handler at 0x4EBA (mode 0, last override), run in
@@ -159,7 +162,10 @@ static void calibration_status_new(void) {
  * (row+1)*(col+1). The partner release uses the partner's token. */
 static unsigned tok(unsigned k) { return (fixture_positions[k][0]+1u)*(fixture_positions[k][1]+1u); }
 static void socd_record(unsigned k,unsigned partner,unsigned kc,unsigned partner_kc) {
+    /* the processor acts on a key only when its event is pending (v0.34 trace) */
     unsigned e=ram[rec(k)+9],ep=ram[rec(partner)+9];
+    if(!(ram[rec(k)]&0x80u)&&!(e==2&&ep==11))return;                   /* held keys are revisited for the hand-back */
+    ram[rec(k)]&=(uint8_t)~0x80u;
     board_key_context(rec(k));
     if(e==1){board_keyboard_press_hook(kc,tok(k));board_keyboard_release_hook(partner_kc,tok(partner));}
     else if(e==2&&ep==11)board_keyboard_press_hook(kc,tok(k));          /* hand-back */
@@ -167,15 +173,20 @@ static void socd_record(unsigned k,unsigned partner,unsigned kc,unsigned partner
     board_key_context(0);
     if(e==1)ram[rec(k)+8]=1; else if(e==11)ram[rec(k)+8]=0;
 }
+static void socd_move(unsigned k,unsigned travel);
+static unsigned trav(unsigned k){return (unsigned)(ram[rec(k)+0x1a]|ram[rec(k)+0x1b]<<8);}
 static void socd_pass(void) {
     now++;board_scan_hook();
     socd_record(KA,KD,UA,UD);socd_record(KD,KA,UD,UA);                 /* A precedes D */
     board_key_process_hook();
+    socd_move(KA,trav(KA));socd_move(KD,trav(KD));                     /* the scanner's next pass */
 }
 /* Event model: 1 on the press pass, then 2; 11 on the key-up pass, then 0. */
 static void socd_move(unsigned k,unsigned travel) {
     p16(rec(k)+0x1a,travel);bool down=travel>=100,was=(ram[rec(k)+8]&1u)!=0;
-    event(k,down?(was?2:1):(was?11:0));
+    uint8_t e=down?(was?2:1):(was?11:0);
+    ram[rec(k)+8]=down?1:0;                                            /* the scanner sets the latch (v0.34 trace) */
+    if(ram[rec(k)+9]!=e){event(k,e);ram[rec(k)]|=0x80u;}
 }
 static void native_socd(void) {
     for(unsigned intent_on=0;intent_on<2;intent_on++)
@@ -185,8 +196,13 @@ static void native_socd(void) {
         socd_move(KA,400);socd_pass();socd_move(KA,1500);socd_pass();     /* fast A */
         socd_move(KA,1500);socd_pass();CHECK(held(UA)&&!held(UD));
         if(slow_d){ for(unsigned t=0;t<100;t+=2){socd_move(KD,t);socd_pass();CHECK(held(UA));} }
-        socd_move(KD,slow_d?100:400);socd_pass();                          /* D actuates: override */
-        CHECK(held(UD)&&!held(UA));                                       /* no overlap, no gap */
+        socd_move(KD,slow_d?100:400);socd_pass();                          /* D actuates */
+        if(intent_on&&slow_d) {                                            /* Intent judges D first: A stays, no gap */
+            CHECK(held(UA)&&!held(UD));
+            for(unsigned t=100;t<=1000;t+=100){socd_move(KD,t);socd_pass();}
+        }
+        socd_move(KD,1500);socd_pass();
+        CHECK(held(UD)&&!held(UA));                                       /* override: no overlap, no gap */
         socd_move(KD,1500);socd_pass();socd_pass();CHECK(held(UD)&&!held(UA));
         socd_move(KD,0);socd_pass();                                       /* D key-up: hand-back */
         CHECK(held(UA)&&!held(UD));
@@ -195,7 +211,7 @@ static void native_socd(void) {
         CHECK(!held(UA)&&!held(UD)&&ledger_count()==0);
         /* Repeat the other way round: hold D, press A. */
         socd_move(KD,400);socd_pass();socd_move(KD,1500);socd_pass();socd_pass();
-        socd_move(KA,400);socd_pass();CHECK(held(UA)&&!held(UD));
+        socd_move(KA,400);socd_pass();socd_move(KA,1500);socd_pass();CHECK(held(UA)&&!held(UD));   /* fast A */
         socd_move(KA,0);socd_pass();CHECK(held(UD)&&!held(UA));
         socd_move(KD,0);socd_pass();socd_pass();CHECK(ledger_count()==0);
     }
