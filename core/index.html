@@ -1186,6 +1186,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <p class="lede">What the AE64 itself measures on one key, as fast as it can be read: the raw magnet reading (white) and the depth its firmware works out from it (red). Press the key slowly and partway, then fast, while it records. If the red line sits flat and then jumps while the white one moves smoothly, the keyboard's own depth is what fools Intent, and Intent can work from the raw reading instead.</p>
     <canvas id="aereccv" width="1100" height="220"></canvas>
     <p class="msg" id="aerecmsg"></p>
+    <p class="label" id="aerdstat"></p>
   </div>
 <!--/AE64-->
   <div class="panel" id="pLive">
@@ -1399,6 +1400,7 @@ function customVersion(r, board) {
 
 class Link {
   constructor(device) {
+    this.echoSeen = 0; this.missed = 0;
     this.device = device; this.wait = null; this.chain = Promise.resolve(); this.lq = Promise.resolve(); this.owner = null; this.listeners = new Set();
     this.onReport = e => this.take(new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength).slice());
   }
@@ -1492,8 +1494,14 @@ class Link {
     // a late answer to an earlier row must not be taken for this one: once the keyboard is seen to echo type and
     // row in its answers, only the matching answer counts
     const t = AXIS[kind] ?? kind, matcher = b => b[0] === 4 && b[1] === 3 && (this.echo !== true || (b[2] === t && b[3] === row));
-    const r = await this.ask([4, 3, t, row], {timeout: 150, matcher}), out = [];
-    if (this.echo === undefined) this.echo = r[2] === t && r[3] === row && (t || row) ? true : (t || row) ? false : undefined; for (let o = 4; o + 1 < LEN; o += 2) out.push(u16(r, o)); return out; }
+    let r;
+    try { r = await this.ask([4, 3, t, row], {timeout: 400, matcher}); this.missed = 0; }
+    catch (e) { if (this.echo === true && ++this.missed >= 3) { this.echo = false; this.echoSeen = 0; } throw e; }   // never stuck on a wrong guess
+    if (this.echo === undefined || (this.echo === false && this.echoSeen !== -1)) {
+      // the keyboard echoes type and row: only trusted after 5 answers in a row agree
+      if (r[2] === t && r[3] === row && (t || row)) { if (++this.echoSeen >= 5) this.echo = true; } else if (t || row) { this.echo = false; this.echoSeen = -1; }
+    }
+    const out = []; for (let o = 4; o + 1 < LEN; o += 2) out.push(u16(r, o)); return out; }
 
   /* ---- advanced keys (06 01 / 06 02) ---- */
   async advanced(p) {
@@ -2446,6 +2454,14 @@ AE.liveXbox = function () {
 
 /* ---------- live reader: depth (04 03 01 row, um), Intent's last press and lift ---------- */
 function stopReader() { readerGen++; }
+// how the live reading is doing (shown on Live Test): reads a second and the last problem
+AE.rd = {n: 0, errs: 0, err: "", t: performance.now()};
+setInterval(() => {
+  const el = g("rdstat"); if (!el || !AE.on) return;
+  const now = performance.now(), sec = (now - AE.rd.t) / 1000, rate = Math.round(AE.rd.n / sec);
+  el.textContent = !AE.t || !AE.t.connected ? "" : `Live reading: ${rate} full reads a second${AE.rd.errs ? ` · ${AE.rd.errs} missed (${AE.rd.err})` : " · nothing missed"}${busyOp ? " · paused while the keyboard is busy" : ""}`;
+  Object.assign(AE.rd, {n: 0, errs: 0, t: now});
+}, 1000);
 function startReader() {
   const gen = ++readerGen;
   (async () => {
@@ -2471,12 +2487,12 @@ function startReader() {
           lastSeq = s.last.seq; renderState();
           if (s.lift) { if (lastLift >= 0 && s.lift.seq !== lastLift && s.lift.last) liftSeen(s.lift.last); lastLift = s.lift.seq; }
         }
-        AE.glowKick(); showDepth(); if (currentTab === "xbox") AE.liveXbox(); if (currentTab === "test") AE.liveKey();
+        AE.rd.n++; AE.glowKick(); showDepth(); if (currentTab === "xbox") AE.liveXbox(); if (currentTab === "test") AE.liveKey();
         // in front on a live page: as fast as it answers; only for the lighting's glow: 30 times a second, which leaves
         // the link free for the lighting itself
         const front = pageActive() && ["test", "intent", "cal", "keys", "xbox", "socd", "adv"].includes(currentTab);
-        await wait(front ? 8 : deep ? 10 : 80);
-      } catch (e) { await wait(30); }          // a missed answer: try again at once, the live view never stalls
+        await wait(front ? 8 : deep ? 16 : 80);
+      } catch (e) { AE.rd.err = e.message; AE.rd.errs++; await wait(30); }          // a missed answer: try again at once, the live view never stalls
     }
   })();
 }
@@ -2615,18 +2631,18 @@ const sentRows = new Map();
 let sentAll = 0;
 function easeStep(now) {
   const dt = ease.t ? Math.min(0.1, Math.max(0, (now - ease.t) / 1000)) : 1; ease.t = now;
-  const dn = ease.fresh ? 1 : 1 - Math.exp(-dt / 0.06); ease.fresh = false;
+  const dn = ease.fresh ? 1 : 1 - Math.exp(-dt / 0.06), up = ease.fresh ? 1 : 1 - Math.exp(-dt / 0.018); ease.fresh = false;
   // eased on the colours as the eye sees them; the light curve comes last, so a fade dims evenly
   const C = ease.cur, O = ease.out, g = LX.gamma, lit = v => Math.round(g ? 255 * Math.pow(Math.min(255, v) / 255, 2.2) : Math.min(255, v));
   const glow = AE.glowOn, D = AE.depth;
   for (let i = 0; i < KEY_N; i++) {
-    const T = AE.out[i], c = C[i], v = T >= c ? T : c + (T - c) * dn; C[i] = Math.abs(v - T) < 0.3 ? T : v;
+    const T = AE.out[i], c = C[i], v = c + (T - c) * (T >= c ? up : dn); C[i] = Math.abs(v - T) < 0.3 ? T : v;
     let x = C[i]; const kI = glowKey[i];
     if (glow && kI >= 0 && D[kI]) x += (255 - x) * Math.min(1, D[kI] / 2500) * 0.85;
     O[i] = lit(x);
   }
   const st = !!AE.sideTest;
-  for (let i = 0; i < SIDE_B; i++) { const T = AE.side[i], c = C[KEY_N + i], v = st || T >= c ? T : c + (T - c) * dn; C[KEY_N + i] = Math.abs(v - T) < 0.3 ? T : v; O[KEY_N + i] = st ? Math.round(C[KEY_N + i]) : lit(C[KEY_N + i]); }
+  for (let i = 0; i < SIDE_B; i++) { const T = AE.side[i], c = C[KEY_N + i], v = st ? T : c + (T - c) * (T >= c ? up : dn); C[KEY_N + i] = Math.abs(v - T) < 0.3 ? T : v; O[KEY_N + i] = st ? Math.round(C[KEY_N + i]) : lit(C[KEY_N + i]); }
 }
 async function sendFrame() {
   const now = performance.now(), all = now - sentAll > 500; if (all) sentAll = now;
@@ -2651,9 +2667,11 @@ function pump() {
   if (AE.sending) { ease.again = true; return; }             // one frame at a time; the newest goes right after
   // a question waiting for its answer goes first: lighting rows sent into the middle of it made answers late,
   // and late answers froze Live Travel
-  if (AE.t.wait) { if (!ease.later) ease.later = setTimeout(() => { ease.later = 0; pump(); }, 3); return; }
+  // ...but only for a moment: with the glow on the keyboard is read all the time, and frames must still flow
+  if (AE.t.wait && performance.now() - (ease.sentAt || 0) < 20) { if (!ease.later) ease.later = setTimeout(() => { ease.later = 0; pump(); }, 3); return; }
   easeStep(performance.now());
   AE.sending = true;
+  ease.sentAt = performance.now();
   sendFrame().then(n => { if (n) LX.sent++; AE.streaming = true; }, () => {}).finally(() => { AE.sending = false; if (ease.again) { ease.again = false; pump(); } });
 }
 // the reader calls this after each depth read: a key that moved goes out now, not at the next studio frame
@@ -2664,16 +2682,26 @@ AE.glowKick = function () {
   for (let i = 0; i < 64; i++) if (Math.abs(D[i] - P[i]) > 40) { moved = true; P[i] = D[i]; }
   if (moved) pump();
 };
+// a steady 60 Hz clock (a worker: never throttled behind a game): frames leave evenly spaced, and between two
+// studio frames each LED is already on its way to the next colour, so a 30 fps studio looks like 60 on the keys
+let clock = null;
+function clockOn() {
+  if (clock) return;
+  try { clock = new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),16)"], {type: "text/javascript"}))); clock.onmessage = () => { if (AE.streaming || AE.sending) pump(); else clockOff(); }; }
+  catch (e) { clock = {terminate() { clearInterval(this.id); }}; clock.id = setInterval(() => { if (AE.streaming || AE.sending) pump(); else clockOff(); }, 16); }
+}
+function clockOff() { if (clock) { clock.terminate(); clock = null; } }
 AE.send = function () {
   if (!AE.on) return false;
   if (!AE.t || !AE.t.connected || !AE.live || AE.busy || AE.paused || AE.t.exclusiveToken) return true;
   if (AE.streaming && !lxStudioActive()) { AE.stop(); return true; }
   if (!lxStudioActive()) return true;
-  if (!AE.streaming && !AE.sending) { ease.fresh = true; ease.t = 0; }
-  pump();
+  if (!AE.streaming && !AE.sending) { ease.fresh = true; ease.t = 0; pump(); }
+  clockOn();
   return true;
 };
 AE.stop = function () {
+  clockOff();
   if (!AE.streaming) return; AE.streaming = false; sentRows.clear();
   if (AE.t && AE.t.connected && AE.live >= 2 && !AE.t.exclusiveToken) AE.t.ask([0x10, 0x51, 1, 0, 0x4c, 0x49, 0x56, 0x31], {timeout: 600}).catch(() => {});
 };
@@ -3081,13 +3109,17 @@ async function record() {
   let k = selected.size === 1 ? [...selected][0] : null;
   if (!k) {
     say("recmsg", "Press the key you want to record (or select it on the board)…", "warn");
+    // what every key reads untouched, so a key that rests at a non-zero depth is never taken for a press
+    const base = new Map();
+    for (let row = 1; row <= 5; row++) { try { base.set(row, await AE.t.sensorRow("route", row)); } catch (e) {} }
     const t0 = performance.now();
     while (!k && performance.now() - t0 < 10000) {
       if (selected.size === 1) { k = [...selected][0]; break; }
       for (let row = 1; row <= 5 && !k; row++) {
         let v; try { v = await AE.t.sensorRow("route", row); } catch (e) { continue; }
+        const b0 = base.get(row); if (!b0) { base.set(row, v); continue; }
         let best = 0, bk = null;
-        for (const x of KEYS) if (x.row === row && v[x.col] <= 6000 && v[x.col] > Math.max(400, best)) { best = v[x.col]; bk = x; }
+        for (const x of KEYS) if (x.row === row && v[x.col] <= 6000) { const d = v[x.col] - (b0[x.col] <= 6000 ? b0[x.col] : 0); if (d > Math.max(500, best)) { best = d; bk = x; } }
         if (bk) k = keys.find(q => q.map === bk.i) || null;
       }
       await wait(5);
