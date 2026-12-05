@@ -2985,11 +2985,17 @@ async function keyCheck() {
     await loadLayout(); await loadTravel();
     const cal = {}; for (let row = 1; row <= 5; row++) cal[row] = await AE.t.sensorRow("calibration", row);
     const inPair = new Set(pairs.flatMap(p => [p[0], p[1]]));
+    // hands off for a moment: what each key reads untouched (a key that reads deep at rest has lost its calibration:
+    // it can glow, flicker, or never type)
+    say("checkmsg", "Checking… don't touch the keyboard for a second.", "warn"); await wait(700);
+    const restMax = {};
+    for (let n = 0; n < 5; n++) { for (let row = 1; row <= 5; row++) { const v = await AE.t.sensorRow("route", row); for (const x of KEYS) if (x.row === row) { const d = v[x.col] <= 6000 ? v[x.col] : 0; restMax[x.i] = Math.max(restMax[x.i] || 0, d); } } await wait(60); }
     let problems = 0;
     for (const k of keys) {
       const a = aeKey(k), t = k.aeTravel, act = t.mode === 1 ? t.rtStart : t.press, range = t.range / 1000, issues = [];
       if (!base[a.row][a.col]) issues.push("not mapped (types nothing)");
       if (cal[a.row][a.col] === 0) issues.push("not calibrated");
+      else if ((restMax[a.i] || 0) >= 150) issues.push(`reads ${(restMax[a.i] / 1000).toFixed(2)} mm while untouched: calibrate again`);
       if (!(act > 0)) issues.push("actuation is 0");
       else if (range && act >= range) issues.push(`actuation ${act.toFixed(2)} mm is past the switch's ${range.toFixed(2)} mm travel`);
       if (range && act + t.deadTop >= range) issues.push(`the top dead zone (${t.deadTop.toFixed(2)} mm) swallows the press`);
