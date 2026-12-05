@@ -1495,8 +1495,16 @@ class Link {
     // row in its answers, only the matching answer counts
     const t = AXIS[kind] ?? kind, matcher = b => b[0] === 4 && b[1] === 3 && (this.echo !== true || (b[2] === t && b[3] === row));
     let r;
-    try { r = await this.ask([4, 3, t, row], {timeout: 400, matcher}); this.missed = 0; }
-    catch (e) { if (this.echo === true && ++this.missed >= 3) { this.echo = false; this.echoSeen = 0; } throw e; }   // never stuck on a wrong guess
+    // an answer normally comes in ~1 ms; now and then the keyboard drops one (a 400 ms hole in a real recording),
+    // so ask again after 60 ms instead of waiting
+    for (let tries = 0; ; tries++) {
+      try { r = await this.ask([4, 3, t, row], {timeout: 60, matcher}); this.missed = 0; break; }
+      catch (e) {
+        if (!this.connected || this.owner) throw e;
+        if (this.echo === true && ++this.missed >= 6) { this.echo = false; this.echoSeen = 0; }   // never stuck on a wrong guess
+        if (tries >= 2) throw e;
+      }
+    }
     if (this.echo === undefined || (this.echo === false && this.echoSeen !== -1)) {
       // the keyboard echoes type and row: only trusted after 5 answers in a row agree
       if (r[2] === t && r[3] === row && (t || row)) { if (++this.echoSeen >= 5) this.echo = true; } else if (t || row) { this.echo = false; this.echoSeen = -1; }
