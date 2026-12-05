@@ -2634,23 +2634,31 @@ AE.stageColors = function () {
 // a frame asks the keyboard (v0.27) to show the frame now, once a frame instead of once a row.
 const KEY_N = 6 * 45, SIDE_B = SIDE_N * 3;
 const glowKey = new Int16Array(KEY_N).fill(-1);
-const ease = {cur: new Float32Array(KEY_N + SIDE_B), out: new Uint8Array(KEY_N + SIDE_B), t: 0, fresh: true, again: false, depth: new Uint16Array(64)};
+const ease = {cur: new Float32Array(KEY_N + SIDE_B), err: new Float32Array(KEY_N + SIDE_B), out: new Uint8Array(KEY_N + SIDE_B), t: 0, fresh: true, again: false, depth: new Uint16Array(64)};
 const sentRows = new Map();
 let sentAll = 0;
 function easeStep(now) {
   const dt = ease.t ? Math.min(0.1, Math.max(0, (now - ease.t) / 1000)) : 1; ease.t = now;
   const dn = ease.fresh ? 1 : 1 - Math.exp(-dt / 0.06), up = ease.fresh ? 1 : 1 - Math.exp(-dt / 0.018); ease.fresh = false;
   // eased on the colours as the eye sees them; the light curve comes last, so a fade dims evenly
-  const C = ease.cur, O = ease.out, g = LX.gamma, lit = v => Math.round(g ? 255 * Math.pow(Math.min(255, v) / 255, 2.2) : Math.min(255, v));
+  // the light curve leaves the dim end only a few LED levels (a fade's tail went 3, 2, 1, off in visible steps):
+  // there, each LED alternates between its two nearest levels 100 times a second so the average lands in between
+  // (temporal dithering, as LED strips do), and the tail fades out smoothly instead of stepping
+  const C = ease.cur, O = ease.out, E = ease.err, g = LX.gamma;
+  const lit = (v, j) => {
+    const f = g ? 255 * Math.pow(Math.min(255, v) / 255, 2.2) : Math.min(255, v);
+    if (f >= 24 || f < 0.05) { E[j] = 0; return Math.round(f); }
+    const o = Math.max(0, Math.round(f + E[j])); E[j] += f - o; if (E[j] > 1) E[j] = 1; else if (E[j] < -1) E[j] = -1; return o;
+  };
   const glow = AE.glowOn, D = AE.depth;
   for (let i = 0; i < KEY_N; i++) {
     const T = AE.out[i], c = C[i], v = c + (T - c) * (T >= c ? up : dn); C[i] = Math.abs(v - T) < 0.3 ? T : v;
     let x = C[i]; const kI = glowKey[i];
     if (glow && kI >= 0 && D[kI]) x += (255 - x) * Math.min(1, D[kI] / 2500) * 0.85;
-    O[i] = lit(x);
+    O[i] = lit(x, i);
   }
   const st = !!AE.sideTest;
-  for (let i = 0; i < SIDE_B; i++) { const T = AE.side[i], c = C[KEY_N + i], v = st ? T : c + (T - c) * (T >= c ? up : dn); C[KEY_N + i] = Math.abs(v - T) < 0.3 ? T : v; O[KEY_N + i] = st ? Math.round(C[KEY_N + i]) : lit(C[KEY_N + i]); }
+  for (let i = 0; i < SIDE_B; i++) { const T = AE.side[i], c = C[KEY_N + i], v = st ? T : c + (T - c) * (T >= c ? up : dn); C[KEY_N + i] = Math.abs(v - T) < 0.3 ? T : v; O[KEY_N + i] = st ? Math.round(C[KEY_N + i]) : lit(C[KEY_N + i], KEY_N + i); }
 }
 async function sendFrame() {
   const now = performance.now(), all = now - sentAll > 500; if (all) sentAll = now;
@@ -2660,7 +2668,7 @@ async function sendFrame() {
   const fr = [];
   for (const [row, data] of rows) {
     const last = sentRows.get(row);
-    if (!all && last && last.length === data.length && last.every((v, i) => Math.abs(v - data[i]) <= 1)) continue;   // a one-step change waits for the next refresh: half the traffic of a slow fade
+    if (!all && last && last.length === data.length && last.every((v, i) => v === data[i])) continue;
     sentRows.set(row, data.slice());
     const f = new Uint8Array(53); f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(data, 8); fr.push(f);
   }
@@ -2676,7 +2684,7 @@ function pump() {
   // a question waiting for its answer goes first: lighting rows sent into the middle of it made answers late,
   // and late answers froze Live Travel
   // ...but only for a moment: with the glow on the keyboard is read all the time, and frames must still flow
-  if (AE.t.wait && performance.now() - (ease.sentAt || 0) < 20) { if (!ease.later) ease.later = setTimeout(() => { ease.later = 0; pump(); }, 3); return; }
+  if (AE.t.wait && performance.now() - (ease.sentAt || 0) < 12) { if (!ease.later) ease.later = setTimeout(() => { ease.later = 0; pump(); }, 3); return; }
   easeStep(performance.now());
   AE.sending = true;
   ease.sentAt = performance.now();
@@ -2690,13 +2698,13 @@ AE.glowKick = function () {
   for (let i = 0; i < 64; i++) if (Math.abs(D[i] - P[i]) > 40) { moved = true; P[i] = D[i]; }
   if (moved) pump();
 };
-// a steady 60 Hz clock (a worker: never throttled behind a game): frames leave evenly spaced, and between two
-// studio frames each LED is already on its way to the next colour, so a 30 fps studio looks like 60 on the keys
+// a steady 100 Hz clock, the keyboard's own frame rate (a worker: never throttled behind a game): frames leave evenly spaced, and between two
+// studio frames each LED is already on its way to the next colour, so a 30 fps studio looks like 100 on the keys
 let clock = null;
 function clockOn() {
   if (clock) return;
-  try { clock = new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),16)"], {type: "text/javascript"}))); clock.onmessage = () => { if (AE.streaming || AE.sending) pump(); else clockOff(); }; }
-  catch (e) { clock = {terminate() { clearInterval(this.id); }}; clock.id = setInterval(() => { if (AE.streaming || AE.sending) pump(); else clockOff(); }, 16); }
+  try { clock = new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),10)"], {type: "text/javascript"}))); clock.onmessage = () => { if (AE.streaming || AE.sending) pump(); else clockOff(); }; }
+  catch (e) { clock = {terminate() { clearInterval(this.id); }}; clock.id = setInterval(() => { if (AE.streaming || AE.sending) pump(); else clockOff(); }, 10); }
 }
 function clockOff() { if (clock) { clock.terminate(); clock = null; } }
 AE.send = function () {
