@@ -42,13 +42,14 @@ static inline void glow_side(uint8_t *acc,int row,int own,int dir,unsigned reach
 static inline void glow_column(uint8_t *acc,int row,int kx,unsigned reach,const uint8_t *w,unsigned dd) {
     for(unsigned d=1;d<=reach;d++) {
         unsigned v=dd*(w?w[d-1]:glow_fade_h[d])>>8;
-        glow_put(acc,glow_at(row-(int)d,kx),v);glow_put(acc,glow_at(row+(int)d,kx),v);
+        /* the column follows the keys' stagger, a quarter key to the right per row down (Q, A, Z, Alt) */
+        glow_put(acc,glow_at(row-(int)d,kx-2*(int)d),v);glow_put(acc,glow_at(row+(int)d,kx+2*(int)d),v);
     }
 }
 static inline void glow_diag(uint8_t *acc,int row,int kx,unsigned dd) {
     for(int d=1;d<=4;d++) {
         unsigned v=dd*glow_fade_d[d]>>8;
-        for(int s=-1;s<=1;s+=2) { glow_put(acc,glow_at(row-d,kx+s*d*8),v);glow_put(acc,glow_at(row+d,kx+s*d*8),v); }
+        for(int s=-1;s<=1;s+=2) { glow_put(acc,glow_at(row-d,kx+s*d*8-2*d),v);glow_put(acc,glow_at(row+d,kx+s*d*8+2*d),v); }
     }
 }
 /* one pressed key: own = any of its cells, dd = its glow (0..255) */

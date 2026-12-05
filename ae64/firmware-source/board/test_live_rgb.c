@@ -65,7 +65,7 @@ int main(void) {
       uint8_t *g=ram+0x8115c;memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=1|(4<<1);g[9]=255;board_dispatch_hook();
       CHECK(last_reply[8]==0&&last_reply[9]==(1|(4<<1))&&last_reply[10]==255);
       ram[0x82b9d]=0;memset(ram+0x8d2d0,0,4);board_fn_render_hook();
-      const unsigned lit[]={3*15+1,4*15+0,4*15+3,5*15+0,2*15+2,1*15+0,1*15+4,2*15+0},dark[]={4*15+2,2*15+1,3*15+2,3*15+0};
+      const unsigned lit[]={3*15+1,4*15+0,4*15+3,5*15+0,5*15+4,2*15+2,2*15+0,1*15+3},dark[]={4*15+2,2*15+1,3*15+2,3*15+0,1*15+0};
       for(unsigned i=0;i<sizeof lit/sizeof *lit;i++)CHECK((word32(0x8d084+lit[i]*4)&0xffu)>0x80u);   /* the fixture's effect is 5a */
       for(unsigned i=0;i<sizeof dark/sizeof *dark;i++)CHECK(word32(0x8d084+dark[i]*4)==0x5a5a5a5au);
       CHECK((word32(0x8d084+(3*15+1)*4)&0xffu)>=200u);              /* the key itself: 85 % white */
@@ -73,7 +73,15 @@ int main(void) {
       memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=0;g[9]=200;board_dispatch_hook();
       board_fn_render_hook();CHECK(word32(0x8d084+(3*15+1)*4)==0x5a5a5a5au);
       memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=1|(7<<1);g[9]=200;board_dispatch_hook();CHECK(last_reply[8]!=0);
-      ram[r+0x1a]=0;ram[r+0x1b]=0; }
+      ram[r+0x1a]=0;ram[r+0x1b]=0;
+      /* big plus from Q goes down the stagger: A, Z, Alt (not Shift); up: 1 */
+      unsigned q=15,rq=rec(q);ram[rq]=(uint8_t)((ram[rq]|1u)&~8u);ram[0x865cc+2*0xd2+1*10+8]=1;ram[rq+0x1a]=(uint8_t)2500;ram[rq+0x1b]=(uint8_t)(2500>>8);
+      memset(g,0,64);g[0]=0x10;g[1]=0x53;g[2]=1;memcpy(g+4,"LIV1",4);g[8]=1|(2<<1);g[9]=255;board_dispatch_hook();CHECK(last_reply[8]==0);
+      board_fn_render_hook();
+      const unsigned qlit[]={2*15+1,3*15+1,4*15+2,1*15+1,2*15+0,2*15+2},qdark[]={4*15+0,5*15+1,3*15+0,3*15+2};
+      for(unsigned i=0;i<sizeof qlit/sizeof *qlit;i++)CHECK((word32(0x8d084+qlit[i]*4)&0xffu)>0x80u);
+      for(unsigned i=0;i<sizeof qdark/sizeof *qdark;i++)CHECK(word32(0x8d084+qdark[i]*4)==0x5a5a5a5au);
+      ram[rq+0x1a]=0;ram[rq+0x1b]=0; }
     /* aw4no egg: a w 4 n o (a repeated report of the same press is fine) */
     const uint8_t word[]={0x04,0x04,0x1a,0x21,0x11,0x12};
     now=20000;for(unsigned i=0;i<sizeof word;i++)board_keyboard_press_hook(word[i],0);

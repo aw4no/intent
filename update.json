@@ -1,19 +1,19 @@
 {
- "core": "1.1.65",
- "page": 102,
- "notes": "Intent 1.1.65 + AE64 firmware v0.40: the key press glow now runs inside the keyboard like on the MG75: instant, on top of the keyboard's own lighting and the studio, all seven shapes on the real key positions, saved to the keyboard. The app no longer reads key depth flat out for the glow, so studio lighting is smooth again.",
+ "core": "1.1.66",
+ "page": 103,
+ "notes": "Intent 1.1.66 + AE64 firmware v0.41: the press glow's columns and diagonals follow the keys' stagger: down from Q is A, Z, Alt (not Shift), down from A on the X shape is X, then the spacebar.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "4a9addf1c3a0b1314c5627cc133da53eb5a67c30345a386ab482aa1e23fe6f12",
+  "index.html": "eb01b4453281c0647c69ed84d501e28b76f59bc633a8ff972277b98805a4d954",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "64633b0d6de103bfacab02a5966a1fee9e95cf27c10566793445dbe976744cdd"
+  "version.json": "b7eb957c8524a1f582a786bf1dea766f43b0f93ebfe8d10fa9ce6ac8f629da96"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1061489,
+  "index.html": 1061764,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
