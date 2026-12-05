@@ -2736,6 +2736,7 @@ function clockOn() {
 function clockOff() { if (clock) { clock.terminate(); clock = null; } }
 AE.send = function () {
   if (!AE.on) return false;
+  if (performance.now() < AE.ownPreview) return true;            // the keyboard's own lighting is being previewed
   if (!AE.t || !AE.t.connected || !AE.live || AE.busy || AE.paused || AE.t.exclusiveToken) return true;
   if (AE.streaming && !lxStudioActive()) { AE.stop(); return true; }
   if (!lxStudioActive()) return true;
@@ -3063,17 +3064,42 @@ async function refreshOwnLight() {
   olLabels();
 }
 function olLabels() { for (const id of ["olbright", "olspeed", "sdbright", "sdspeed"]) { const v = g(id + "v"); if (v) v.textContent = g(id).value + " %"; } }
+// what the controls say -> the keyboard's RAM (shown at once, not kept after unplugging until saved)
+async function applyOwnLight() {
+    const b = Object.assign({}, AE.ownLight, {open: (g("olnorth").checked ? 2 : 0) | (g("olsouth").checked ? 1 : 0), mode: +g("olmode").value, bright: +g("olbright").value, speed: +g("olspeed").value});
+    const pal = (AE.pal || []).slice(); while (pal.length < 8) pal.push([255, 255, 255]); const slot = (AE.ownLight && AE.ownLight.color) % 8 || 1; pal[slot] = unhex(g("olcolor").value); b.color = g("olrainbow").checked ? 0 : slot;
+    await AE.t.setPalette(pal, 0); await AE.t.setLightBase(b, 0);
+    const sb = Object.assign({}, AE.sideLight, {open: g("sdon").checked ? 1 : 0, mode: +g("sdmode").value, bright: +g("sdbright").value, speed: +g("sdspeed").value});
+    const sp = (AE.sidePal || []).slice(); while (sp.length < 8) sp.push([255, 255, 255]); const ss = (AE.sideLight && AE.sideLight.color) % 8 || 1; sp[ss] = unhex(g("sdcolor").value); sb.color = g("sdrainbow").checked ? 0 : ss;
+    await AE.t.setPalette(sp, 1); await AE.t.setLightBase(sb, 1);
+    return {b, pal, sb, sp};
+}
+// a change in the panel shows on the keyboard straight away: the studio steps aside for a few seconds so you see
+// the keyboard's own lighting, then comes back. Save to keyboard (here or at the top) keeps it.
+AE.olDirty = false; AE.ownPreview = 0;
+let olTimer = 0;
+function olChanged() {
+  olLabels(); AE.olDirty = true; try { savePending(); } catch (e) {}
+  clearTimeout(olTimer);
+  olTimer = setTimeout(async () => {
+    if (!AE.t || !AE.t.connected || busyOp) return;
+    AE.ownPreview = performance.now() + 6000; AE.stop();
+    try { await applyOwnLight(); say("olmsg", (LX.on ? "Showing the keyboard's own lighting for a few seconds (the studio steps aside). " : "Showing it on the keyboard. ") + "Save to keyboard keeps it after unplugging.", "warn"); }
+    catch (e) { say("olmsg", e.message, "bad"); }
+  }, 250);
+}
+AE.pendingCount = () => AE.olDirty ? 1 : 0;
+AE.saveExtra = async () => { if (!AE.olDirty) return []; await setOwnLight(); return AE.olDirty ? [] : ["The keyboard's own lighting"]; };
 async function setOwnLight() {
   try {
     // colour slot 0 is the rainbow; a picked colour goes into slot 1 and selects it
-    const b = Object.assign({}, AE.ownLight, {open: (g("olnorth").checked ? 2 : 0) | (g("olsouth").checked ? 1 : 0), mode: +g("olmode").value, bright: +g("olbright").value, speed: +g("olspeed").value});
-    const pal = (AE.pal || []).slice(); while (pal.length < 8) pal.push([255, 255, 255]); const slot = b.color % 8 || 1; pal[slot] = unhex(g("olcolor").value); if (!g("olrainbow").checked) b.color = slot; else b.color = 0;
-    await AE.t.setPalette(pal, 0); await AE.t.setLightBase(b, 0);
-    const sb = Object.assign({}, AE.sideLight, {open: g("sdon").checked ? 1 : 0, mode: +g("sdmode").value, bright: +g("sdbright").value, speed: +g("sdspeed").value});
-    const sp = (AE.sidePal || []).slice(); while (sp.length < 8) sp.push([255, 255, 255]); const ss = sb.color % 8 || 1; sp[ss] = unhex(g("sdcolor").value); sb.color = g("sdrainbow").checked ? 0 : ss;
-    await AE.t.setPalette(sp, 1); await AE.t.setLightBase(sb, 1);
-    await AE.t.save(H.SAVE.lighting); AE.ownLight = b; AE.pal = pal; AE.sideLight = sb; AE.sidePal = sp;
-    say("olmsg", "Saved on the keyboard. It shows whenever the studio isn't sending.", "good");
+    const {b, pal, sb, sp} = await applyOwnLight();
+    await AE.t.save(H.SAVE.lighting); AE.ownLight = b; AE.pal = pal; AE.sideLight = sb; AE.sidePal = sp; AE.olDirty = false;
+    // read it back: what the keyboard now holds, so "saved" is never a guess
+    const rb = await AE.t.lightBase(0);
+    const same = rb.mode === b.mode && rb.bright === b.bright && rb.speed === b.speed && (rb.open & 3) === (b.open & 3);
+    say("olmsg", same ? `Saved on the keyboard: effect ${b.mode + 1}, brightness ${b.bright} %, speed ${b.speed} %. It shows whenever the studio isn't sending${LX.on ? " (the studio is on now, so it shows when you turn the studio off or close the app)" : ""}.` : `The keyboard kept effect ${rb.mode + 1}, brightness ${rb.bright} % instead: it may not support that setting.`, same ? "good" : "warn");
+    try { savePending(); } catch (e) {}
   } catch (e) { say("olmsg", e.message, "bad"); }
 }
 // "Check the LEDs": what the keyboard reports about its lighting, then every LED white for two seconds through the
@@ -3234,7 +3260,8 @@ function wire() {
   g("macrec").onclick = macroRecord; g("macsave").onclick = () => exclusive(macroSave, [g("macsave")]);
   g("macclear").onclick = () => { MAC.steps = []; drawMacro(); };
   g("olsave").onclick = () => exclusive(setOwnLight, [g("olsave")]);
-  for (const id of ["olbright", "olspeed", "sdbright", "sdspeed"]) g(id).oninput = olLabels;
+  for (const id of ["olbright", "olspeed", "sdbright", "sdspeed"]) g(id).oninput = olChanged;
+  for (const id of ["olnorth", "olsouth", "olmode", "olcolor", "olrainbow", "sdon", "sdmode", "sdcolor", "sdrainbow"]) if (g(id)) g(id).addEventListener("change", olChanged);
   { const c = g("curve"); if (c) { c.value = String(AE.curve); c.onchange = () => { AE.curve = +c.value || 2.2; try { localStorage.setItem("ae64-curve", String(AE.curve)); } catch (e) {} }; } }
   g("sdlive").checked = AE.sideCfg.on; g("sdlive").onchange = () => { AE.sideCfg.on = g("sdlive").checked; sideSave(); };
   g("sdfind").onclick = sideFind;
@@ -3619,6 +3646,7 @@ function savePending() {                         // the button shows how many ch
   if (!cfg || !savedCfg) return;
   readCfgInputs();
   const ch = cfgChanges(savedCfg, cfg), b = $("save");
+  if (XON() && X().pendingCount && X().pendingCount()) ch.push("The keyboard's own lighting");
   b.textContent = ch.length ? `Save to keyboard (${ch.length})` : "Save to keyboard";
   b.title = ch.length ? "Not saved yet:\n" + ch.join("\n") : "Everything is saved on the keyboard.";
 }
@@ -3632,6 +3660,8 @@ function saveReport(title, lines, kind) {        // a small list under the butto
 $("save").onclick = async () => {
   try {
     readCfgInputs(); const ch = cfgChanges(savedCfg, cfg);
+    // a keyboard can have settings of its own outside Intent's (the AE64's own lighting): saved here too
+    if (XON() && X().saveExtra) ch.push(...await X().saveExtra());
     await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
     if (r[5] === 0) {
       savedCfg = JSON.parse(JSON.stringify(cfg));
