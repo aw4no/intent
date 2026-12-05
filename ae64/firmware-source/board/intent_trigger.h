@@ -254,7 +254,7 @@ static inline unsigned intent_tap(struct intent_state *s,unsigned key,uint8_t us
     }
     bool fast=(uint32_t)sl->peak*8u>=s->speed;
     if(!quick&&!fast)return 0;
-    sl->flags|=INTENT_SLOT_TAP;sl->tq=s->clock;
+    sl->key=INTENT_NONE;                                /* v0.30: nothing is kept: the caller presses and releases at once */
     return 1;
 }
 /* The tap's key pressed again before its release went out: the PC still holds it, so the press is

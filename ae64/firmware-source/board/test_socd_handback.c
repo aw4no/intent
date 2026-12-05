@@ -29,6 +29,8 @@ static bool held(unsigned usage) {
     for(unsigned i=0;i<ledger_count();i++)if(ram[0x80608+2*i]==usage)return true;
     return false;
 }
+static unsigned taps;
+static void count_press(uint32_t usage,uint32_t owner) { taps++;ledger_append(usage,owner); }
 enum { KA=29, KD=31, KW=16, KTAB=14, UA=4, UD=7, UX=27, UTAB=43 };
 static void valid(unsigned k) { ram[rec(k)]|=1;ram[perf(k)+8]=1;p16(perf(k)+2,3340); }
 static void scan(unsigned n) { while(n--){now++;board_scan_hook();board_key_process_hook();} }
@@ -103,19 +105,17 @@ static void intent_gates_own_presses(void) {
         scan(2);for(t=0;t<=600;t+=10){set(k,t);scan(1);}       /* slow, never deep */
         own_press(k,u);scan(1);set(k,0);scan(1);own_release(k,u);
         CHECK(!held(u)&&ledger_count()==0);                    /* dropped, nothing stuck */
-        /* v0.28: a quick jiggle let go before it was judged is a tap: pressed, held ~2 ms, released */
-        set(k,0);scan(3);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);CHECK(!held(u));
-        set(k,0);own_release(k,u);CHECK(held(u));
+        /* v0.30: a quick jiggle let go before it was judged is a tap: one press and one release, at once */
+        taps=0;press_model=count_press;
+        set(k,0);scan(3);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);CHECK(!held(u)&&taps==0);
+        set(k,0);own_release(k,u);CHECK(taps==1&&!held(u)&&ledger_count()==0);
         { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==7); }
-        scan(1);scan(3);CHECK(!held(u)&&ledger_count()==0);
-        /* the native release called twice for one tap: one press, one release, nothing stuck */
-        set(k,0);scan(3);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);
-        set(k,0);dispatch_release(k,u);dispatch_release(k,u);ram[rec(k)+8]=0;CHECK(held(u)&&ledger_count()==1);
-        scan(4);CHECK(!held(u)&&ledger_count()==0);
-        /* pressed again before the tap's release went out: stays down, one release lets it go */
-        set(k,0);scan(3);set(k,200);scan(1);own_press(k,u);set(k,0);own_release(k,u);CHECK(held(u));
-        set(k,250);own_press(k,u);CHECK(held(u)&&ledger_count()==1);scan(5);CHECK(held(u));
-        set(k,0);scan(1);own_release(k,u);scan(1);CHECK(!held(u)&&ledger_count()==0);
+        own_release(k,u);CHECK(taps==1&&ledger_count()==0);              /* the release called again: nothing more */
+        /* re-pressed from the top right after the tap and held: judged and fired once, released once */
+        scan(1);set(k,150);scan(1);set(k,300);scan(1);own_press(k,u);own_press(k,u);
+        for(unsigned t2=300;t2<=1000;t2+=100){set(k,t2);scan(1);}CHECK(held(u));
+        set(k,0);scan(1);own_release(k,u);scan(3);CHECK(!held(u)&&ledger_count()==0);
+        press_model=ledger_append;
     }
 }
 

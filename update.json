@@ -1,19 +1,19 @@
 {
- "core": "1.1.53",
- "page": 90,
- "notes": "Intent 1.1.53 + AE64 firmware v0.29: fixes a key that stopped typing after a quick tap (v0.28 could leave it held down on the PC). Unplug and replug the keyboard once to free a key that is stuck now.",
+ "core": "1.1.54",
+ "page": 91,
+ "notes": "Intent 1.1.54 + AE64 firmware v0.30: fixes keys getting stuck held (O repeating by itself). Quick taps are sent as a press and release together; nothing is held back any more.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "6f24508833dc13d71c056d127af0bd80129a2ead2ddfc92fbfbcbfa4cc12e01e",
+  "index.html": "9fa3ec8127105f84c79ce3ecb9728337a9c99984ba81dd54bed74871b131f255",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "1d3832a8d7d05512e7c2d68f69d084e6f75fa100c87a306afbb79cb6473174e9"
+  "version.json": "af2833bd5bfb0aff1de2303bef1275fbd578711e782bd047b247f398a1f8bc66"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1031730,
+  "index.html": 1031690,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
