@@ -2706,38 +2706,50 @@ function easeStep(now) {
     }
   }
 }
+// The keyboard takes one report at a time: reports that arrive back to back while it is busy drawing can
+// overwrite each other (a dropped row stays stale until it is sent again: a small flicker). So the rows leave
+// at most four at a time, never in bursts of eight: the row that differs most from what the keyboard shows
+// goes first, and a row nobody changed is still sent again after 100 ms in case it was lost.
+const ROWS_PER_TICK = 4;
+const sentAt = new Map();
 async function sendFrame() {
-  const now = performance.now(), all = now - sentAll > 500; if (all) sentAll = now;
+  const now = performance.now();
   const rows = [];
   for (let row = 1; row <= 5; row++) rows.push([row, ease.out.subarray(row * 45, row * 45 + 45)]);
   if (AE.live >= 3 && (AE.sideCfg.on || AE.sideTest)) for (let row = 6; row <= 8; row++) { const a = KEY_N + (row - 6) * 45; rows.push([row, ease.out.subarray(a, Math.min(KEY_N + SIDE_B, a + 45))]); }
-  const fr = [];
-  // one unchanged row goes out again each frame, round the board: a row the keyboard missed is put right within
-  // a few frames instead of showing stale colours until it next changes
-  ease.rr = ((ease.rr || 0) + 1) % rows.length; const again = rows[ease.rr] && rows[ease.rr][0];
+  const pick = [];
   for (const [row, data] of rows) {
-    const last = sentRows.get(row);
-    if (!all && row !== again && last && last.length === data.length && last.every((v, i) => v === data[i])) continue;
-    sentRows.set(row, data.slice());
-    const f = new Uint8Array(53); f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(data, 8); fr.push(f);
+    const last = sentRows.get(row), age = now - (sentAt.get(row) || 0);
+    let diff = 0;
+    if (!last || last.length !== data.length) diff = 1e6; else for (let i = 0; i < data.length; i++) diff += Math.abs(data[i] - last[i]);
+    if (!diff && age < 100) continue;
+    pick.push([diff + age * 0.5, row, data]);
   }
-  if (!fr.length) return false;
-  fr[fr.length - 1][3] = 1;                                   // the frame is complete: show it
-  await Promise.all(fr.map(f => AE.t.postNow(f)));
-  return true;
+  if (!pick.length) return false;
+  pick.sort((a, b) => b[0] - a[0]);
+  const fr = pick.slice(0, ROWS_PER_TICK).map(([, row, data]) => {
+    sentRows.set(row, data.slice()); sentAt.set(row, now);
+    const f = new Uint8Array(53); f.set([0x10, 0x50, row, 0, 0x4c, 0x49, 0x56, 0x31]); f.set(data, 8); return f;
+  });
+  // ask the keyboard to show it now at most every 9 ms (about its own frame rate); in between, its own 10 ms
+  // frame picks the rows up
+  let marked = false;
+  if (now - (ease.markAt || 0) >= 9) { fr[fr.length - 1][3] = 1; ease.markAt = now; marked = true; }
+  for (const f of fr) await AE.t.postNow(f);
+  return marked;                                              // counted as a frame on the keyboard
 }
 function pump() {
   if (!AE.on || !AE.t || !AE.t.connected || !AE.live || AE.t.exclusiveToken || !lxStudioActive() || !LX.on) return;
   if (AE.busy || AE.paused) return;
-  if (AE.sending) { ease.again = true; return; }             // one frame at a time; the newest goes right after
+  if (AE.sending || performance.now() - (ease.sentAt || 0) < 4) return;   // never back to back: the next tick sends the rest
   // a question waiting for its answer goes first: lighting rows sent into the middle of it made answers late,
   // and late answers froze Live Travel
   // ...but only for a moment: with the glow on the keyboard is read all the time, and frames must still flow
-  if (AE.t.wait && performance.now() - (ease.sentAt || 0) < 12) { if (!ease.later) ease.later = setTimeout(() => { ease.later = 0; pump(); }, 3); return; }
+  if (AE.t.wait && performance.now() - (ease.sentAt || 0) < 6) return;
   easeStep(performance.now());
   AE.sending = true;
   ease.sentAt = performance.now();
-  sendFrame().then(n => { if (n) LX.sent++; AE.streaming = true; }, () => {}).finally(() => { AE.sending = false; if (ease.again) { ease.again = false; pump(); } });
+  sendFrame().then(n => { if (n) LX.sent++; AE.streaming = true; }, () => {}).finally(() => { AE.sending = false; });
 }
 // the reader calls this after each depth read: a key that moved goes out now, not at the next studio frame
 AE.glowKick = function () {
@@ -2752,8 +2764,8 @@ AE.glowKick = function () {
 let clock = null;
 function clockOn() {
   if (clock) return;
-  try { clock = new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),10)"], {type: "text/javascript"}))); clock.onmessage = () => { if (AE.streaming || AE.sending) pump(); else clockOff(); }; }
-  catch (e) { clock = {terminate() { clearInterval(this.id); }}; clock.id = setInterval(() => { if (AE.streaming || AE.sending) pump(); else clockOff(); }, 10); }
+  try { clock = new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),5)"], {type: "text/javascript"}))); clock.onmessage = () => { if (AE.streaming || AE.sending) pump(); else clockOff(); }; }
+  catch (e) { clock = {terminate() { clearInterval(this.id); }}; clock.id = setInterval(() => { if (AE.streaming || AE.sending) pump(); else clockOff(); }, 5); }
 }
 function clockOff() { if (clock) { clock.terminate(); clock = null; } }
 AE.send = function () {
@@ -2768,7 +2780,7 @@ AE.send = function () {
 };
 AE.stop = function () {
   clockOff();
-  if (!AE.streaming) return; AE.streaming = false; sentRows.clear();
+  if (!AE.streaming) return; AE.streaming = false; sentRows.clear(); sentAt.clear();
   if (AE.t && AE.t.connected && AE.live >= 2 && !AE.t.exclusiveToken) AE.t.ask([0x10, 0x51, 1, 0, 0x4c, 0x49, 0x56, 0x31], {timeout: 600}).catch(() => {});
 };
 AE.preview = function (cv) {
