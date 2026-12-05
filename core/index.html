@@ -2658,7 +2658,7 @@ const glowKey = new Int16Array(KEY_N).fill(-1);
 // the light curve for the AE64's LEDs: 2.2 matches the screen, lower blends colours into each other more evenly
 AE.dither = (() => { try { return localStorage.getItem("ae64-dither") === "1"; } catch (e) { return false; } })();
 AE.curve = (() => { try { const v = +localStorage.getItem("ae64-curve"); return v >= 1 && v <= 2.6 ? v : 1.8; } catch (e) { return 1.8; } })();
-const ease = {cur: new Float32Array(KEY_N + SIDE_B), f: new Float32Array(KEY_N + SIDE_B), acc: new Float32Array((KEY_N + SIDE_B) / 3), err: new Float32Array(KEY_N + SIDE_B), out: new Uint8Array(KEY_N + SIDE_B), t: 0, fresh: true, again: false, depth: new Uint16Array(64)};
+const ease = {cur: new Float32Array(KEY_N + SIDE_B), f: new Float32Array(KEY_N + SIDE_B), acc: new Float32Array((KEY_N + SIDE_B) / 3), hold: new Float64Array((KEY_N + SIDE_B) / 3), err: new Float32Array(KEY_N + SIDE_B), out: new Uint8Array(KEY_N + SIDE_B), t: 0, fresh: true, again: false, depth: new Uint16Array(64)};
 const sentRows = new Map();
 let sentAll = 0;
 function easeStep(now) {
@@ -2694,11 +2694,18 @@ function easeStep(now) {
       // little hysteresis so an LED hovering near the edge never blinks
       let on;
       if (AE.dither) { A[n] += m / 9; on = A[n] >= 1; if (on) A[n] -= 1; }
-      else { on = A[n] ? m >= 3.5 : m >= 5.5; A[n] = on ? 1 : 0; }
+      else {
+        // a dark scene (Gaming mode's faint floor, a dim screen) sits right at this edge and the picture's noise
+        // pushed LEDs across it: wide hysteresis, and an LED that just switched keeps its state for 300 ms
+        const want = A[n] ? m >= 2.5 : m >= 6, H = ease.hold;
+        on = !!A[n];
+        if (want !== on && now - H[n] >= 300) { on = want; H[n] = now; }
+        A[n] = on ? 1 : 0;
+      }
       const k = on ? 9 / m : 0;
       O[p] = Math.round(a * k); O[p + 1] = Math.round(b * k); O[p + 2] = Math.round(c * k); continue;
     }
-    if (AE.dither) A[n] = 0; else A[n] = 1;
+    if (AE.dither) A[n] = 0; else { if (!A[n]) ease.hold[n] = now; A[n] = 1; }
     for (let q = p; q < p + 3; q++) {
       const f = F[q];
       if (!AE.dither || f >= 24 || f < 0.05) { E[q] = 0; O[q] = Math.round(f); continue; }
