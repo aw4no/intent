@@ -572,6 +572,8 @@ void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 &&
        (keyboard_suppression()&(UINT64_C(1)<<state.key_context)))return;
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
+    /* Pressed again while its tap is still down on the PC: it stays down (one press, one release). */
+    if(state.initialized && state.key_context<64 && intent_tap_repress(&intent,state.key_context,(uint8_t)usage))return;
     /* Pressed again while its lift was held: the PC still has it down. */
     if(state.initialized && state.key_context<64 && intent_lift_repress(&lift,state.key_context,(uint8_t)usage))return;
     egg_feed((uint8_t)usage);
@@ -623,7 +625,7 @@ static uint8_t partner_holder(uint8_t usage,uint8_t token) {
 static void intent_fire_pending(unsigned key) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
-        if(!intent_slot_used(slot)||slot.key!=key)continue;
+        if(!intent_slot_used(slot)||slot.key!=key||(slot.flags&(INTENT_SLOT_TAP|INTENT_SLOT_HELD)))continue;
         uint16_t travel=load16(key_record(key)+0x1a);
         intent_note(key,travel,4u,0xffffu,255u);
         intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
@@ -647,6 +649,18 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
      * Suppressed releases then cannot remove an unbound alias with the same
      * usage and a colliding native row/column product token. */
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
+    /* v0.33: a press still waiting at its release: a keystroke goes out as a tap, a creep is dropped. */
+    if(state.initialized && state.key_context<64) {
+        int ti=intent_find(&intent,state.key_context,(uint8_t)usage);
+        if(ti>=0) {
+            const struct intent_slot sl=intent.slot[ti];
+            unsigned tap=intent_tap(&intent,ti);
+            if(tap==1u) { intent_note(state.key_context,sl.last,7u,sl.approach==255u?0xffffu:(uint16_t)sl.approach*4u,255u);
+                          stock_keyboard_press_original((uint8_t)usage,state.key_context+1u);return; }
+            if(tap==2u)return;                                  /* the same release again: the tap's release is pending */
+            if(tap==3u) { stock_keyboard_release_original(usage,state.key_context+1u);return; }   /* held tap: let go now */
+        }
+    }
     /* A deferred press never reached the ledger: drop it, nothing to remove. */
     uint16_t dropped_peak=0,dropped_at=0;
     if(state.initialized && state.key_context<64 &&
@@ -743,6 +757,14 @@ static void intent_flush(void) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
         if(!intent_slot_used(slot))continue;
+        if(slot.flags&(INTENT_SLOT_TAP|INTENT_SLOT_HELD)) {
+            bool up=!(load8(key_record(slot.key)+8)&1u);
+            /* pending: released once the PC has seen it; held: only if its release edge was missed */
+            if((slot.flags&INTENT_SLOT_TAP)?(uint8_t)(intent.clock-slot.tq)>=INTENT_TAP_HOLD_Q:up) {
+                intent.slot[i].key=INTENT_NONE;stock_keyboard_release_original(slot.usage,slot.key+1u);
+            }
+            continue;
+        }
         uintptr_t r=key_record(slot.key);
         /* Released (missed release edge), or now controller-only: drop. */
         if((blocked&(UINT64_C(1)<<slot.key)) || !(load8(r+8)&1u)) { intent_release(&intent,slot.key,slot.usage);continue; }
@@ -1054,7 +1076,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,32,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,33,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

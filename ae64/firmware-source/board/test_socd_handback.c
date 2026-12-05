@@ -29,6 +29,8 @@ static bool held(unsigned usage) {
     for(unsigned i=0;i<ledger_count();i++)if(ram[0x80608+2*i]==usage)return true;
     return false;
 }
+static unsigned taps;
+static void count_press(uint32_t usage,uint32_t owner) { taps++;ledger_append(usage,owner); }
 enum { KA=29, KD=31, KW=16, KTAB=14, UA=4, UD=7, UX=27, UTAB=43 };
 static void valid(unsigned k) { ram[rec(k)]|=1;ram[perf(k)+8]=1;p16(perf(k)+2,3340); }
 static void scan(unsigned n) { while(n--){now++;board_scan_hook();board_key_process_hook();} }
@@ -103,6 +105,26 @@ static void intent_gates_own_presses(void) {
         scan(2);for(t=0;t<=600;t+=10){set(k,t);scan(1);}       /* slow, never deep */
         own_press(k,u);scan(1);set(k,0);scan(1);own_release(k,u);
         CHECK(!held(u)&&ledger_count()==0);                    /* dropped, nothing stuck */
+        /* v0.33 A: a typed keystroke (fast from the top) let go before it was judged: a tap, released 2 ms later */
+        taps=0;press_model=count_press;
+        set(k,0);scan(3);set(k,300);scan(1);own_press(k,u);CHECK(!held(u)&&taps==0);
+        set(k,0);own_release(k,u);CHECK(held(u)&&taps==1);
+        { uint8_t kind,seq;uint16_t tr,sp;board_test_intent_last(&kind,&tr,&sp,&seq);CHECK(kind==7); }
+        /* C: the release called again: nothing more */
+        own_release(k,u);CHECK(taps==1&&ledger_count()==1);
+        scan(1);CHECK(held(u));scan(2);CHECK(!held(u)&&ledger_count()==0);
+        /* D: pressed again while the tap is pending, then held: stays down, one release lets it go */
+        set(k,0);scan(3);set(k,300);scan(1);own_press(k,u);set(k,0);own_release(k,u);CHECK(held(u)&&taps==2);
+        set(k,400);own_press(k,u);own_press(k,u);CHECK(held(u)&&ledger_count()==1&&taps==2);
+        for(unsigned n=0;n<10;n++){set(k,400+n*100);scan(1);own_press(k,u);}CHECK(held(u)&&ledger_count()==1&&taps==2);
+        set(k,0);own_release(k,u);CHECK(!held(u)&&ledger_count()==0);scan(3);CHECK(!held(u)&&ledger_count()==0);
+        /* F: a held tap whose release edge is missed is let go when the key is up */
+        set(k,0);scan(3);set(k,300);scan(1);own_press(k,u);set(k,0);own_release(k,u);own_press(k,u);CHECK(held(u));
+        ram[rec(k)+8]=0;scan(1);CHECK(!held(u)&&ledger_count()==0);
+        /* G: an ordinary judged press still works afterwards */
+        set(k,0);scan(3);for(unsigned t2=50;t2<=1000;t2+=50){set(k,t2);scan(1);if(t2==300)own_press(k,u);}
+        CHECK(held(u));set(k,0);scan(1);own_release(k,u);CHECK(!held(u)&&ledger_count()==0);
+        press_model=ledger_append;
     }
 }
 

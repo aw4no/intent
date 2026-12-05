@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.32.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.33.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.32 add
+## What v0.19 to v0.33 add
+
+- **Every keystroke registers, Intent on all keys** (v0.33). A press let go before it was judged used to be dropped, so quick typing lost letters. Now its approach is measured (from leaving the top to the actuation point; six keys tracked, 12 B): at the speed line or faster it is a keystroke and goes out as a tap, a slower creep is still dropped. The tap lives in its slot until it is released, so one press always pairs with one release: pending (released 2 ms later, so the PC sees it), or held (pressed again meanwhile: stays down, released by the next native release, or when the key is found up). Tests: typed tap, repeated release, re-press held through many press calls, missed release edge, normal press afterwards, slow creep still dropped.
 
 - **Quick taps taken back out** (v0.32). v0.28 to v0.31 tried to send a press that was let go before Intent judged it. On real hardware every variant either left keys stuck down or lost fast letters and Space. v0.32 is v0.27's key handling exactly (a press let go before it was judged is not sent), plus v0.28's save fix. The tap work stays out until it can be tested on a keyboard.
 
