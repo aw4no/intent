@@ -1,19 +1,19 @@
 {
- "core": "1.1.72",
- "page": 109,
- "notes": "Intent 1.1.72: Monet palette for Follow my screen (a colour scheme picked from your screen, like Android's Material You). Updates: the app always sees a new release at once and downloads exactly that release (no more stale \"no update\" or damaged-file errors right after a release), checks 3 s after starting, every hour and when you open its window, and Update app installs and restarts or reloads by itself, with no \"restart to finish\" left over.",
+ "core": "1.1.73",
+ "page": 110,
+ "notes": "Intent 1.1.73: Movie mode, ambilight made for films: black bars are found and left out, subtitles don't light the keys, colours glide smoothly but follow scene cuts at once, dark scenes go dark. Two styles: Ambilight (the picture's edges round the board, the middle dimmer) and Immersive (the whole picture, softened).",
  "files": {
   "core.js": "794f33d0b7c486651a99274e16332f853ecccba5f566b1db329c8dd11769f5e5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "e107d4c00052363b180b73b9ab0c148c790e1e922cb5e57387debd77ad9dc2d1",
+  "index.html": "ed2a048edefb5b3132e79b0f89ac33f6a4128ca09bff8d4ebce75e36ba6da440",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "fb2052bdf309be8169e8f1266d8443804792d5387542da912a8e8bee68a33216"
+  "version.json": "fc893669781a7affb39ab3bb68f2dca122818babe1d259cf94537f681efcf859"
  },
  "sizes": {
   "core.js": 35059,
   "preload.js": 838,
-  "index.html": 1069844,
+  "index.html": 1076731,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

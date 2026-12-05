@@ -1109,7 +1109,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <input type="checkbox" class="switch" id="lxon" aria-label="Send the studio to the keyboard">
     </div>
     <div class="lxq" style="margin-top:10px"><span class="label">Quick start:</span>
-      <button class="small" data-lxq="gaming">Gaming mode</button><button class="ghost small" data-lxq="hud">Gaming + health bar</button><button class="ghost small" data-lxq="genshin">Genshin Impact</button><button class="ghost small" data-lxq="billboard">Billboard text</button><button class="ghost small" data-lxq="audio">Music visualizer</button><button class="ghost small" data-lxq="screen">Follow my screen</button><button class="ghost small" data-lxq="clock">Clock + sky</button><button class="ghost small" data-lxq="rainbow">Rainbow</button><button class="ghost small" data-lxq="chill">Plasma + stars</button><button class="ghost small" id="lxqglow" title="Brightness and shape of the glow when you press a key">Key press glow</button>
+      <button class="small" data-lxq="gaming">Gaming mode</button><button class="ghost small" data-lxq="hud">Gaming + health bar</button><button class="ghost small" data-lxq="genshin">Genshin Impact</button><button class="ghost small" data-lxq="billboard">Billboard text</button><button class="ghost small" data-lxq="audio">Music visualizer</button><button class="ghost small" data-lxq="screen">Follow my screen</button><button class="ghost small" data-lxq="movie">Movie mode</button><button class="ghost small" data-lxq="clock">Clock + sky</button><button class="ghost small" data-lxq="rainbow">Rainbow</button><button class="ghost small" data-lxq="chill">Plasma + stars</button><button class="ghost small" id="lxqglow" title="Brightness and shape of the glow when you press a key">Key press glow</button>
       <button class="ghost small hide" id="lxundo">Undo</button></div>
     <div class="lxprevw"><canvas id="lxprev" width="960" height="360"></canvas>
       <div class="lxperf label" id="lxperf"></div>
@@ -6946,6 +6946,12 @@ const LX_TYPES = {
   screen: {name: "Screen colours", props: [["connect", "", "button", "Choose screen"], ["mode", "Style", "select", [["mirror", "Mirror the screen"], ["ambient", "Average colour (ambient)"], ["edges", "Edges (ambilight)"], ["monet", "Monet palette (a colour scheme picked from the screen)"]]],
       ["sat", "Colour boost", "range", 0.5, 2.5, 0.05]], def: {mode: "mirror", sat: 1.3},
     draw(g, L) { lxDrawScreen(g, L); }},
+  movie: {name: "Movie mode (screen, made for films and video)", props: [["connect", "", "button", "Choose the screen or window"],
+      ["style", "Style", "select", [["ambi", "Ambilight: the picture's edges glow round the board"], ["imm", "Immersive: the whole picture, softened"]]],
+      ["dim", "Middle of the board (ambilight)", "range", 0, 1, 0.05], ["smooth", "Smoothness (ms)", "range", 60, 600, 10],
+      ["sat", "Colour", "range", 0.7, 1.8, 0.05], ["bars", "Ignore black bars (letterbox)", "check"], ["subs", "Ignore subtitles", "check"]],
+    def: {style: "ambi", dim: 0.25, smooth: 220, sat: 1.15, bars: true, subs: true},
+    draw(g, L) { lxDrawMovie(g, L); }},
 };
 const LX_BLEND = [["normal", "Normal"], ["lighter", "Add (light)"], ["screen", "Screen"], ["multiply", "Multiply"], ["overlay", "Overlay"]];
 const lxLay2c = document.createElement("canvas"); lxLay2c.width = LX.W; lxLay2c.height = LX.H;
@@ -7951,7 +7957,7 @@ setInterval(() => {
 // 0 = no screen at all: sound only). Applied again whenever layers change.
 function lxCapFps() {
   let f = 0;
-  for (const L of LX.layers) if (L.on) f = Math.max(f, L.type === "game" ? (L.scr === "off" ? 0 : +L.scr || 10) : L.type === "screen" ? 20 : L.type === "hud" ? 10 : L.type === "genshin" ? 15 : 0);
+  for (const L of LX.layers) if (L.on) f = Math.max(f, L.type === "game" ? (L.scr === "off" ? 0 : +L.scr || 10) : L.type === "screen" ? 20 : L.type === "movie" ? 30 : L.type === "hud" ? 10 : L.type === "genshin" ? 15 : 0);
   return f;
 }
 // a HUD bar is a few pixels tall: read it from a sharper picture (1280 x 720, a number 1920 x 1080); everything else is happy at 256 x 144
@@ -7970,7 +7976,7 @@ function lxReleaseCapture() {
 }
 function lxNeeds() {
   const on = LX.layers.filter(L => L.on);
-  return {screen: on.some(L => (L.type === "game" && L.scr !== "off") || L.type === "screen" || L.type === "hud" || L.type === "genshin"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
+  return {screen: on.some(L => (L.type === "game" && L.scr !== "off") || L.type === "screen" || L.type === "movie" || L.type === "hud" || L.type === "genshin"), sys: on.some(L => L.type === "game" || (L.type === "audio" && L.src !== "mic")), mic: on.some(L => L.type === "audio" && L.src === "mic")};
 }
 async function lxAutoCapture() {
   if (LX_APP) {                                  // nothing needs the screen or sound for 10 s: let go of them (the app takes them back when needed)
@@ -8030,6 +8036,78 @@ function lxMonet(g, L, f) {
   g.fillStyle = gr; g.fillRect(0, 0, LX.W, LX.H);
   const v = g.createLinearGradient(0, 0, 0, LX.H); v.addColorStop(0, "rgba(255,255,255,0.10)"); v.addColorStop(1, "rgba(0,0,0,0.22)");
   g.fillStyle = v; g.fillRect(0, 0, LX.W, LX.H);
+}
+// ---- Movie mode: ambilight made for films. The picture is read 30 times a second at 64 x 36; black bars
+// (letterbox / pillarbox) are found and left out, so a 2.39:1 film lights the board from the picture, not the bars;
+// subtitles (white text low in the picture) are left out of the colours; every key eases to its new colour
+// (Smoothness), faster on a scene cut so cuts stay crisp; a dark scene goes dark instead of grey.
+const lxMovC = document.createElement("canvas"); lxMovC.width = 64; lxMovC.height = 36; const lxMovG = lxMovC.getContext("2d", {willReadFrequently: true});
+const lxMovK = document.createElement("canvas"); lxMovK.width = 16; lxMovK.height = 6; const lxMovKG = lxMovK.getContext("2d");
+function lxMovieBars(d, M) {                                     // the picture's box inside the frame, from median row/column brightness
+  const lum = o => 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2], med = a => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
+  const rowDark = y => { const a = []; for (let x = 0; x < 64; x++) a.push(lum((y * 64 + x) * 4)); return med(a) < 16; };   // subtitles in a bar: the median stays dark
+  const colDark = x => { const a = []; for (let y = 0; y < 36; y++) a.push(lum((y * 64 + x) * 4)); return med(a) < 16; };
+  let t = 0, b = 35, l = 0, r = 63;
+  while (t < 10 && rowDark(t)) t++; while (b > 25 && rowDark(b)) b--; while (l < 16 && colDark(l)) l++; while (r > 47 && colDark(r)) r--;
+  if (t >= 10 && b <= 25) return M.box;                           // the whole picture dark (a fade to black): keep the box
+  const box = [t, b, l, r], now = performance.now();
+  if (!M.box) { M.box = box; return box; }
+  if (box.join() !== (M.cand || []).join()) { M.cand = box; M.since = now; }
+  else if (now - M.since > 800) M.box = box;                      // a new box only once it has held for 0.8 s (no jumping on dark shots)
+  return M.box;
+}
+function lxDrawMovie(g, L) {
+  const f = lxSrc(); L._wait = f ? null : "screen"; if (!f) return;
+  const M = L._mv || (L._mv = {cur: new Float32Array(16 * 6 * 3), tgt: new Float32Array(16 * 6 * 3), t: performance.now(), box: null, fast: 0, avg: -1, prev: null});
+  if (L._mf !== lxFCn) {                                           // a new screen frame: new targets
+    L._mf = lxFCn;
+    lxMovG.drawImage(f, 0, 0, 64, 36); const d = lxMovG.getImageData(0, 0, 64, 36).data;
+    const [t, b, l, r] = L.bars ? (lxMovieBars(d, M) || [0, 35, 0, 63]) : [0, 35, 0, 63], H = b - t + 1, W = r - l + 1;
+    const subY = L.subs ? t + Math.floor(H * 0.78) : 99;          // the band where subtitles sit
+    const px = (x, y) => (y * 64 + x) * 4;
+    // one colour for a region of the picture: the mean, leaving out subtitle-white pixels in the subtitle band
+    const region = (x0, x1, y0, y1, out, o) => {
+      let R = 0, G = 0, B = 0, n = 0;
+      for (let y = Math.max(t, y0); y <= Math.min(b, y1); y++) for (let x = Math.max(l, x0); x <= Math.min(r, x1); x++) {
+        const q = px(x, y), mx = Math.max(d[q], d[q + 1], d[q + 2]), mn = Math.min(d[q], d[q + 1], d[q + 2]);
+        if (y >= subY && mn > 170 && mx - mn < 40) continue;          // white / pale-yellow text
+        R += d[q]; G += d[q + 1]; B += d[q + 2]; n++;
+      }
+      if (!n) { out[o] = out[o + 1] = out[o + 2] = 0; return; }
+      out[o] = R / n; out[o + 1] = G / n; out[o + 2] = B / n;
+    };
+    const T = M.tgt;
+    for (let ky = 0; ky < 6; ky++) for (let kx = 0; kx < 16; kx++) {
+      const o = (ky * 16 + kx) * 3;
+      if (L.style === "imm") {                                     // the picture, each key a soft block of it
+        const x0 = l + Math.floor(kx * W / 16) - 1, x1 = l + Math.ceil((kx + 1) * W / 16), y0 = t + Math.floor(ky * H / 6) - 1, y1 = t + Math.ceil((ky + 1) * H / 6);
+        region(x0, x1, y0, y1, T, o);
+      } else {                                                     // ambilight: the band of the picture's nearest edge
+        const ex = Math.min(kx, 15 - kx) / 7.5, ey = Math.min(ky, 5 - ky) / 2.5, bw = Math.max(2, Math.round(W * 0.16)), bh = Math.max(2, Math.round(H * 0.2));
+        const cx = l + Math.round((kx + 0.5) * W / 16), cy = t + Math.round((ky + 0.5) * H / 6);
+        if (ey <= ex) { const top = ky < 3; region(cx - 3, cx + 3, top ? t : b - bh, top ? t + bh : b, T, o); }
+        else { const left = kx < 8; region(left ? l : r - bw, left ? l + bw : r, cy - 3, cy + 3, T, o); }
+        const edge = Math.min(ex, ey), k = 1 - (1 - (L.dim ?? 0.25)) * Math.min(1, edge * 1.6);    // the middle keys dimmer
+        T[o] *= k; T[o + 1] *= k; T[o + 2] *= k;
+      }
+    }
+    // a scene cut (most of the picture changed at once, in brightness or colour): follow it quickly
+    const P = M.prev || (M.prev = new Float32Array(T.length)); let a = 0;
+    for (let i = 0; i < T.length; i++) { a += Math.abs(T[i] - P[i]); P[i] = T[i]; }
+    if (M.avg >= 0 && a / T.length > 30) M.fast = performance.now() + 150;
+    M.avg = 0;
+  }
+  const now = performance.now(), dt = Math.min(0.1, (now - M.t) / 1000); M.t = now;
+  const tau = (now < M.fast ? 50 : (L.smooth || 220)) / 1000, k = 1 - Math.exp(-dt / tau), C = M.cur, T = M.tgt, s = L.sat || 1.15;
+  const im = lxMovKG.createImageData(16, 6);
+  for (let i = 0, p = 0; i < C.length; i += 3, p += 4) {
+    for (let c = 0; c < 3; c++) C[i + c] += (T[i + c] - C[i + c]) * k;
+    let [R, G, B] = lxBoost([C[i], C[i + 1], C[i + 2]], s); const m = Math.max(R, G, B);
+    if (m < 10) { const q = m / 10; R *= q; G *= q; B *= q; }       // near-black stays black, not a grey wash
+    im.data[p] = R; im.data[p + 1] = G; im.data[p + 2] = B; im.data[p + 3] = 255;
+  }
+  lxMovKG.putImageData(im, 0, 0);
+  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(lxMovK, 0, 0, LX.W, LX.H); g.restore();
 }
 function lxBoost(c, s) { const m = (c[0] + c[1] + c[2]) / 3; return c.map(v => lxClamp(Math.round(m + (v - m) * s), 0, 255)); }
 
@@ -8213,7 +8291,7 @@ function lxRenderList() {
   if (!LX.layers.length) { el.innerHTML = lxGlowRow() + `<p class="label">No studio layers yet. Pick a quick start or add a layer.</p>`; lxWireGlow(el); lxRenderProps(); return; }
   el.innerHTML = lxGlowRow() + [...LX.layers].map((L, i) => ({L, i})).reverse().map(({L, i}) => `<div class="lxrow${L.id === LX.sel ? " sel" : ""}" data-id="${L.id}">
     <input type="checkbox" data-on="${L.id}" ${L.on ? "checked" : ""} aria-label="Show layer">
-    <span class="lxname">${(L.name || "").replace(/</g, "&lt;")}<small>${LX_TYPES[L.type] ? LX_TYPES[L.type].name : L.type}${L.type === "media" && !LX_MEDIA[L.id] ? " · choose a file" : ""}${L.type === "audio" && !LX.audio ? " · not connected" : ""}${(L.type === "screen" || L.type === "game") && !LX.cap ? " · not connected" : ""}</small></span>
+    <span class="lxname">${(L.name || "").replace(/</g, "&lt;")}<small>${LX_TYPES[L.type] ? LX_TYPES[L.type].name : L.type}${L.type === "media" && !LX_MEDIA[L.id] ? " · choose a file" : ""}${L.type === "audio" && !LX.audio ? " · not connected" : ""}${(L.type === "screen" || L.type === "game" || L.type === "movie") && !LX.cap ? " · not connected" : ""}</small></span>
     <button class="ghost small" data-up="${i}" title="Move up" ${i === LX.layers.length - 1 ? "disabled" : ""}>▲</button><button class="ghost small" data-dn="${i}" title="Move down" ${i === 0 ? "disabled" : ""}>▼</button>
     <button class="ghost small" data-del="${i}" title="Remove">✕</button></div>`).join("");
   el.querySelectorAll(".lxrow").forEach(r => r.onclick = e => { if (e.target.closest("button,input")) return; LX.sel = r.dataset.id; lxRenderList(); });
@@ -8276,6 +8354,7 @@ const LX_QUICK = {
   billboard: () => [lxNew("gradient", {c1: "#140026", c2: "#001a33", speed: 0.3, name: "Background"}), lxNew("text", {name: "Billboard"})],
   audio: () => [lxNew("solid", {color: "#05010d", name: "Background"}), lxNew("audio", {name: "Spectrum"})],
   screen: () => [lxNew("screen", {name: "Screen"})],
+  movie: () => [lxNew("movie", {name: "Movie"})],
   gaming: () => [lxNew("game", {name: "Gaming mode"})],
   hud: () => [lxNew("game", {name: "Gaming mode"}), lxNew("hud", {name: "Health bar"})],
   genshin: () => [lxNew("game", {name: "Gaming mode", profile: "cinematic"}), lxNew("genshin", {name: "Genshin Impact"})],
@@ -8315,6 +8394,7 @@ function lxInit() {
     LX.layers = []; LX.sel = null; LX_QUICK[b.dataset.lxq](); LX.on = true; $("lxon").checked = true; lxSave(); lxRenderList();   // picking a look means: show it
     if (b.dataset.lxq === "audio") msg("lxmsg", 'Press "Connect sound" and share your screen with "Also share system audio" ticked.', "warn");
     else if (b.dataset.lxq === "screen") msg("lxmsg", 'Press "Choose screen" to pick the screen to follow.', "warn");
+    else if (b.dataset.lxq === "movie") msg("lxmsg", LX_APP ? "Movie mode follows your main screen: play something full screen." : 'Press "Choose the screen or window" and pick the one playing the film (a browser tab works too).', "warn");
     else if (b.dataset.lxq === "hud") msg("lxmsg", LX_APP ? 'Open your game, then select "Health bar" and press "Pick the bar on screen".' : 'Press "Share screen + sound" on Gaming mode, then select "Health bar" and press "Pick the bar on screen".', "warn");
     else if (b.dataset.lxq === "genshin") msg("lxmsg", LX_APP ? 'Open Genshin Impact: health, skill (E) and burst (Q) show on the keys. If they look off, select "Genshin Impact" and press "Check the HUD boxes".' : 'Press "Share screen + sound" and pick the screen Genshin Impact is on. Then, with health full and skill and burst ready, select "Genshin Impact" and press "Check the HUD boxes".', "warn");
     else if (b.dataset.lxq === "gaming") msg("lxmsg", 'Press "Share screen + sound": pick "Entire screen" (the one your game is on) and tick "Also share system audio".', "warn");
