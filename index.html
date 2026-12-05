@@ -416,6 +416,7 @@ body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !
 .btnlike{display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--line2);padding:6px 12px}
 /*AE64:css*/
 /* AE64 Pro */
+.aestbox{margin-top:12px}.aestgoal{font-size:18px;margin-bottom:8px}#aeaestin,#aestin{width:100%;font:16px monospace}.aestlive{margin-top:8px;font-family:monospace;font-size:13px;opacity:.85}.aestrep{white-space:pre-wrap;font-size:12px;max-height:340px;overflow:auto;border:1px solid var(--line,#333);padding:10px}
 body.ae64 .chips2d,body.ae64 .lxrow[data-id=glow]{display:none!important}
 body.ae64.aeintent .aeneed{display:none}
 .aebar{height:6px;border:1px solid var(--line2);margin-top:10px}.aebar span{display:block;height:100%;width:0;background:var(--on);transition:width .2s}
@@ -1184,6 +1185,14 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <h3>Live test</h3>
     <p class="lede">Press keys: the board above sinks with each one. Every press Intent judged is listed with where it really fired.</p>
     <ul class="aelog" id="aelog"></ul>
+  </div>
+  <div data-only="ae64" class="panel wide" id="aepTest">
+    <div class="row"><div><h3>Intent typing test</h3><div class="label" id="aestnow">Four short steps, about two minutes. Intent stays on for every key.</div></div>
+      <div class="btns" style="margin:0"><button class="small" id="aestgo" type="button">Start the test</button><button class="ghost small hide" id="aestnext" type="button">Next step</button><button class="ghost small hide" id="aestcopy" type="button">Copy the report</button></div></div>
+    <p class="lede" id="aestwhat">It compares every key you physically press (what the AE64 measures) with what actually reaches the PC, and notes what Intent decided. A key that went down but never typed is <b>missing</b>, a key the PC still holds after you let go is <b>stuck</b>, a keystroke with no real press behind it is <b>extra</b>. Send the report over: it is exactly what's needed to fix Intent on this keyboard.</p>
+    <div class="aestbox hide" id="aestbox"><div class="aestgoal" id="aestgoal"></div><textarea id="aestin" rows="2" spellcheck="false" aria-label="Type here"></textarea>
+      <div class="aestlive" id="aestlive"></div></div>
+    <pre class="aestrep hide" id="aestrep"></pre>
   </div>
   <div data-only="ae64" class="panel wide" id="aepRec">
     <div class="row"><div><h3>Signal recorder</h3><div class="label" id="aerecnow">Select a key on the board, or press Record and then the key.</div></div>
@@ -2505,6 +2514,7 @@ function startReader() {
         if (AE.intentFw && (n++ % 2 === 0) && (currentTab === "intent" || currentTab === "test")) {
           const s = await readIntent();
           parseStatus(statusReply(s), true);
+          if (lastSeq >= 0 && s.last.seq !== lastSeq && ST.on) stVerdict(s.last);
           if (lastSeq >= 0 && s.last.seq !== lastSeq) {
             const kind = {1: 1, 2: 2, 3: 5, 4: 0, 6: 6, 7: 1}[s.last.kind] ?? 0, k = keys.find(x => x.map === s.last.key);
             if (kind) onVerdict(kind, s.last.speed === 0xffff ? 0 : s.last.speed, s.last.travel, s.last.age == null || s.last.age === 255 ? null : s.last.age / 4, k);
@@ -2513,7 +2523,7 @@ function startReader() {
           lastSeq = s.last.seq; renderState();
           if (s.lift) { if (lastLift >= 0 && s.lift.seq !== lastLift && s.lift.last) liftSeen(s.lift.last); lastLift = s.lift.seq; }
         }
-        AE.rd.n++; AE.glowKick(); showDepth(); if (currentTab === "xbox") AE.liveXbox(); if (currentTab === "test") AE.liveKey();
+        AE.rd.n++; AE.glowKick(); if (ST.on) stTick(); showDepth(); if (currentTab === "xbox") AE.liveXbox(); if (currentTab === "test") AE.liveKey();
         // in front on a live page: as fast as it answers; only for the lighting's glow: 30 times a second, which leaves
         // the link free for the lighting itself
         const front = pageActive() && ["test", "intent", "cal", "keys", "xbox", "socd", "adv"].includes(currentTab);
@@ -3314,9 +3324,93 @@ async function copyRec() {
   catch (e) { const t = document.createElement("textarea"); t.value = recText(); document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); say("recmsg", ok ? `Copied ${recData.rows.length} samples: paste them into the chat.` : "Couldn't copy: use Save as file.", ok ? "good" : "bad"); }
 }
 AE.recSel = () => { const k = [...selected][0]; if (g("recnow")) g("recnow").textContent = k && selected.size === 1 ? `Key ${aeKey(k).n}` : "Select a key on the board, or press Record and then the key."; };
+/* ---------- Intent typing test: what was pressed (the AE64's own depth) vs what reached the PC (key events) ----------
+ * per step: physical presses, keystrokes on the PC, missing (went down, never typed), stuck (PC still holds it after
+ * the key came up), extra (typed with no real press behind it), and what Intent decided for each press it judged */
+const ST_STEPS = [
+  {name: "Typing", goal: "Type this twice, at your normal speed (mistakes don't matter):", text: "the quick brown fox jumps over the lazy dog"},
+  {name: "Fast jiggles", goal: "Jiggle the O key as fast as you can, about 20 times (short, light presses):", text: "oooooooooooooooooooo"},
+  {name: "Holds", goal: "Hold W down for about 2 seconds, let go, three times:", text: "w (hold) · w (hold) · w (hold)"},
+  {name: "Slow creep", goal: "Rest a finger on J and press it down very slowly, halfway, then let go. Twice. (Intent should ignore these.)", text: "j very slowly, twice"},
+];
+const ST = {on: false, step: -1, res: [], cur: null, keys: new Map(), pcDown: new Map()};
+const ST_KIND = {1: "fast", 2: "caught up", 3: "deep point", 4: "not judged", 6: "let go, not sent", 7: "tap"};
+const stCode = n => /^[A-Z]$/.test(n) ? "Key" + n : /^[0-9]$/.test(n) ? "Digit" + n : n === "Space" ? "Space" : null;
+const stAct = i => { const k = keys.find(x => x.map === i), t = k && k.aeTravel; const a = t ? (t.mode === 1 && t.rtStart ? t.rtStart : t.press) : 1; return Math.max(150, (a || 1) * 1000); };
+function stNew(i) { const s = ST_STEPS[i]; return {name: s.name, phys: 0, pc: 0, missing: [], stuck: [], extra: [], verdicts: {}, t0: performance.now(), presses: [], downs: []}; }
+function stTick() {
+  const c = ST.cur, now = performance.now(); if (!c) return;
+  for (const x of KEYS) {
+    if (!stCode(x.n)) continue;
+    const d = AE.depth[x.i], st = ST.keys.get(x.i) || {down: false, at: 0, upAt: 0}, act = stAct(x.i);
+    if (!st.down && d >= act) { st.down = true; st.at = now; c.phys++; }
+    else if (st.down && d < Math.max(80, act * 0.4)) { st.down = false; st.upAt = now; c.presses.push({n: x.n, code: stCode(x.n), at: st.at, up: now}); }
+    ST.keys.set(x.i, st);
+    // stuck: the PC holds it, the key has been up for 250 ms
+    const pd = ST.pcDown.get(stCode(x.n));
+    if (pd && !pd.flag && d < 80 && !st.down && now - Math.max(pd.t, st.upAt) > 250) { pd.flag = true; c.stuck.push(x.n); }
+  }
+  // match presses with keystrokes once both sides had time to arrive
+  for (const p of c.presses) if (!p.done && now - p.up > 120) {
+    p.done = true; const hit = c.downs.find(d => !d.used && d.code === p.code && d.t >= p.at - 60 && d.t <= p.up + 80);
+    if (hit) hit.used = true; else c.missing.push(p.n);
+  }
+  for (const d of c.downs) if (!d.used && !d.done && now - d.t > 400) { d.done = true;
+    const near = c.presses.some(p => p.code === d.code && d.t >= p.at - 60 && d.t <= p.up + 80); if (!near) c.extra.push(d.code.replace(/^(Key|Digit)/, "")); }
+  stShow();
+}
+function stVerdict(l) { const c = ST.cur; if (!c) return; const k = ST_KIND[l.kind] || "kind " + l.kind; c.verdicts[k] = (c.verdicts[k] || 0) + 1; }
+function stKey(e) {
+  if (!ST.on || !ST.cur) return;
+  const code = e.code, down = e.type === "keydown";
+  if (code.startsWith("Key") || code.startsWith("Digit") || code === "Space") {
+    if (down) { if (!e.repeat) { ST.cur.pc++; ST.cur.downs.push({code, t: performance.now()}); } ST.pcDown.set(code, ST.pcDown.get(code) || {t: performance.now(), flag: false}); }
+    else ST.pcDown.delete(code);
+  }
+  if (e.target !== g("stin") && down) e.preventDefault();
+}
+function stShow() {
+  const c = ST.cur; if (!c) return;
+  const v = Object.entries(c.verdicts).map(([k, n]) => `${k} ${n}`).join(", ") || "none yet";
+  g("stlive").textContent = `pressed ${c.phys} · typed ${c.pc} · missing ${c.missing.length} · stuck ${c.stuck.length} · extra ${c.extra.length} · Intent: ${v}`;
+}
+function stStep(i) {
+  if (ST.cur) ST.res.push(ST.cur);
+  ST.keys.clear(); ST.pcDown.clear();
+  if (i >= ST_STEPS.length) return stEnd();
+  ST.step = i; ST.cur = stNew(i);
+  g("stgoal").textContent = `Step ${i + 1} of ${ST_STEPS.length} · ${ST_STEPS[i].goal}`;
+  g("stin").value = ""; g("stin").placeholder = ST_STEPS[i].text; g("stin").focus();
+  g("stnext").textContent = i === ST_STEPS.length - 1 ? "Finish" : "Next step"; stShow();
+}
+function stReport() {
+  const lines = [`Intent typing test · AE64 Pro · firmware ${AE.info && AE.info.customFirmware || "?"} · app ${FW_VERSION} · ${new Date().toISOString()}`,
+    `Intent: ${AE.intent ? `${AE.intent.enabled ? "on" : "off"}, speed line ${AE.intent.speed} mm/s, deep point ${AE.intent.deep} um` : "?"} · polling ${AE.rate || "?"} Hz`];
+  for (const c of ST.res) {
+    const v = Object.entries(c.verdicts).map(([k, n]) => `${k} ${n}`).join(", ") || "none seen";
+    lines.push(`${c.name}: pressed ${c.phys}, typed ${c.pc}, missing ${c.missing.length}${c.missing.length ? " (" + c.missing.join(" ") + ")" : ""}, stuck ${c.stuck.length}${c.stuck.length ? " (" + c.stuck.join(" ") + ")" : ""}, extra ${c.extra.length}${c.extra.length ? " (" + c.extra.join(" ") + ")" : ""} · Intent: ${v}`);
+  }
+  return lines.join("\n");
+}
+function stEnd() {
+  ST.on = false; ST.cur = null; showEl("stbox", false); showEl("stnext", false); showEl("stcopy", true); g("stgo").textContent = "Run it again";
+  const rep = stReport(), bad = ST.res.reduce((a, c) => a + c.missing.length + c.stuck.length, 0);
+  g("strep").textContent = rep; showEl("strep", true);
+  g("stnow").textContent = bad ? `${bad} problem${bad > 1 ? "s" : ""} found: copy the report and send it over.` : "No missing or stuck keys. Copy the report and send it over anyway: the numbers help.";
+  removeEventListener("keydown", stKey, true); removeEventListener("keyup", stKey, true);
+}
+function stStart() {
+  if (!AE.t || !AE.t.connected) return say("stnow", "Connect the AE64 Pro first.", "warn");
+  if (!AE.intentFw) return say("stnow", "This needs the Intent firmware on the AE64 (App & Updates).", "warn");
+  ST.on = true; ST.res = []; ST.cur = null; showEl("strep", false); showEl("stcopy", false); showEl("stbox", true); showEl("stnext", true);
+  addEventListener("keydown", stKey, true); addEventListener("keyup", stKey, true);
+  stStep(0);
+}
 function wire() {
   g("rec").onclick = () => exclusive(record, [g("rec")]);
   g("recsave").onclick = saveRec; g("reccopy").onclick = copyRec;
+  g("stgo").onclick = stStart; g("stnext").onclick = () => stStep(ST.step + 1);
+  g("stcopy").onclick = async () => { try { await navigator.clipboard.writeText(stReport()); say("stnow", "Report copied: paste it into the chat.", "good"); } catch (e) { say("stnow", "Couldn't copy: select the report text and copy it.", "warn"); } };
   g("owlab").onclick = () => exclusive(setOwlab, [g("owlab")]);
   g("calbtn").onclick = calToggle;
   g("check").onclick = () => exclusive(keyCheck, [g("check")]);

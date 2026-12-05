@@ -1,19 +1,19 @@
 {
- "core": "1.1.57",
- "page": 94,
- "notes": "Intent 1.1.57 + AE64 firmware v0.33: Intent on every key without losing keystrokes: a fast press let go before Intent judged it is sent as a normal keystroke, only slow creeps are ignored, and a key can't be left stuck.",
+ "core": "1.1.58",
+ "page": 95,
+ "notes": "Intent 1.1.58: Intent typing test on the AE64's Live Test tab: four short steps compare every key you press with what reaches the PC (missing, stuck, extra) and what Intent decided, with a report to copy.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "ea1793bb48cea56ed7dd80da54c5f706b0855596efdb6b8a4f936c055d8e35f7",
+  "index.html": "b3728c8b7c1c22842d14328609406ee997b5e745037bdb6d1c51146bfd281537",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "fa5b6a62030645231b53d5cbccf03e6f02aee97237f9126501fb2bd13662a2f3"
+  "version.json": "ecd1548800a1f4ed020e5e10b37ddf664ce207665c0c4a02e7e90dc61e8790ee"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1031881,
+  "index.html": 1040095,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30
