@@ -30,7 +30,7 @@ module.exports = function start(ctx) {
     win = new BrowserWindow({
       width: 1600, height: 1000, minWidth: 900, minHeight: 600, show: false, backgroundColor: "#000000", title: "Intent",
       icon: nativeImage.createFromPath(file("icon.png")),
-      webPreferences: {preload: file("preload.js"), contextIsolation: true, backgroundThrottling: false, sandbox: true},
+      webPreferences: {preload: file("preload.js"), contextIsolation: true, backgroundThrottling: false, sandbox: true, spellcheck: false},   // no spellchecker: no dictionaries in memory
     });
     win.removeMenu();
     win.loadFile(file("index.html"));
@@ -360,7 +360,8 @@ while ($true) {
     if (!p) return null;
     if (icons.has(p)) return icons.get(p);
     let u = null; try { const im = await app.getFileIcon(p, {size: "large"}); u = im && !im.isEmpty() ? im.toDataURL() : null; } catch (e) {}
-    icons.set(p, u); return u;
+    icons.set(p, u); if (icons.size > 48) icons.delete(icons.keys().next().value);   // the programs used lately, not every one ever focused
+    return u;
   }
   async function onFocusLine(l) {
     const [exe, title, full, exePath, audio] = l.split("\t"); if (exe === undefined) return;

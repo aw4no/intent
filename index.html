@@ -2452,9 +2452,11 @@ function startReader() {
   (async () => {
     let n = 0;
     while (gen === readerGen && AE.t && AE.t.connected) {
-      if (AE.paused || AE.busy || busyOp || document.hidden) { await wait(250); continue; }
+      // in the background (the app in the tray, a game in front) only what the lighting needs keeps being read
+      const glow = LX.on && AE.glowOn && AE.live > 0;
+      if (AE.paused || AE.busy || busyOp || (!pageActive() && !glow)) { await wait(250); continue; }
       try {
-        const deep = ["test", "intent", "cal", "keys", "xbox", "socd", "adv"].includes(currentTab) || (LX.on && AE.glowOn && AE.live > 0);
+        const deep = (pageActive() && ["test", "intent", "cal", "keys", "xbox", "socd", "adv"].includes(currentTab)) || glow;
         if (deep) for (let row = 1; row <= 5; row++) {
           const v = await AE.t.sensorRow("route", row);
           for (const k of KEYS) if (k.row === row) AE.depth[k.i] = v[k.col] <= 6000 ? v[k.col] : 0;
@@ -6568,10 +6570,11 @@ function lxGameAudio(A, L, P, t, st) {
 const lxZ = document.createElement("canvas"); lxZ.width = 24; lxZ.height = 9;
 const lxZG = lxZ.getContext("2d", {willReadFrequently: true});
 function lxAmbient(L, P, st) {
-  const f = LX.cap && LX.cap.frame; if (!f) return false;
+  const f = lxSrc(); if (!f) return false;
   try {
-    lxZG.imageSmoothingQuality = "high"; lxZG.drawImage(f, 0, 0, 24, 9);
-    const d = lxZG.getImageData(0, 0, 24, 9).data;
+    if (st.zf !== lxFCn || !st.zd) {                                // a new screen frame: shrink it once (the studio ticks faster than the screen)
+      lxZG.imageSmoothingQuality = "high"; lxZG.drawImage(f, 0, 0, 24, 9); st.zd = lxZG.getImageData(0, 0, 24, 9).data; st.zf = lxFCn; }
+    const d = st.zd;
     st.z = st.z || new Float32Array(24 * 9 * 3);
     const a = st.zinit ? P.smooth : 1; st.zinit = true;
     for (let i = 0, o = 0; i < 24 * 9; i++, o += 4) for (let ch = 0; ch < 3; ch++) st.z[i * 3 + ch] += (d[o + ch] - st.z[i * 3 + ch]) * a;
@@ -6914,7 +6917,11 @@ function lxHudLearn(f, rect) {                       // the bar's colour: the mo
   return [Math.round(best.r / best.n), Math.round(best.g / best.n), Math.round(best.b / best.n)];
 }
 function lxHudRead(L) {                              // 0..1: how full the bar is now, or null (no screen / no bar)
-  const f = L._f || (LX.cap && LX.cap.frame); if (!f || !L.rect) return null;
+  const f = L._f || lxSrc(); if (!f || !L.rect) return null;
+  if (!L._f && L._rf === lxFCn) return L._rv;          // same screen frame as last tick: same answer
+  const v = lxHudRead2(L, f); if (!L._f) { L._rf = lxFCn; L._rv = v; } return v;
+}
+function lxHudRead2(L, f) {
   if (L.src === "number") return lxHudNumber(f, L);
   if (!L.ref) return null;
   const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return null;
@@ -7138,6 +7145,9 @@ function giSeconds(f, r) {                           // the cooldown written ove
 }
 function giTrack(st, which, f, r, t, refCol) {        // one icon's state: {ready, fill 0..1, cd: {total, left}|null, rgb}
   const S = st[which] || (st[which] = {ready: true, fill: 1, cd: null, rgb: null, readAt: 0, flash: -9, was: true});
+  if (S.cd) S.cd.now = Math.max(0, S.cd.left - (t - S.cd.at));
+  if (S.f === lxFCn) return S;                         // nothing new on screen since the last tick
+  S.f = lxFCn;
   const ic = giIcon(f, r); if (!ic) return S;
   if (ic.rgb && ic.col > 0.18) S.rgb = S.rgb ? S.rgb.map((v, i) => v * 0.9 + ic.rgb[i] * 0.1) : ic.rgb;
   const ref = Math.max(0.12, refCol || 0.3), ratio = ic.col / ref;
@@ -7172,7 +7182,7 @@ function giKey(g, n, S, t, L) {
   g.fillStyle = col(base, 0.7); g.fillRect(x, y + h * (1 - S.fill), w, h * S.fill);
 }
 function lxDrawGenshin(g, L, t) {
-  const f = LX.cap && LX.cap.frame;
+  const f = lxSrc();
   if (!f) { L._wait = "screen"; return; }
   L._wait = null;
   const st = L._gi || (L._gi = {});
@@ -7256,18 +7266,40 @@ async function lxConnectScreen() {
 function lxUseScreen(stream) {
   if (LX.cap) LX.cap.stop();
   const tr = stream.getVideoTracks()[0]; if (!tr) return;
-  const cap = {frame: null, alive: true, track: tr, fps: 0, stop() { this.alive = false; tr.stop(); if (this.frame && this.frame.close) this.frame.close(); LX.cap = null; }};
+  // every screen frame is GPU memory until it's closed: the newest one is kept, the one before is closed the moment
+  // the next arrives, and stopping closes the last, cancels the reader and stops the track (and its whole stream)
+  let rd = null;
+  const cap = {frame: null, alive: true, track: tr, fps: 0, stop() {
+    this.alive = false; try { rd && rd.cancel().catch(() => {}); } catch (e) {} for (const t of stream.getTracks()) t.stop();
+    if (this.frame) { if (this.frame.close) this.frame.close(); else { this.frame.srcObject = null; } } this.frame = null; if (LX.cap === this) LX.cap = null;
+    lxFC.width = lxFC.height = 1; lxFCf = null; }};                   // and the 8 MB copy of the screen
   if (window.MediaStreamTrackProcessor) {
-    const rd = new MediaStreamTrackProcessor({track: tr}).readable.getReader();
-    (async () => { while (cap.alive) { const {value, done} = await rd.read(); if (done) break; if (cap.frame) cap.frame.close(); cap.frame = value; } })().catch(() => {});
+    rd = new MediaStreamTrackProcessor({track: tr, maxBufferSize: 1}).readable.getReader();
+    (async () => { while (cap.alive) { const {value, done} = await rd.read(); if (done) break;
+      if (!cap.alive) { value.close(); break; } if (cap.frame) cap.frame.close(); cap.frame = value; } })().catch(() => {});
   } else { const v = document.createElement("video"); v.muted = true; v.srcObject = stream; v.play(); cap.frame = v; }
-  tr.addEventListener("ended", () => { cap.alive = false; LX.cap = null; lxRenderProps(); });
+  tr.addEventListener("ended", () => { cap.stop(); lxRenderProps(); });
   LX.cap = cap; lxCapTune();
 }
+// The screen, copied out of the GPU once per new frame. Every reader (ambient colours, health bar, Genshin icons,
+// numbers, mirror) then reads this copy: one copy a frame instead of one per reader per studio tick.
+// lxFCn counts the copies: a reader that saw this number already has this frame's answer.
+const lxFC = document.createElement("canvas"), lxFCG = lxFC.getContext("2d", {willReadFrequently: true}); let lxFCf = null, lxFCn = 0, lxFCt = 0;
+function lxSrc() {
+  const f = LX.cap && LX.cap.frame; if (!f) return null;
+  const now = performance.now();
+  if (f === lxFCf && (f.close || now - lxFCt < 33)) return lxFC;          // a <video> (no frames of its own): at most 30 copies a second
+  const [fw, fh] = lxFrameWH(f); if (!fw || !fh) return null;
+  const k = Math.min(1, 1920 / fw), w = Math.round(fw * k), h = Math.round(fh * k);
+  if (lxFC.width !== w || lxFC.height !== h) { lxFC.width = w; lxFC.height = h; }
+  try { lxFCG.drawImage(f, 0, 0, w, h); } catch (e) { return null; }
+  lxFCf = f; lxFCt = now; lxFCn++; return lxFC;
+}
 const lxSmall = document.createElement("canvas"); lxSmall.width = 32; lxSmall.height = 12;
+const lxMir = document.createElement("canvas"); lxMir.width = LX.W; lxMir.height = LX.H; const lxMirG = lxMir.getContext("2d");
 const lxSG = lxSmall.getContext("2d", {willReadFrequently: true});
 function lxDrawScreen(g, L) {
-  const f = LX.cap && LX.cap.frame; L._wait = f ? null : "screen"; if (!f) return;
+  const f = lxSrc(); L._wait = f ? null : "screen"; if (!f) return;
   const fw = f.displayWidth || f.videoWidth || f.codedWidth, fh = f.displayHeight || f.videoHeight || f.codedHeight; if (!fw || !fh) return;
   try {
     if (L.mode === "ambient") { lxSG.drawImage(f, 0, 0, 1, 1); const d = lxSG.getImageData(0, 0, 1, 1).data, c = lxBoost([d[0], d[1], d[2]], L.sat); g.fillStyle = `rgb(${c.join(",")})`; g.fillRect(0, 0, LX.W, LX.H); return; }
@@ -7277,7 +7309,9 @@ function lxDrawScreen(g, L) {
         const c = lxBoost([d[edge], d[edge + 1], d[edge + 2]], L.sat); g.fillStyle = `rgb(${c.join(",")})`; g.fillRect(x * LX.U, y * LX.U, LX.U, LX.U); }
       return;
     }
-    const s = Math.max(LX.W / fw, LX.H / fh), w = fw * s, h = fh * s; g.drawImage(f, (LX.W - w) / 2, (LX.H - h) / 2, w, h);
+    if (L._mf !== lxFCn) { const s = Math.max(LX.W / fw, LX.H / fh), w = fw * s, h = fh * s;    // once per new screen frame
+      lxMirG.clearRect(0, 0, LX.W, LX.H); lxMirG.drawImage(f, (LX.W - w) / 2, (LX.H - h) / 2, w, h); L._mf = lxFCn; }
+    g.drawImage(lxMir, 0, 0);
     if (L.sat !== 1) { const im = g.getImageData(0, 0, LX.W, LX.H), d = im.data; for (let o = 0; o < d.length; o += 4) { const c = lxBoost([d[o], d[o + 1], d[o + 2]], L.sat); d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; } g.putImageData(im, 0, 0); }
   } catch (e) {}
 }
