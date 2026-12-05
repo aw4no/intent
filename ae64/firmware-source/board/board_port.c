@@ -322,21 +322,21 @@ static bool live_request(const uint8_t *q,uint8_t *r,uint32_t now) {
             uint8_t *m=RAM(MAIN_RGB_MATRIX)+row*15u*4u;const uint8_t *c=q+8;
             for(unsigned col=0;col<15u;col++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
             live_at=(uint16_t)now?(uint16_t)now:1u;
-            /* v0.26: show it now. Without this the new colours waited for the next frame of the keyboard's own
-             * effect (slow or static effects: tens of ms or more), which made the app's lighting choppy. Same
-             * request the Fn colours use; the keys' own animation deadline too, since every key is overridden. */
-            store32(0x8d260,0);store32(0x8d264,0);
         } else if(row<9u) {                            /* v0.24: rows 6..8 = the side LEDs, 15 at a time */
             unsigned first=(row-6u)*15u,n=STRIP_LEDS-first<15u?STRIP_LEDS-first:15u;
             uint8_t *m=RAM(STRIP_RGB_MATRIX)+first*4u;const uint8_t *c=q+8;
             for(unsigned i=0;i<n;i++,c+=3,m+=4) { m[0]=c[0];m[1]=c[1];m[2]=c[2];m[3]=0xffu; }
             live_at=(uint16_t)now?(uint16_t)now:1u;
-            store32(0x8d260,0);store32(0x8d268,0);
-        }
+        } else return true;
+        /* v0.27: the app marks the last row of each frame (byte 3 bit 0); only then is the frame shown at once.
+         * v0.26 asked for a new frame on every row, up to 8 renders per frame, which kept the keyboard busy
+         * drawing and slowed everything else. Without the mark (older apps) the keyboard's own 10 ms frame
+         * shows it. Same request the Fn colours use, plus the keys' and side LEDs' own animation deadlines. */
+        if(q[3]&1u) { store32(0x8d260,0);store32(0x8d264,0);store32(0x8d268,0); }
         return true;
     }
     if(q[2]==1u)live_stop();                           /* 10 51 01: the app stopped, give the LEDs back now */
-    clear(r,64);copy(r,q,8);r[8]=0;r[9]=4;r[10]=live_at!=0;             /* 10 51: version 4 (stop + egg + side LEDs + immediate frames), live */
+    clear(r,64);copy(r,q,8);r[8]=0;r[9]=5;r[10]=live_at!=0;             /* 10 51: version 5 (stop + egg + side LEDs + frame mark), live */
     put16(r+12,(uint16_t)LIVE_TIMEOUT_MS);
     return true;
 }
@@ -1049,7 +1049,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,26,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,27,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }
