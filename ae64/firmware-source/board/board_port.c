@@ -572,9 +572,6 @@ void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64 &&
        (keyboard_suppression()&(UINT64_C(1)<<state.key_context)))return;
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
-    /* Pressed again while its tap's release is still pending: let the tap go first, then this press as usual. */
-    if(state.initialized && state.key_context<64 && intent_tap_flush_key(&intent,state.key_context,(uint8_t)usage))
-        stock_keyboard_release_original(usage,state.key_context+1u);
     /* Pressed again while its lift was held: the PC still has it down. */
     if(state.initialized && state.key_context<64 && intent_lift_repress(&lift,state.key_context,(uint8_t)usage))return;
     egg_feed((uint8_t)usage);
@@ -626,7 +623,7 @@ static uint8_t partner_holder(uint8_t usage,uint8_t token) {
 static void intent_fire_pending(unsigned key) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
-        if(!intent_slot_used(slot)||slot.key!=key||(slot.flags&INTENT_SLOT_TAP))continue;
+        if(!intent_slot_used(slot)||slot.key!=key)continue;
         uint16_t travel=load16(key_record(key)+0x1a);
         intent_note(key,travel,4u,0xffffu,255u);
         intent_release(&intent,slot.key,slot.usage);intent_disarm(&intent,slot.key);
@@ -652,20 +649,6 @@ void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
     if(state.initialized && state.key_context<64)owner=state.key_context+1u;
     /* A deferred press never reached the ledger: drop it, nothing to remove. */
     uint16_t dropped_peak=0,dropped_at=0;
-    if(state.initialized && state.key_context<64) {
-        int ti=intent_find(&intent,state.key_context,(uint8_t)usage);
-        unsigned tap=ti>=0?intent_tap(&intent,state.key_context,(uint8_t)usage):0u;
-        if(tap==2u)return;                                    /* the same release again: its release is already pending */
-        if(tap==1u) {
-            /* a quick tap: pressed now, released 1.25 ms later by intent_flush (v0.30 sent both at once and the
-             * PC never saw them: fast letters went missing). A new press of the key before then releases it
-             * first (board_keyboard_press_hook), so a press can never be added twice. */
-            const struct intent_slot *sl=&intent.slot[ti];
-            intent_note(state.key_context,sl->last,7u,(uint16_t)sl->peak*4u,255u);
-            stock_keyboard_press_original((uint8_t)usage,state.key_context+1u);
-            return;
-        }
-    }
     if(state.initialized && state.key_context<64 &&
        intent_drop(&intent,state.key_context,(uint8_t)usage,&dropped_peak,&dropped_at)) {
         intent_note(state.key_context,dropped_at,6u,dropped_peak,255u);   /* let go before it fired: nothing sent */
@@ -760,10 +743,6 @@ static void intent_flush(void) {
     for(unsigned i=0;i<INTENT_SLOTS;i++) {
         struct intent_slot slot=intent.slot[i];
         if(!intent_slot_used(slot))continue;
-        if(slot.flags&INTENT_SLOT_TAP) {                     /* a tap: let it go once it has been down long enough */
-            if((uint8_t)(intent.clock-slot.tq)>=INTENT_TAP_HOLD_Q) { intent.slot[i].key=INTENT_NONE;stock_keyboard_release_original(slot.usage,slot.key+1u); }
-            continue;
-        }
         uintptr_t r=key_record(slot.key);
         /* Released (missed release edge), or now controller-only: drop. */
         if((blocked&(UINT64_C(1)<<slot.key)) || !(load8(r+8)&1u)) { intent_release(&intent,slot.key,slot.usage);continue; }
@@ -1075,7 +1054,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,31,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,32,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

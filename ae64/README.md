@@ -1,6 +1,6 @@
 # Intent for the Everglide AE64 Pro
 
-`AE64-Pro-INTENT-v0.31.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
+`AE64-Pro-INTENT-v0.32.bin` is the firmware the Intent app installs on an AE64 Pro (App & Updates → Install). You don't need to download it yourself.
 
 **Not yet run on a real AE64 Pro.** It passes the full test suite below on a computer, against the compiled firmware. If anything goes wrong, open the AE64's full driver (Intent → Remap & Fn → Open the full AE64 driver), go to its Firmware page and put a factory image back.
 
@@ -14,7 +14,9 @@
 
 The file-level notices (`SPDX-License-Identifier: MIT`) stay as they are. Build and test scripts in `firmware-source` without a notice are tuk3kCS's too and are here only so the firmware can be rebuilt; their licence is his to set.
 
-## What v0.19 to v0.31 add
+## What v0.19 to v0.32 add
+
+- **Quick taps taken back out** (v0.32). v0.28 to v0.31 tried to send a press that was let go before Intent judged it. On real hardware every variant either left keys stuck down or lost fast letters and Space. v0.32 is v0.27's key handling exactly (a press let go before it was judged is not sent), plus v0.28's save fix. The tap work stays out until it can be tested on a keyboard.
 
 - **Taps the PC sees** (v0.31). v0.30's press and release in one call went out as no change at all on real hardware (fast letters and Space went missing). A tap is pressed at once and released 1.25 ms later (longer than a 1000 Hz report); a new press of the key before then releases the tap first and is then handled like any press, so one press always pairs with one release.
 

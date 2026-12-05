@@ -50,10 +50,6 @@ struct intent_slot { uint8_t key, usage, flags, t0, tl, tq, tf, tm; uint16_t ref
 #define intent_slot_used(sl) ((sl).key!=INTENT_NONE)
 #define INTENT_SLOT_RESTARTED 1u        /* judged slow at first: a later speed-up is "caught up" */
 #define INTENT_SLOT_LONG 2u             /* held for over 50 ms: very slow */
-#define INTENT_TOPS 6u                  /* keys tracked from the moment they leave the top */
-#define INTENT_SLOT_TAP 4u              /* v0.28: let go quickly before it was judged: sent as a tap, release pending */
-#define INTENT_TAP_Q 160u               /* a press let go within 40 ms of its actuation point is a tap ... */
-#define INTENT_TAP_HOLD_Q 5u            /* ... held 1.25 ms on the PC: longer than a USB report at 1000 Hz */
 
 struct intent_state {
     uint64_t key_mask;      /* keys the gate applies to */
@@ -65,7 +61,6 @@ struct intent_state {
     uint16_t deep_um, speed;
     uint8_t enabled, cal_started, clock, fine;   /* clock: 0.25 ms units, fine: 1/16 ms units, both free-running */
     struct intent_slot slot[INTENT_SLOTS];
-    struct { uint8_t key, q; } top[INTENT_TOPS];   /* v0.28: when a key left the top (clock), for quick taps */
 };
 
 static inline void intent_defaults(struct intent_state *s) {
@@ -74,7 +69,6 @@ static inline void intent_defaults(struct intent_state *s) {
     s->deep_um=INTENT_DEFAULT_DEEP_UM;s->speed=INTENT_DEFAULT_SPEED;
     s->enabled=INTENT_DEFAULT_ENABLED;
     for(unsigned i=0;i<INTENT_SLOTS;i++)s->slot[i].key=INTENT_NONE;
-    for(unsigned i=0;i<INTENT_TOPS;i++)s->top[i].key=INTENT_NONE;
 }
 
 static inline bool intent_config_valid(uint8_t enabled,uint16_t deep_um,uint16_t speed) {
@@ -141,20 +135,7 @@ static inline void intent_scan_key(struct intent_state *s,const struct intent_sc
     if(key>=INTENT_KEYS||!scan->judge)return;
     const uint64_t bit=UINT64_C(1)<<key;
     if(!valid) { s->armed&=~bit;return; }           /* uncalibrated/faulty: not judged, presses pass */
-    if(travel_um<=INTENT_ARM_UM) {
-        s->armed|=bit;
-        for(unsigned i=0;i<INTENT_TOPS;i++)if(s->top[i].key==key)s->top[i].key=INTENT_NONE;
-        return;
-    }
-    if(!(s->armed&bit))return;
-    /* down from the top and not sent yet: remember when it left (ages saturate at 50 ms) */
-    int free=-1,old=0;uint8_t oldest=0;
-    for(unsigned i=0;i<INTENT_TOPS;i++) {
-        if(s->top[i].key==key) { if((uint8_t)(s->clock-s->top[i].q)>=200u)s->top[i].q=(uint8_t)(s->clock-200u);return; }
-        if(s->top[i].key==INTENT_NONE) { if(free<0)free=(int)i; }
-        else if((uint8_t)(s->clock-s->top[i].q)>=oldest) { oldest=(uint8_t)(s->clock-s->top[i].q);old=(int)i; }
-    }
-    int i=free>=0?free:old;s->top[i].key=(uint8_t)key;s->top[i].q=s->clock;
+    if(travel_um<=INTENT_ARM_UM)s->armed|=bit;
 }
 
 static inline void intent_scan_end(struct intent_state *s,const struct intent_scan *scan,uint32_t cycle) {
@@ -232,37 +213,6 @@ static inline bool intent_defer(struct intent_state *s,unsigned key,uint8_t usag
 static inline bool intent_release(struct intent_state *s,unsigned key,uint8_t usage) {
     int i=intent_find(s,key,usage);
     if(i<0)return false;
-    s->slot[i].key=INTENT_NONE;return true;
-}
-/* v0.28: a press let go before it was judged. Before, it was always dropped ("nothing sent"), so a quick
- * jiggle or a short tap that never reached the speed window in time didn't register at all. Now a quick one
- * (let go within INTENT_TAP_Q of the actuation point, or already moving at half the speed line) is a real
- * tap: the caller sends the press now and the slot keeps the release for INTENT_TAP_HOLD_Q. Only a slow creep
- * that is let go again is still dropped. true = tap. */
-/* 0 = not a tap (drop it), 1 = a new tap (send the press now), 2 = already a tap waiting for its release
- * (a repeated release call: send nothing, or the key would be pressed twice and one press never released). */
-static inline unsigned intent_tap(struct intent_state *s,unsigned key,uint8_t usage) {
-    int i=intent_find(s,key,usage);
-    if(i<0)return 0;
-    struct intent_slot *sl=&s->slot[i];
-    if(sl->flags&INTENT_SLOT_TAP)return 2;
-    /* quick: down from the top and up again within 40 ms (a slow creep that is let go again takes longer) */
-    bool quick=false;
-    for(unsigned t=0;t<INTENT_TOPS;t++)if(s->top[t].key==key) {
-        uint8_t q=(uint8_t)(s->clock-s->top[t].q);
-        quick=!(sl->flags&INTENT_SLOT_LONG)&&q<INTENT_TAP_Q&&q>=(uint8_t)(s->clock-sl->tq);
-    }
-    bool fast=(uint32_t)sl->peak*8u>=s->speed;
-    if(!quick&&!fast)return 0;
-    sl->flags|=INTENT_SLOT_TAP;sl->tq=s->clock;
-    return 1;
-}
-/* v0.31: the tap's key pressed again before its release went out: the caller releases it first, then the
- * new press is handled like any other (one press, one release each: nothing can be left held). true = it
- * had a pending release (now cleared). */
-static inline bool intent_tap_flush_key(struct intent_state *s,unsigned key,uint8_t usage) {
-    int i=intent_find(s,key,usage);
-    if(i<0||!(s->slot[i].flags&INTENT_SLOT_TAP))return false;
     s->slot[i].key=INTENT_NONE;return true;
 }
 /* Same, and hands back what the dropped press measured (fastest window, mm/s; deepest travel). */
@@ -385,6 +335,5 @@ static inline bool intent_record_decode(const uint8_t *in,uint8_t profile,struct
 
 static inline void intent_clear(struct intent_state *s) {
     for(unsigned i=0;i<INTENT_SLOTS;i++)s->slot[i].key=INTENT_NONE;
-    for(unsigned i=0;i<INTENT_TOPS;i++)s->top[i].key=INTENT_NONE;
 }
 #endif
