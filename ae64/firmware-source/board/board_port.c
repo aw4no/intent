@@ -96,6 +96,12 @@ static struct { uint8_t seq,key,kind,age; uint16_t travel,speed; } intent_last;
  * own effect is back. 4 B: the patch reservation has only 12 B left. */
 /* live: low 16 bits of the tick of the last row (0 = not live). The schedule
  * hook looks every tick, so a 16-bit clock (65 s) is plenty for 2.5 s. */
+/* v0.34: native event trace for one key (read-only; the app's "Event trace" in Live Test). Each entry: when
+ * (1/64 ms, wraps every second), what (1 scanner/processor state, 2 press call, 3 release call) and four bytes.
+ * It changes nothing the keyboard does: it is how the native key pipeline gets measured before Intent takes
+ * over the press decision. */
+#define TRACE_N 30u
+static struct { uint8_t key,head,len,last9,last8,lastf,lost,pad; struct { uint16_t t;uint8_t what,a,b,c; } e[TRACE_N]; } trace;
 static uint16_t live_at;
 #define LIVE_TIMEOUT_MS 2500u
 /* aw4no easter egg (v0.20): typing a-w-4-n-o plays a chrome AW4NO billboard
@@ -566,7 +572,24 @@ static void intent_note(unsigned key,uint16_t travel,uint8_t kind,uint16_t speed
     intent_last.key=(uint8_t)key;intent_last.travel=travel;intent_last.speed=speed;
     intent_last.age=age;intent_last.kind=kind;intent_last.seq++;
 }
+static uint16_t trace_now(void) {
+    uint32_t c=cycle_now(),per=intent.cycles_per_ms/64u;
+    return per?(uint16_t)(c/per):(uint16_t)(stock_tick()*64u);
+}
+static void trace_add(uint8_t what,uint8_t a,uint8_t b,uint8_t c) {
+    if(trace.len>=TRACE_N) { trace.lost++;return; }
+    unsigned i=(trace.head+trace.len)%TRACE_N;
+    trace.e[i].t=trace_now();trace.e[i].what=what;trace.e[i].a=a;trace.e[i].b=b;trace.e[i].c=c;trace.len++;
+}
+/* state of the traced key's record: event (r+9), latch (r+8), flags low byte; logged when any of them changes */
+static void trace_state(void) {
+    if(trace.key>=64)return;
+    uintptr_t r=key_record(trace.key);uint8_t e=load8(r+9),l=load8(r+8),f=(uint8_t)load16(r);
+    if(e==trace.last9&&l==trace.last8&&f==trace.lastf)return;
+    trace.last9=e;trace.last8=l;trace.lastf=f;trace_add(1,e,l,f);
+}
 void board_keyboard_press_hook(uint32_t usage,uint32_t owner) {
+    if(trace.key<64 && state.key_context==trace.key) { trace_state();trace_add(2,(uint8_t)usage,(uint8_t)owner,load8(key_record(trace.key)+9)); }
     /* Native owner bytes collide between physical positions. Only the exact
      * record context can distinguish a mapped A from an unbound A alias. */
     if(state.initialized && state.key_context<64 &&
@@ -633,6 +656,7 @@ static void intent_fire_pending(unsigned key) {
     }
 }
 void board_keyboard_release_hook(uint32_t usage,uint32_t owner) {
+    if(trace.key<64 && state.key_context==trace.key) { trace_state();trace_add(3,(uint8_t)usage,(uint8_t)owner,load8(key_record(trace.key)+9)); }
     const uint8_t native=(uint8_t)owner;
     if(state.initialized && state.key_context<64 &&
        !(keyboard_suppression()&(UINT64_C(1)<<state.key_context)) &&
@@ -783,7 +807,7 @@ static void intent_flush(void) {
 }
 void board_key_process_hook(void) {
     state.key_context=GP_NONE;stock_key_process();state.key_context=GP_NONE;
-    if(state.initialized){intent_flush();fn_reconcile();fn_transition();}
+    if(state.initialized){trace_state();intent_flush();fn_reconcile();fn_transition();}
 }
 static void mapping_changed(void) {
     /* Reconcile once after every install, including a round trip through mixed
@@ -929,7 +953,7 @@ int board_usb_initialize(uint8_t bus,uintptr_t base,void (*original_event)(uint8
     state.endpoint_out=(struct stock_endpoint){XUSB_OUT,out_complete};
     stock_add_interface(bus,&state.interface);
     stock_add_endpoint(bus,&state.endpoint_in);stock_add_endpoint(bus,&state.endpoint_out);
-    state.initialized=true;
+    trace.key=0xffu;state.initialized=true;
     return stock_usb_initialize(bus,base,event);
 }
 bool board_ep0_hook(uint8_t bus,const struct ae64_usb_setup *setup,uint8_t **data,uint32_t *length) {
@@ -975,6 +999,7 @@ static void intent_update(void) {
 void board_scan_hook(void) {
     stock_scan();
     if(!state.initialized)return;
+    trace_state();
     intent_update();
     if(state.profile!=load8(0x82ba8))gp_load_current();
     keyboard_policy_update();
@@ -1058,6 +1083,21 @@ void board_dispatch_hook(void) {
         if(request[0]==0x05&&request[1]==0x04&&request[2]==1)live_stop();
         if(live_request(request,state.reply,stock_tick())) { if(request[1]==0x51)stock_vendor_reply(state.reply);return; }
         if(usb_switch_request(request,state.reply,stock_tick())) { stock_vendor_reply(state.reply);return; }
+        if(request[0]==0x10&&request[1]==0x52) {          /* v0.34 event trace: [2] key (0xff off, 0xfe keep), [3] 1 = clear */
+            uint32_t saved=irq_lock();
+            if(request[2]!=0xfeu) { trace.key=request[2]<64?request[2]:0xffu;trace.len=0;trace.lost=0;trace.last9=trace.last8=trace.lastf=0xffu; }
+            if(request[3]&1u) { trace.len=0;trace.lost=0; }
+            clear(state.reply,64);state.reply[0]=0x10;state.reply[1]=0x52;state.reply[8]=trace.key;state.reply[9]=trace.lost;
+            unsigned n=0;
+            while(trace.len&&n<9u) {
+                const unsigned i=trace.head;uint8_t *o=state.reply+10u+n*6u;
+                o[0]=(uint8_t)trace.e[i].t;o[1]=(uint8_t)(trace.e[i].t>>8);o[2]=trace.e[i].what;o[3]=trace.e[i].a;o[4]=trace.e[i].b;o[5]=trace.e[i].c;
+                trace.head=(uint8_t)((trace.head+1u)%TRACE_N);trace.len--;n++;
+            }
+            state.reply[7]=(uint8_t)n;trace.lost=0;
+            irq_unlock(saved);
+            stock_vendor_reply(state.reply);return;
+        }
         if(intent_request(request,state.reply)) { stock_vendor_reply(state.reply);return; }
         if(state.usb_phase && request[0]==0x10 && (request[1]>=0x21 && request[1]<=0x35)) {
             clear(state.reply,64);copy(state.reply,request,8);state.reply[8]=GP_VENDOR_CONFLICT;
@@ -1076,7 +1116,7 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,33,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,34,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }

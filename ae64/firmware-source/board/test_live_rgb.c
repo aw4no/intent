@@ -73,6 +73,17 @@ int main(void) {
     for(unsigned i=0;i<sizeof miss;i++)board_keyboard_press_hook(miss[i],0);
     now+=200;board_fn_render_hook();
     CHECK(word32(0x8d084)==0x5a5a5a5au&&word32(0x8d084+(2*15)*4)==0x5a5a5a5au);
+    /* v0.34 event trace: off by default, follows one key's record, drains through 10 52 */
+    { uint8_t *t=ram+0x8115c;
+      memset(t,0,64);t[0]=0x10;t[1]=0x52;t[2]=0xfe;board_dispatch_hook();CHECK(last_reply[1]==0x52&&last_reply[8]==0xff&&last_reply[7]==0);
+      memset(t,0,64);t[0]=0x10;t[1]=0x52;t[2]=3;board_dispatch_hook();CHECK(last_reply[8]==3);
+      unsigned r=rec(3);ram[r+9]=5;ram[r+8]=1;board_scan_hook();ram[r+9]=2;board_key_process_hook();ram[r+9]=11;ram[r+8]=0;board_scan_hook();
+      memset(t,0,64);t[0]=0x10;t[1]=0x52;t[2]=0xfe;board_dispatch_hook();
+      CHECK(last_reply[7]>=3);
+      bool saw5=false,saw11=false;for(unsigned n=0;n<last_reply[7];n++){const uint8_t *o=last_reply+10+n*6;if(o[2]==1&&o[3]==5)saw5=true;if(o[2]==1&&o[3]==11)saw11=true;}
+      CHECK(saw5&&saw11);
+      memset(t,0,64);t[0]=0x10;t[1]=0x52;t[2]=0xfe;board_dispatch_hook();CHECK(last_reply[7]==0);     /* drained */
+      memset(t,0,64);t[0]=0x10;t[1]=0x52;t[2]=0xff;board_dispatch_hook();CHECK(last_reply[8]==0xff); }
     printf("live rgb tests passed (%u checks)\n",checks);
     return 0;
 }

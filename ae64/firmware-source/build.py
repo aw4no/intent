@@ -52,7 +52,7 @@ def main():
     for s in sections:
         if not s['flags']&2 or not s['bytes']:continue
         if s['type']==8:
-            if not 0x8a960<=s['address']<s['address']+s['bytes']<=0x8b960:raise ValueError('BSS outside reserved heap')
+            if not 0x8a860<=s['address']<s['address']+s['bytes']<=0x8b960:raise ValueError('BSS outside reserved heap')
             continue
         if not APPEND<=s['address']<s['address']+s['bytes']<=0x80060000:raise ValueError('Patch outside inferred application bank')
         i=s['address']-BASE;end=i+s['bytes']
@@ -84,9 +84,9 @@ def main():
     patch(0x19754,struct.pack('<I',0x8002da42),struct.pack('<I',symbols['board_device_info']['address']),'extend the native DeviceInfo reply')
     for off,symbol in [(0x19f84,'board_device_descriptor'),(0x19f88,'board_configuration'),(0x19f90,'board_other_speed')]:
         patch(off,stock[off+4096:off+4100],struct.pack('<I',symbols[symbol]['address']),symbol)
-    # Shrink the native heap [0x87964,0x8b964) to [0x87964,0x8a960).
+    # Shrink the native heap [0x87964,0x8b964) to [0x87964,0x8a860) (v0.34: 256 B more for the event trace).
     # Instructions loading its begin pointer at 0x10670/0x10678 stay untouched.
-    replacement=lui_addi(11,0x8a960)
+    replacement=lui_addi(11,0x8a860)
     patch(0x1066c,bytes.fromhex('b7c50800'),replacement[:4],'reserve patch state: heap end upper immediate')
     patch(0x10674,bytes.fromhex('93854596'),replacement[4:],'reserve patch state: heap end lower immediate')
     patch(0x1bc80,bytes.fromhex('0200'),bytes.fromhex('0d01'),'custom bcdDevice 0x010D; keyboard-only persona uses 0x010E')
@@ -95,9 +95,9 @@ def main():
     payload.extend(b'\xff'*(-len(payload)%8))
     header=bytearray(stock[:4096]);struct.pack_into('<II',header,12,len(payload),zlib.crc32(payload))
     binary=out/'AE64-Pro-XInput-FnRGB-EXPERIMENTAL-v0.10.bin';binary.write_bytes(header+payload)
-    result={'status':'EXPERIMENTAL_UNTESTED_ON_HARDWARE','stock_sha256':STOCK_SHA,'image':binary.name,'image_bytes':binary.stat().st_size,'image_sha256':sha(binary.read_bytes()),'payload_bytes':len(payload),'payload_crc32':f'{zlib.crc32(payload):08x}','original_payload_bytes':original_length,'append_vma':hex(APPEND),'reserved_ram':[hex(0x8a960),hex(0x8b960)],'sections':sections,'symbols':symbols,'patches':patches,'build_command':command,'compiler_version':subprocess.check_output([zig,'version'],text=True).strip(),'verified':{'host_tests':False,'hardware_boot':False,'windows_xinput':False,'bootloader_acceptance':False,'flashed':False}}
+    result={'status':'EXPERIMENTAL_UNTESTED_ON_HARDWARE','stock_sha256':STOCK_SHA,'image':binary.name,'image_bytes':binary.stat().st_size,'image_sha256':sha(binary.read_bytes()),'payload_bytes':len(payload),'payload_crc32':f'{zlib.crc32(payload):08x}','original_payload_bytes':original_length,'append_vma':hex(APPEND),'reserved_ram':[hex(0x8a860),hex(0x8b960)],'sections':sections,'symbols':symbols,'patches':patches,'build_command':command,'compiler_version':subprocess.check_output([zig,'version'],text=True).strip(),'verified':{'host_tests':False,'hardware_boot':False,'windows_xinput':False,'bootloader_acceptance':False,'flashed':False}}
     result['build_commands']=commands
-    result['heap']={'original_begin':'0x87964','original_end':'0x8b964','new_end':'0x8a960','remaining_bytes':0x8a960-0x87964,'reserved_bytes':0x8b964-0x8a960}
+    result['heap']={'original_begin':'0x87964','original_end':'0x8b964','new_end':'0x8a860','remaining_bytes':0x8a860-0x87964,'reserved_bytes':0x8b964-0x8a860}
     (out/'build-manifest.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')
     print('Linked and packaged experimental image:',binary)
     print('Bytes:',binary.stat().st_size,'SHA256:',result['image_sha256'])

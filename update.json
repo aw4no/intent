@@ -1,19 +1,19 @@
 {
- "core": "1.1.58",
- "page": 95,
- "notes": "Intent 1.1.58: Intent typing test on the AE64's Live Test tab: four short steps compare every key you press with what reaches the PC (missing, stuck, extra) and what Intent decided, with a report to copy.",
+ "core": "1.1.59",
+ "page": 96,
+ "notes": "Intent 1.1.59 + AE64 firmware v0.34: Key event trace in Live Test, step one of Intent taking over the AE64's press decision. Key handling is unchanged from v0.33.",
  "files": {
   "core.js": "61623e735f128d8c68270b36adabc7e74bb4ba6806b1ffe347a527d31c5002c6",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "b3728c8b7c1c22842d14328609406ee997b5e745037bdb6d1c51146bfd281537",
+  "index.html": "58f479cd8462ad0b3a26ffb6489be1ed222448ede2d70e872e09c979182f40d5",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "ecd1548800a1f4ed020e5e10b37ddf664ce207665c0c4a02e7e90dc61e8790ee"
+  "version.json": "5f005d1ea6e16970e7cb954df7f60965bd6a7992b80dc0df58cedf8774359ada"
  },
  "sizes": {
   "core.js": 33443,
   "preload.js": 838,
-  "index.html": 1040095,
+  "index.html": 1046475,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 30

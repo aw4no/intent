@@ -3,7 +3,7 @@ OUTPUT_ARCH(riscv)
 ENTRY(board_usb_initialize)
 MEMORY {
     PATCH (rx) : ORIGIN = 0x8003D000, LENGTH = 0x23000
-    STATE (rw) : ORIGIN = 0x0008A960, LENGTH = 0x1000
+    STATE (rw) : ORIGIN = 0x0008A860, LENGTH = 0x1100
 }
 SECTIONS {
     .text : { *(.text .text.*) } > PATCH
