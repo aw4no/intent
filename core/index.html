@@ -2503,7 +2503,10 @@ function startReader() {
         // in front on a live page: as fast as it answers; only for the lighting's glow: 30 times a second, which leaves
         // the link free for the lighting itself
         const front = pageActive() && ["test", "intent", "cal", "keys", "xbox", "socd", "adv"].includes(currentTab);
-        await wait(front ? 8 : deep ? 16 : 80);
+        // every reading is work for the keyboard's own processor, and too many made its built-in effects stutter:
+        // only Live Test and Calibration read flat out; other tabs 30 times a second, the glow alone 40
+        const fast = pageActive() && (currentTab === "test" || currentTab === "cal");
+        await wait(fast ? 8 : front ? 33 : deep ? 25 : 80);
       } catch (e) { AE.rd.err = e.message; AE.rd.errs++; await wait(30); }          // a missed answer: try again at once, the live view never stalls
     }
   })();
