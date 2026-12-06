@@ -89,5 +89,6 @@ core/                       the app's updatable part: page, logic, icons
 firmware/                   the MG75 firmware updater
 ae64/                       the AE64 Pro: Intent firmware image and its source (MIT, see ae64/README.md)
 index.html                  the browser version (GitHub Pages)
-docs/                       screenshots
+docs/                       screenshots, and a repair write-up for a dead MG75 right half (docs/mg75-recovery.md)
+tools/mg75-recovery/        debugger scripts for that repair (Windows PowerShell + OpenOCD)
 ```
