@@ -1,19 +1,19 @@
 {
- "core": "1.1.75",
- "page": 112,
- "notes": "Intent 1.1.75: Music mode gives every part of the band its own keys: the kick thumps the bottom row, the snare flashes both ends of the board, the hi-hat ticks across the top row, the bass line runs along the row above the kick, and the melody plays on the middle rows like a piano. The quick-start buttons now mark the look that's really on (Gaming mode no longer looks picked when it isn't), the function-row buttons show the mode the keyboard is in, settings that don't apply are hidden, and nearly-dark keys switch fully off instead of leaving a dim glow.",
+ "core": "1.1.76",
+ "page": 113,
+ "notes": "Intent 1.1.76: Music mode is calm and easy to read. Each part of the band has one fixed zone that swells and fades smoothly: drums on the F-row (white), the melody in the middle rows (its notes' colours), the bass on the row above the space bar (violet) and the kick on the bottom row (red). While music plays each zone keeps a faint glow of its own colour, so you can tell them apart at a glance; in silence everything goes dark. A new Smoothness setting goes from quick and punchy to slow ambient swells (default: calm).",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "a47e4fc7e14595c340a83d17493cdfefe0a62bdb354147bab4c4089b8c13b3b2",
+  "index.html": "978e373ae44a6ff00c5a05bd36cfb1abd7270426aa784d7fe31efbe44b4523cb",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "34f6bb0c172b8bf0008ae9ed183e12303c20d75f3569667ee0d3c0b5113e1f5b"
+  "version.json": "d4689f3b8ce79474612f303a3e00b29c7c4ce6eab3c0791746bfcdd4b9401e58"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1115824,
+  "index.html": 1116301,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32

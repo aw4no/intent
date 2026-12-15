@@ -7021,14 +7021,14 @@ const LX_TYPES = {
       let f = 0; if (M.frames.length > 1) { const tt = (t * L.speed * 1000) % M.total; let acc = 0; for (f = 0; f < M.frames.length - 1; f++) { acc += M.dur[f]; if (acc > tt) break; } }
       lxLay2.putImageData(M.frames[f], 0, 0); g.drawImage(lxLay2c, 0, 0); }},
   audio: {name: "Music / sound", props: [["src", "Listen to", "select", [["system", "Computer sound (share screen + audio)"], ["mic", "Microphone"]]], ["connect", "", "button", "Connect sound"],
-      ["mode", "Style", "select", [["piano", "Melody: each note lights its place (low left, high right)"], ["line", "Melody: one light runs with the tune"],
+      ["mode", "Style", "select", [["piano", "Melody: each note glows where it sits (low left, high right)"], ["line", "Melody: one glow follows the tune"],
         ["bars", "Spectrum bars"], ["mirror", "Spectrum, from the middle"], ["pulse", "Pulse with the beat"], ["wave", "Waveform"]]],
       ["fill", "Colour", "select", [["rainbow", "By note (each note its own colour)"], ["solid", "One colour"], ["heat", "By how hard it's played"]]], ["color", "Colour", "color"],
-      ["gain", "Sensitivity", "range", 0.3, 4, 0.05], ["ring", "How long notes glow", "range", 0.15, 2, 0.05],
-      ["band", "Give drums, bass and melody their own keys", "check"],
-      ["bandcol", "Drum and bass colours", "select", [["fixed", "Their own: red kick, white snare and hi-hat, violet bass"], ["melody", "The melody's colour"]]],
+      ["gain", "Sensitivity", "range", 0.3, 4, 0.05], ["calm", "Smoothness (0 = quick and punchy, 1 = slow, ambient swells)", "range", 0, 1, 0.05],
+      ["band", "Give drums, bass and melody their own keys", "check"], ["zones", "Each zone glows faintly while music plays (easy to tell apart)", "check"],
+      ["bandcol", "Drum and bass colours", "select", [["fixed", "Their own: white drums on top, violet bass, red kick at the bottom"], ["melody", "The melody's colour"]]],
       ["beat", "Drums and bass strength", "range", 0, 1, 0.05], ["notes", "", "info"]],
-    def: {src: "system", mode: "piano", fill: "rainbow", color: "#00e5ff", gain: 1.2, ring: 0.6, band: true, bandcol: "fixed", beat: 0.8},
+    def: {src: "system", mode: "piano", fill: "rainbow", color: "#00e5ff", gain: 1.2, calm: 0.75, band: true, zones: true, bandcol: "fixed", beat: 0.8},
     draw(g, L, t) { lxDrawAudio(g, L, t); }},
   game: {name: "Gaming mode (screen + sound)", props: [["connect", "", "button", "Share screen + sound"],
       ["profile", "Style", "select", [["cinematic", "Cinematic (AAA / story games)"], ["competitive", "Competitive (shooters: footstep hints)"]]],
@@ -8128,8 +8128,15 @@ function bdAnalyze(B, db, sr, t, wide, cdb, csr) {
   const dbOf = x => 10 * Math.log10(x + 1e-12), above = k => dbOf(add[k]) - dbOf(B.avg[k] + 1e-12);   // the jump against this band's usual level
   B.kickNow = B.snareNow = B.hatNow = 0;
   // kick: low band jumps, and more than the band of its own overtones does (a bass note lifts both)
+  // (decided one frame later: a plucked bass note lifts the low band just like a kick, and the bass reader only
+  // sees the new note a frame after it starts; a kick that turns out to be a bass note's start is dropped)
+  // a kick's boom dies away fast; a bass note's holds: a tenth of a second on, a low band that has hardly fallen
+  // from its peak was a bass note starting, not a kick
+  if (B.kickPend) { B.kickPend[2] = Math.max(B.kickPend[2], P.lo);
+    if (t - B.kickPend[0] > 0.09) { const [kt, kv, pk] = B.kickPend; B.kickPend = null;
+      if (dbOf(pk) - dbOf(P.lo) > 1.5) { B.kickNow = kv; B.kick.push([kt, kv]); } } }
   if (rise.lo > 6 && above("lo") > -3 && add.lo > add.lm * 1.6 && dbOf(add.lo) - dbOf(add.hm) > 10 && dbOf(P.lo) > -75 && t - B.lastK > 0.12) {
-    const v = lxClamp((rise.lo - 4) / 14, 0.3, 1); B.lastK = t; B.kickNow = v; B.kick.push([t, v]);
+    const v = lxClamp((rise.lo - 4) / 14, 0.3, 1); B.lastK = t; if (!B.kickPend) B.kickPend = [t, v, P.lo];
   }
   // snare: the rattle (1.5-6 kHz) jumps with the body (150-350 Hz) and carries real power down there, not just a hiss
   // (a snare lifts the whole spectrum, its body included; a hi-hat only the top. Counted as how many lines rise at once,
@@ -8191,9 +8198,9 @@ function mlColor(L, m, v, t) {
 function mlLevel(l, t, ring) {                       // how bright a struck note is now
   const age = t - l.t0, a = Math.min(1, age / 0.012);
   // the newest strike is the brightest thing on the board, so a run up and down reads as a light running up and down
-  const v = 0.7 + 0.3 * l.v;                         // soft and hard strikes differ a little; how new a note is matters more
-  if (!l.rel) return a * v * Math.max(0.18, Math.exp(-age / (ring * 0.8)));
-  const at = Math.max(0.18, Math.exp(-(l.rel - l.t0) / (ring * 0.8)));
+  const v = 0.85 + 0.15 * l.v;                         // soft and hard strikes differ a little; how new a note is matters more
+  if (!l.rel) return a * v * Math.exp(-age / (ring * 0.6));
+  const at = Math.exp(-(l.rel - l.t0) / (ring * 0.6));
   return v * at * Math.exp(-(t - l.rel) / (ring * 0.4));
 }
 const BD_COL = {kick: [255, 40, 16], snare: [215, 235, 255], hat: [170, 235, 255], bass: [130, 60, 255]};
@@ -8216,62 +8223,52 @@ function lxDrawMelody(g, L, t, A) {
           S.lights.splice(i, 1);
           const h = S.hist.findIndex(x => x[0] === l.t0); if (h >= 0) S.hist.splice(h, 1); if (S.top === l.m) S.topV = 0; } } }
   }
-  const B = A.bd, ring = L.ring || 0.6, W = LX.W, H = LX.H, U = LX.U, str = L.beat ?? 0.8;
-  // the melody's rows: all six, or rows 1-3 when the band gets its own keys (hi-hat on top, bass and kick below)
+  const B = A.bd, calm = L.calm ?? 0.75, ring = 0.3 + calm * 0.45, W = LX.W, H = LX.H, U = LX.U, str = L.beat ?? 0.8;
+  // the melody's rows: all six, or rows 1-3 when the band gets its own keys
   const yTop = band ? U : 0, yBot = band ? 4 * U : H, zh = yBot - yTop;
-  g.globalCompositeOperation = "lighter";
-  if (band && B && str > 0) {
-    const own = L.bandcol !== "melody", mc = S.top >= 0 ? mlColor(L, S.top, 0.6, t) : [255, 255, 255];
-    const col = k => own ? BD_COL[k] : mc;
-    // kick: the bottom row, from the middle outwards, warm; it fades in a fifth of a second
-    for (const [t0, v] of B.kick) { const age = t - t0, a = v * str * Math.exp(-age / 0.09); if (a < 0.02) continue;
-      const w = W * (0.35 + 0.65 * Math.min(1, v * 1.2)) * (1 + age * 1.5); g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(col("kick"));
-      g.fillRect(W / 2 - w / 2, 5 * U, w, U); g.globalAlpha = Math.min(1, a) * 0.35; g.fillRect(W / 2 - w / 3, 4 * U, w / 1.5, U); }
-    // snare: both ends of the board flash, top to bottom
-    for (const [t0, v] of B.snare) { const age = t - t0, a = v * str * Math.exp(-age / 0.08); if (a < 0.02) continue;
-      g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(col("snare")); g.fillRect(0, U, U * 1.6, H - U); g.fillRect(W - U * 1.6, U, U * 1.6, H - U); }
-    // hi-hat: a tick on the top row that steps across the board with every hit
-    for (const [t0, v, x] of B.hat) { const age = t - t0, a = v * str * Math.exp(-age / 0.05); if (a < 0.02) continue;
-      g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(col("hat")); g.fillRect(x * (W - U * 1.5), 0, U * 1.5, U); }
-    // bass: a bar on the row above the kick, placed by the bass note (the range the bass line uses lately)
-    if (B.bass >= 0 && B.bassV > 0.03) {
-      const hs = B.bassHist.filter(h => h[1] >= 0).map(h => h[1]); let lo = 28, hi = 52;
-      if (hs.length > 10) { lo = Math.min(...hs) - 1; hi = Math.max(...hs) + 1; if (hi - lo < 12) { const c = (lo + hi) / 2; lo = c - 6; hi = c + 6; } }
-      B.bLo = B.bLo == null ? lo : B.bLo + (lo - B.bLo) * 0.05; B.bHi = B.bHi == null ? hi : B.bHi + (hi - B.bHi) * 0.05;
-      const tx = lxClamp((B.bass - B.bLo) / Math.max(1, B.bHi - B.bLo), 0, 1); B.bx = B.bx == null ? tx : B.bx + (tx - B.bx) * 0.5;
-      const x = B.bx * (W - U * 2.5), fresh = Math.max(0, 1 - (t - B.bassOn) / 0.12);
-      g.globalAlpha = Math.min(1, B.bassV * str * 1.2); g.fillStyle = lxRgb(own ? BD_COL.bass : mlColor(L, B.bass, 0.6, t)); g.fillRect(x, 4 * U, U * 2.5, U);
-      g.globalAlpha = Math.min(1, B.bassV * str) * 0.3; g.fillRect(x - U, 4 * U, U * 4.5, U);
-      if (fresh > 0) { g.globalAlpha = fresh * 0.6 * str; g.fillStyle = "#fff"; g.fillRect(x + U * 0.6, 4 * U, U * 1.3, U); }
-    }
-    g.globalAlpha = 1;
+  // Everything moves as a swell, not a flash: a zone rises in a few hundredths of a second and settles over about a
+  // second (Smoothness 1 = slowest). One fixed zone per part, so a glance tells which is which:
+  //   F-row: hi-hat and snare (cool white) · rows 1-3: melody (its notes' colours) · row 4: bass (violet) · bottom row: kick (red)
+  const Z = S.zone || (S.zone = {hi: 0, hiT: 0, kick: 0, kickT: 0, bass: 0, bx: 0.5, pres: 0, last: t, f: null, fc: null});
+  const dt = Math.min(0.1, Math.max(0.001, t - Z.last)); Z.last = t;
+  const ta = 1 - Math.exp(-dt / (0.03 + 0.15 * calm)), tr = Math.exp(-dt / (0.2 + 1.1 * calm));
+  // drums settle faster than notes (about 0.6 s at the default), so the beat still reads as a slow pulse
+  const trD = Math.exp(-dt / (0.12 + 0.6 * calm)), taD = 1 - Math.exp(-dt / (0.02 + 0.08 * calm));
+  const swell = (k, hit) => { Z[k + "T"] = Math.max(Z[k + "T"] * trD, hit); const T = Z[k + "T"]; Z[k] = T > Z[k] ? Z[k] + (T - Z[k]) * taD : T; return Z[k]; };   // rises smoothly, then fades with the hit
+  const hi = band && B ? swell("hi", Math.max(B.snareNow || 0, (B.hatNow || 0) * 0.35)) : 0;   // a hi-hat is a shimmer, a snare a swell
+  const kick = band && B ? swell("kick", B.kickNow || 0) : 0;
+  const bassOn = band && B && B.bass >= 0 ? B.bassV : 0;
+  Z.bass += (bassOn - Z.bass) * (bassOn > Z.bass ? ta * 0.6 : 1 - trD);
+  if (band && B && B.bass >= 0) {
+    const hs = B.bassHist.filter(h => h[1] >= 0).map(h => h[1]); let lo = 28, hiN = 52;
+    if (hs.length > 10) { lo = Math.min(...hs) - 1; hiN = Math.max(...hs) + 1; if (hiN - lo < 12) { const c = (lo + hiN) / 2; lo = c - 6; hiN = c + 6; } }
+    Z.bx += (lxClamp((B.bass - lo) / Math.max(1, hiN - lo), 0, 1) - Z.bx) * (1 - Math.exp(-dt / 0.5));   // drifts with the bass line, slowly
   }
-  if (L.mode === "line") {
-    // one light follows the top voice: it glides to each new note and leaves a fading trail behind it
-    const tx = S.top >= 0 ? mlX(S, S.top) : S.topX, live = S.topV > 0.05;
-    S.topX += (tx - S.topX) * Math.min(1, (t - (S.lineT || t)) / 0.05 || 1); S.lineT = t;
-    if (live) S.trail.push([t, S.topX, S.top, S.topV]);
-    while (S.trail.length && t - S.trail[0][0] > ring * 1.4) S.trail.shift();
-    // the trail: one value per half key (the brightest that passed there), so a light resting in one place for a
-    // while doesn't pile up into something brighter than the light itself
-    const n = Math.round(2 * W / U), tr = S.trB && S.trB.length === n ? S.trB : (S.trB = new Float32Array(n)), tm = S.trM && S.trM.length === n ? S.trM : (S.trM = new Int16Array(n));
-    tr.fill(0);
-    for (const [t1, x, m, v] of S.trail) { const a = v * (1 - (t - t1) / (ring * 1.4)), i = Math.min(n - 1, Math.round(x * (n - 2))); if (a > tr[i]) { tr[i] = a; tm[i] = m; } }
-    for (let i = 0; i < n; i++) { if (tr[i] <= 0.01) continue; const c = mlColor(L, tm[i], tr[i], t);
-      g.globalAlpha = tr[i] * 0.5; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(i * U / 2, yTop + (band ? 0 : U), U, band ? zh : zh - 2 * U); }
-    if (live) { const c = mlColor(L, S.top, S.topV, t), x = S.topX * (W - U);
-      g.globalAlpha = Math.min(1, S.topV * 1.3); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.5, yTop, U * 2, zh);
-      g.globalAlpha = Math.min(1, S.topV); g.fillStyle = "#fff"; g.fillRect(x + U * 0.25, yTop + zh / 3, U * 0.5, zh / 3); }
-  } else {
-    // piano: every struck note lights a column where it sits; the strike flashes white, then rings in the note's colour
-    for (let i = S.lights.length - 1; i >= 0; i--) {
-      const l = S.lights[i], a = mlLevel(l, t, ring);
-      if (a < 0.01) { if (l.rel) S.lights.splice(i, 1); continue; }
-      const x = mlX(S, l.m) * (W - U * 1.4) + U * 0.7, c = mlColor(L, l.m, l.v, t), age = t - l.t0, h = zh * (0.45 + 0.55 * Math.min(1, a * 1.4));
-      g.globalAlpha = a; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.7, yBot - h, U * 1.4, h);
-      g.globalAlpha = a * 0.3; g.fillRect(x - U * 1.6, yBot - h * 0.7, U * 3.2, h * 0.7);                    // a softer spill onto the keys beside it
-      if (age < 0.15) { g.globalAlpha = (1 - age / 0.15) * 0.8; g.fillStyle = "#fff"; g.fillRect(x - U * 0.5, yBot - h, U, h); }
-    }
+  // the melody as a soft field across the board: each note a glow where it sits, the field easing up and down
+  const NC = 32, f = Z.f || (Z.f = new Float32Array(NC)), fc = Z.fc || (Z.fc = Array.from({length: NC}, () => [255, 255, 255])), tgt = new Float32Array(NC), tcol = new Array(NC);
+  const notes = L.mode === "line" ? (S.top >= 0 && S.topV > 0.05 ? [{m: S.top, a: S.topV}] : []) : [];
+  if (L.mode !== "line") for (let i = S.lights.length - 1; i >= 0; i--) { const l = S.lights[i], a = mlLevel(l, t, ring); if (a < 0.02) { if (t - l.t0 > 0.1) S.lights.splice(i, 1); continue; } notes.push({m: l.m, a}); }
+  for (const n of notes) { const cx = mlX(S, n.m) * (NC - 1), c = mlColor(L, n.m, 0.6, t);
+    for (let i = 0; i < NC; i++) { const d = (i - cx) / 2.4, v = n.a * Math.exp(-d * d); if (v > tgt[i]) { tgt[i] = v; tcol[i] = c; } } }
+  const trM = Math.exp(-dt / (0.15 + 0.6 * calm)), taM = 1 - Math.exp(-dt / (0.03 + 0.06 * calm));   // a new note rises quickly, so a run still reads; it fades softly
+  for (let i = 0; i < NC; i++) { f[i] += (tgt[i] - f[i]) * (tgt[i] > f[i] ? taM : 1 - trM); if (tcol[i]) { const c = fc[i]; for (let k = 0; k < 3; k++) c[k] += (tcol[i][k] - c[k]) * 0.15; } }
+  // while music plays each zone keeps a faint glow of its own colour, so the layout stays readable between hits
+  const active = (hi + kick + bassOn) > 0.08 || notes.some(n => n.a > 0.08);   // what's sounding now, not what is still fading
+  Z.pres += ((active ? 1 : 0) - Z.pres) * (1 - Math.exp(-dt / (active ? 0.5 : 0.6))); if (Z.pres < 0.02) Z.pres = 0;   // gone within a couple of seconds of silence
+  const rest = band && L.zones !== false ? 0.14 * Z.pres : 0;
+  const own = L.bandcol !== "melody", mc = S.top >= 0 ? mlColor(L, S.top, 0.6, t) : [255, 255, 255], col = k => own ? BD_COL[k] : mc;
+  const zone = (c, a, y, h) => { if (a <= 0.004) return; g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(c); g.fillRect(0, y, W, h); };
+  g.globalCompositeOperation = "lighter";
+  if (band && B) {
+    zone(col("hat"), rest + hi * str * 0.8, 0, U);                     // F-row: hi-hat and snare
+    zone(col("kick"), rest + kick * str, 5 * U, U);                     // bottom row: kick
+    const bc = own ? BD_COL.bass : (B.bass >= 0 ? mlColor(L, B.bass, 0.6, t) : mc);
+    zone(bc, rest + Z.bass * str * 0.45, 4 * U, U);                     // row 4: bass, the whole row...
+    if (Z.bass > 0.02) { const x = Z.bx * W; g.globalAlpha = Math.min(1, Z.bass * str * 0.6); g.fillStyle = lxRgb(bc); g.fillRect(x - U * 2.5, 4 * U, U * 5, U); }   // ...brighter where the bass note is
+    zone([150, 150, 165], rest * 0.7, yTop, zh);                        // melody rows, faintly
+  }
+  {
+    for (let i = 0; i < NC; i++) { if (f[i] < 0.01) continue; g.globalAlpha = Math.min(1, f[i]); g.fillStyle = lxRgb(fc[i]); g.fillRect(i * W / NC, yTop, W / NC + 0.5, zh); }
   }
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   if (t - (S.shown || 0) > 0.3 && LX.sel === L.id && pageActive()) { S.shown = t; const el = document.getElementById("lxnotes"); if (el) el.innerHTML = mlReadout(); }
@@ -8779,7 +8776,7 @@ function lxWireGlow(el) {
 // settings that only mean something with others set a certain way are shown only then (a colour picker that does
 // nothing because the colour comes from the notes read as broken)
 const lxMel = L => L.mode === "piano" || L.mode === "line";
-const LX_SHOW = {audio: {color: L => L.fill === "solid", ring: lxMel, band: lxMel, bandcol: L => lxMel(L) && L.band !== false, beat: L => lxMel(L) && L.band !== false, notes: lxMel}};
+const LX_SHOW = {audio: {color: L => L.fill === "solid", calm: lxMel, zones: L => lxMel(L) && L.band !== false, band: lxMel, bandcol: L => lxMel(L) && L.band !== false, beat: L => lxMel(L) && L.band !== false, notes: lxMel}};
 const LX_SHOW_KEYS = new Set(["fill", "mode", "band"]);
 function lxRenderProps() {
   const el = $("lxprops"); if (!el) return;
