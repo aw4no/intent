@@ -6778,8 +6778,112 @@ async function applySetup(p) {
     const unc = keys.filter(k => k.idx && k.idx !== 255 && k.map >= 0 && !k.range).length;
     msg("prmsg", `"${p.name}" is loaded. The keyboard saves it by itself in a moment. Your calibration was left as it is.` +
       (unc ? ` ${unc} key${unc > 1 ? "s are" : " is"} not calibrated: run Calibrate on the Calibration page.` : ""), unc ? "warn" : "good");
+    setTimeout(() => progress(0), 1500); return true;
   } catch (e) { msg("prmsg", "Loading stopped: " + e.message + ". Nothing is broken; press Load again.", "bad"); }
-  setTimeout(() => progress(0), 1500);
+  setTimeout(() => progress(0), 1500); return false;
+}
+
+// ---------- your settings survive firmware updates
+// Flashing rewrites the whole firmware area of the chip, and the keyboard keeps its settings inside that area
+// (IROK's four profiles with actuation, Rapid Trigger, remaps and advanced keys; calibration; Intent's own sector).
+// So just before flashing, everything is read off the keyboard: each Fn + 1..4 profile, the switch profiles, the
+// calibration. It is kept in this browser until the keyboard is back on Intent firmware, then written back by
+// itself, whether that is right after the update or the next time the keyboard connects (an update that stopped
+// halfway, IROK's firmware for a while and back). Settings that are still there are left alone.
+const KEEP_KEY = "mg75-keep";
+function keepGet() { try { return JSON.parse(localStorage.getItem(KEEP_KEY) || "null"); } catch (e) { return null; } }
+function keepPut(k) { try { localStorage.setItem(KEEP_KEY, JSON.stringify(k)); return true; } catch (e) { return false; } }
+async function keepSwitchTo(p) {
+  await stockSend([0x51, 0, p]); await sleep(900);
+  profile = p; await reloadActions(); await loadCal();
+  parseStatus(await intReq(0)); showCfg();
+}
+async function keepSnapshot(say) {
+  if (XON() || !dev || !dev.opened || !keys.length || !cfg) return null;
+  say = say || (() => {});
+  const p0 = profile, multi = !!(status & 32), slots = [null, null, null, null];
+  try {
+    say("Saving your settings");
+    slots[p0] = captureSetup(`Fn + ${p0 + 1}`);
+    if (multi) for (let p = 0; p < 4; p++) if (p !== p0) { say(`Saving your settings: profile ${p + 1}`); await keepSwitchTo(p); slots[p] = captureSetup(`Fn + ${p + 1}`); }
+  } catch (e) {}
+  try { if (profile !== p0) await keepSwitchTo(p0); } catch (e) {}
+  let sw = null;
+  try { if ((status & 64) && (kbBuild || 0) >= 44) sw = Array.from(await readMem(0x2001BB00 + 406, 40)); } catch (e) {}
+  if (!slots[p0]) return null;
+  const k = {app: "mg75-intent", kind: "keep", saved: new Date().toISOString(), from: kbBuild || 0, profile: p0, multi, slots, cal: captureCal(), sw, pending: true};
+  storeCal(k.cal);
+  if (!keepPut(k)) return null;
+  // and a copy you can see and load yourself, on My setups (one, replaced each time)
+  const list = setups().filter(x => x.kind !== "keep"); list.unshift(Object.assign({}, slots[p0], {name: "Before the last firmware update", kind: "keep"})); storeSetups(list);
+  return k;
+}
+// is what the keyboard holds now (this profile) what was saved? Then the update kept it and nothing is written.
+function keepSame(slot) {
+  if (!slot) return true;
+  const now = captureSetup("now");
+  if (JSON.stringify(now.cfg) !== JSON.stringify(slot.cfg)) return false;
+  let n = 0, diff = 0;
+  for (const [i, v] of Object.entries(slot.keys)) { const w = now.keys[i]; if (!w) continue; n++;
+    if (w.act !== v.act || w.rt !== v.rt || w.rtp !== v.rtp || w.rtr !== v.rtr || String(w.base) !== String(v.base) || String(w.fn) !== String(v.fn)) diff++; }
+  return n > 0 && diff <= n * 0.03;
+}
+function keepCalGone(cal) {                       // did the update reset the calibration? (keys with no range, or a different one)
+  let n = 0, off = 0;
+  for (const k of keys) { if (!k.idx || k.map < 0) continue; const c = cal[k.idx]; if (!c) continue; n++;
+    if (!k.range) { off++; continue; }
+    const was = c[1] - c[0], now = k.bottom - k.top; if (was > 0 && Math.abs(now - was) / was > 0.12) off++; }
+  return n > 0 && off >= Math.max(3, n * 0.1);
+}
+let keepBusy = false;
+async function keepRestore(say) {
+  const k = keepGet();
+  if (!k || !k.pending || keepBusy || XON() || !dev || !dev.opened || !keys.length) return null;
+  keepBusy = true; say = say || (() => {});
+  const done = {profiles: 0, cal: false, sw: false, kept: false};
+  try {
+    const p0 = k.profile || 0;
+    if (keepSame(k.slots[profile]) && !keepCalGone(k.cal || {})) { done.kept = true; }
+    else {
+      if (k.cal && Object.keys(k.cal).length && keepCalGone(k.cal)) { say("Putting your calibration back"); try { done.cal = await restoreCal(k.cal, say); } catch (e) {} }
+      const order = [0, 1, 2, 3].filter(p => k.slots[p] && p !== p0).concat([p0]);
+      for (const p of order) {
+        if (!k.multi && p !== p0) continue;
+        if (!(status & 32) && p !== profile) continue;            // a build without onboard profiles: only the one it has
+        say(`Putting your settings back: profile ${p + 1}`);
+        if (p !== profile) await keepSwitchTo(p);
+        if (await applySetup(Object.assign({}, k.slots[p], {name: `Fn + ${p + 1}`}))) done.profiles++;
+      }
+      if (profile !== p0 && (status & 32)) await keepSwitchTo(p0);
+      if (k.sw && (status & 64) && (kbBuild || 0) >= 44) {
+        try { const b = k.sw, pb = new Uint8Array(47);
+          for (let n = 0; n < 3; n++) for (let j = 0; j < 6; j++) pb[6 * n + j] = b[22 + 6 * n + j];
+          for (let i = 0; i < 21; i++) pb[18 + i] = b[i];
+          const cur = Array.from(await readMem(0x2001BB00 + 406, 40));
+          if (cur.slice(0, 40).join() !== b.slice(0, 40).join()) { say("Putting your switch profiles back");
+            const r = await intReq(12, pb); if (r[5] === 0) { await intReq(2, null, 3000); done.sw = true; await swRead(); drawKb(); } }
+        } catch (e) {}
+      }
+    }
+    if (done.kept || done.profiles) { k.pending = false; k.restored = new Date().toISOString(); k.result = done; keepPut(k); }
+  } catch (e) {}
+  keepBusy = false;
+  return done;
+}
+function keepSay(d) {
+  if (!d) return "";
+  if (d.kept) return "Your settings were still on the keyboard.";
+  if (!d.profiles) return "Your settings couldn't be put back yet: they are kept, and go back the next time the keyboard connects. You can also load \"Before the last firmware update\" on My setups.";
+  return `Your settings are back (${d.profiles > 1 ? "all " + d.profiles + " profiles" : "your profile"}${d.cal ? ", calibration" : ""}${d.sw ? ", switch profiles" : ""}).`;
+}
+// a snapshot still waiting (an update that stopped halfway, or IROK's firmware for a while): put it back on connect
+let keepHold = false;                            // a firmware update is running: it puts the settings back itself
+async function keepAfterConnect() {
+  if (fwUpdating || keepHold || XON()) return;
+  const k = keepGet(); if (!k || !k.pending) return;
+  if (Date.now() - new Date(k.saved).getTime() > 30 * 864e5) return;       // a month on, it's no longer what you'd expect back
+  const d = await keepRestore(t => msg("cmsg", t + "…", "warn"));
+  if (d && (d.kept || d.profiles)) msg("cmsg", d.kept ? "Connected. " + keepSay(d) : "Connected. " + keepSay(d), "good");
 }
 
 // ================= Lighting Studio =================
@@ -6914,9 +7018,11 @@ const LX_TYPES = {
       let f = 0; if (M.frames.length > 1) { const tt = (t * L.speed * 1000) % M.total; let acc = 0; for (f = 0; f < M.frames.length - 1; f++) { acc += M.dur[f]; if (acc > tt) break; } }
       lxLay2.putImageData(M.frames[f], 0, 0); g.drawImage(lxLay2c, 0, 0); }},
   audio: {name: "Music / sound", props: [["src", "Listen to", "select", [["system", "Computer sound (share screen + audio)"], ["mic", "Microphone"]]], ["connect", "", "button", "Connect sound"],
-      ["mode", "Style", "select", [["bars", "Spectrum bars"], ["mirror", "Spectrum, from the middle"], ["pulse", "Pulse with the beat"], ["wave", "Waveform"]]],
-      ["fill", "Colour", "select", [["rainbow", "Rainbow"], ["solid", "One colour"], ["heat", "Green → red"]]], ["color", "Colour", "color"], ["gain", "Sensitivity", "range", 0.3, 4, 0.05]],
-    def: {src: "system", mode: "bars", fill: "rainbow", color: "#00e5ff", gain: 1.2},
+      ["mode", "Style", "select", [["piano", "Melody: each note lights its place (low left, high right)"], ["line", "Melody: one light runs with the tune"],
+        ["bars", "Spectrum bars"], ["mirror", "Spectrum, from the middle"], ["pulse", "Pulse with the beat"], ["wave", "Waveform"]]],
+      ["fill", "Colour", "select", [["rainbow", "By note (each note its own colour)"], ["solid", "One colour"], ["heat", "By how hard it's played"]]], ["color", "Colour", "color"],
+      ["gain", "Sensitivity", "range", 0.3, 4, 0.05], ["ring", "How long notes glow", "range", 0.15, 2, 0.05], ["beat", "Drums and bass glow underneath", "range", 0, 1, 0.05], ["notes", "", "info"]],
+    def: {src: "system", mode: "piano", fill: "rainbow", color: "#00e5ff", gain: 1.2, ring: 0.6, beat: 0.35},
     draw(g, L, t) { lxDrawAudio(g, L, t); }},
   game: {name: "Gaming mode (screen + sound)", props: [["connect", "", "button", "Share screen + sound"],
       ["profile", "Style", "select", [["cinematic", "Cinematic (AAA / story games)"], ["competitive", "Competitive (shooters: footstep hints)"]]],
@@ -7081,9 +7187,10 @@ function lxStartAudio(stream) {
   const src = ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks())); src.connect(an);
   const anT = ac.createAnalyser(); anT.fftSize = 2048; anT.smoothingTimeConstant = 0; src.connect(anT);       // sharp onsets (Gaming mode)
   const anC = ac.createAnalyser(); anC.fftSize = 8192; anC.smoothingTimeConstant = 0.5; src.connect(anC);     // fine spectrum: notes and key
+  const anM = ac.createAnalyser(); anM.fftSize = 4096; anM.smoothingTimeConstant = 0; src.connect(anM);       // melody: unsmoothed, so quick notes stay apart
   const sp = ac.createChannelSplitter(2), anL = ac.createAnalyser(), anR = ac.createAnalyser();   // left / right: where a sound comes from
   anL.fftSize = anR.fftSize = 1024; src.connect(sp); sp.connect(anL, 0); sp.connect(anR, 1);
-  LX.audio = {ac, an, anL, anR, anT, anC, ff: new Float32Array(anT.frequencyBinCount), stream, f: new Uint8Array(an.frequencyBinCount), w: new Uint8Array(an.fftSize), bl: new Float32Array(1024), br: new Float32Array(1024), peak: new Float32Array(16), beat: 0};
+  LX.audio = {ac, an, anL, anR, anT, anC, anM, mdb: new Float32Array(anM.frequencyBinCount), ml: null, ff: new Float32Array(anT.frequencyBinCount), stream, f: new Uint8Array(an.frequencyBinCount), w: new Uint8Array(an.fftSize), bl: new Float32Array(1024), br: new Float32Array(1024), peak: new Float32Array(16), beat: 0};
   stream.getAudioTracks()[0].addEventListener("ended", () => { LX.audio = null; lxRenderList(); });
   if (ac.state === "suspended") ac.resume().catch(() => {});
 }
@@ -7179,7 +7286,7 @@ function lxAmbient(L, P, st) {
     return true;
   } catch (e) { return false; }
 }
-const LXQ = new Float32Array(3);                      // lxGrade's answer: reused, so the per-pixel loop allocates nothing
+const LXQ = new Float32Array(3), LXQ2 = new Float32Array(3); let lxQB = new Float32Array(0);                      // lxGrade's answer: reused, so the per-pixel loop allocates nothing
 function lxGrade(r, g, b, sat, floor) {              // more colour, a lifted floor, gentle highlight roll-off
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2 / 255;
   const m = (r + g + b) / 3, s = mx > 0 ? (mx - mn) / mx : 0, boost = sat * (0.6 + 0.4 * s);
@@ -7249,14 +7356,21 @@ function lxDrawGame(g, L, t) {
     for (const p of st.embers) { const age = t - p.t0; p.cx = p.x + p.vx * age + Math.sin(age * 3 + p.x) * 3; p.cy = p.y - p.vy * age; p.a = (1 - age / 2.2) * 0.9; }
     const pts = st.sparks.map(p => ({x: p.x, y: p.y, a: Math.sin(Math.PI * (t - p.t0) / 1.2) * 0.8 * w.beauty, r2: 9, white: 1}))
       .concat(st.embers.map(p => ({x: p.cx, y: p.cy, a: p.a * w.battle, r2: 6, white: 0})));
+    // the screen's colours come from a 24 x 9 grid, so the graded colour is worked out once per 2 x 2 pixels
+    // (a quarter of the work, the same on the keys: each LED averages a 12 x 10 pixel patch); effects stay per pixel
+    const QB = lxQB.length === (LX.W >> 1) * 3 ? lxQB : (lxQB = new Float32Array((LX.W >> 1) * 3)), q = LXQ2;
     for (let y = 0, o = 0; y < LX.H; y++) {
       const yf = y / LX.H, emb = ember * yf * yf * yf;
       for (let x = 0; x < LX.W; x++, o += 4) {
-        const fx0 = lxClamp(x / LX.W * 24 - 0.5, 0, 22.999), fy = lxClamp(y / LX.H * 9 - 0.5, 0, 7.999), x0 = fx0 | 0, y0 = fy | 0, ax = fx0 - x0, ay = fy - y0, i = (y0 * 24 + x0) * 3;
-        const c0 = (z[i] * (1 - ax) + z[i + 3] * ax) * (1 - ay) + (z[i + 72] * (1 - ax) + z[i + 75] * ax) * ay;
-        const c1 = (z[i + 1] * (1 - ax) + z[i + 4] * ax) * (1 - ay) + (z[i + 73] * (1 - ax) + z[i + 76] * ax) * ay;
-        const c2 = (z[i + 2] * (1 - ax) + z[i + 5] * ax) * (1 - ay) + (z[i + 74] * (1 - ax) + z[i + 77] * ax) * ay;
-        const q = lxGrade(c0, c1, c2, sat, P.floor);
+        const qi = (x >> 1) * 3;
+        if (!(y & 1) && !(x & 1)) {
+          const fx0 = lxClamp((x + 0.5) / LX.W * 24 - 0.5, 0, 22.999), fy = lxClamp((y + 0.5) / LX.H * 9 - 0.5, 0, 7.999), x0 = fx0 | 0, y0 = fy | 0, ax = fx0 - x0, ay = fy - y0, i = (y0 * 24 + x0) * 3;
+          const c0 = (z[i] * (1 - ax) + z[i + 3] * ax) * (1 - ay) + (z[i + 72] * (1 - ax) + z[i + 75] * ax) * ay;
+          const c1 = (z[i + 1] * (1 - ax) + z[i + 4] * ax) * (1 - ay) + (z[i + 73] * (1 - ax) + z[i + 76] * ax) * ay;
+          const c2 = (z[i + 2] * (1 - ax) + z[i + 5] * ax) * (1 - ay) + (z[i + 74] * (1 - ax) + z[i + 77] * ax) * ay;
+          const g0 = lxGrade(c0, c1, c2, sat, P.floor); QB[qi] = g0[0]; QB[qi + 1] = g0[1]; QB[qi + 2] = g0[2];
+        }
+        q[0] = QB[qi]; q[1] = QB[qi + 1]; q[2] = QB[qi + 2];
         let kk = k;
         if (wat > 0.003) kk *= 1 + wat * (Math.sin(x * 0.09 + t * 0.7) * Math.sin(y * 0.21 - t * 0.5) + Math.sin((x + y) * 0.05 + t * 0.4)) * 0.5;   // light through water
         let R = q[0] * kk, G = q[1] * kk, B = q[2] * kk;
@@ -7830,10 +7944,210 @@ function lxGiPick(L) {
     giSave(); L._gi = null; L._hp = null; close(); msg("lxmsg", "Genshin HUD set. Health, skill and burst now show on the keys.", "good"); };
   requestAnimationFrame(show);
 }
+// ---- Melody: the notes you hear, laid out like a piano along the board.
+// Every frame the unsmoothed spectrum is folded onto semitones (C2..C8), whitened against its own neighbourhood
+// (drums, hiss and reverb are broad and flat, notes are narrow peaks), and each candidate note is scored by its
+// harmonics. The strongest are taken one at a time, each taking its overtones with it, so an octave or a fifth
+// above a played note isn't counted as a second note. A note starts when its own semitone jumps (a new key
+// struck, or the same key struck again), and it is lit where it sits in the range the song is using right now:
+// a piano running up and down two octaves sweeps from one end of the board to the other and back.
+const ML = {LO: 36, HI: 108, CLO: 43, CHI: 100, HARM: [0, 12, 19, 24, 28, 31], HW: [1, 0.8, 0.6, 0.5, 0.4, 0.3], OT: [0, 12, 19, 24, 28, 31, 34, 36], NAMES: ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]};
+function mlNew() {
+  return {map: null, sr: 0, n: 0, Y: new Float32Array(128), past: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new Float32Array(128)), pastT: new Float64Array(8).fill(-9), pi: 0, W: new Float32Array(128), R: new Float32Array(128),
+    sal: new Float32Array(128), osal: new Float32Array(128), tmp: new Float32Array(128),
+    held: new Float32Array(128), up: new Float32Array(128), lastOn: new Float64Array(128).fill(-9), lights: [], hist: [], lo: 57, hi: 81, last: 0, top: -1, topX: 0.5, topV: 0,
+    trail: [], low: 0, lowPk: 0, picked: [], onsets: 0, tAt: 0, fluxAvg: 1};
+}
+function mlMap(S, sr, n) {                           // semitone -> FFT bins, worked out once per sample rate
+  const hz = sr / (2 * n), m = [];
+  for (let k = 0; k <= ML.HI; k++) {
+    if (k < ML.LO) { m.push(null); continue; }
+    const f = 440 * Math.pow(2, (k - 69) / 12), a = Math.ceil(440 * Math.pow(2, (k - 69.5) / 12) / hz), b = Math.floor(440 * Math.pow(2, (k - 68.5) / 12) / hz);
+    const fb = f / hz, k0 = Math.min(n - 2, Math.floor(fb));
+    m.push(b >= a ? [a, Math.min(n - 1, b), -1] : [k0, k0, fb - k0]);   // narrower than a bin: read between the two around it
+  }
+  S.map = m; S.sr = sr; S.n = n;
+}
+// harmonic score of candidate fundamentals over a whitened semitone vector X, greedy, each pick taking its overtones
+function mlPick(X, out, sal, thr, rel, H, H2, ok) {
+  out.length = 0; let first = 0;
+  for (let p = 0; p < 5; p++) {
+    let best = -1, bv = 0;
+    for (let k = ML.CLO; k <= ML.CHI; k++) {
+      if (X[k] <= 0 || X[k] < X[k - 1] || X[k] < X[k + 1]) continue;
+      if (!(H[k + 12] > 0 || H[k + 19] > 0 || H[k + 24] > 0)) continue;     // a note has overtones; a drum's ring doesn't
+      if (H2 && !(H2[k + 12] > 2 || H2[k + 19] > 2 || H2[k + 24] > 2)) continue;   // ... and they start with it
+      if (H2 && (H2[k + 12] > 2) + (H2[k + 19] > 2) + (H2[k + 24] > 2) + (H2[k + 28] > 2) < (k < 52 ? 3 : 2)) continue;   // low down, kick drums and toms ring too: ask for more
+      let v = 0; for (let h = 0; h < 6; h++) { const j = k + ML.HARM[h]; if (j <= ML.HI) v += ML.HW[h] * X[j]; }
+      if (v > bv && (!ok || ok(k, v))) { bv = v; best = k; }   // a candidate that can't be a new note doesn't get to take the real one's overtones
+    }
+    if (best < 0 || bv < thr || (first && bv < first * rel)) break;
+    if (!first) first = bv;
+    out.push(best); sal[best] = bv;
+    for (let h = 0; h < 6; h++) for (let d = -2; d <= 2; d++) { const j = best + ML.HARM[h] + d; if (j >= ML.LO && j <= ML.HI) X[j] *= h || d ? 0.25 : 0; }
+  }
+  return out;
+}
+function mlWhiten(src, dst, margin) {
+  for (let k = ML.LO; k <= ML.HI; k++) {
+    let m = 0, c = 0; for (let j = Math.max(ML.LO, k - 7); j <= Math.min(ML.HI, k + 7); j++) if (j < k - 1 || j > k + 1) { m += src[j]; c++; }
+    dst[k] = Math.max(0, src[k] - m / c - margin);
+  }
+}
+function mlAnalyze(db, sr, S, t, gain) {
+  const n = db.length, dt = S.last ? Math.min(0.1, Math.max(0.005, t - S.last)) : 1 / 30; S.last = t;
+  if (S.sr !== sr || S.n !== n || !S.map) mlMap(S, sr, n);
+  if (S.raw) { S.pi = (S.pi + 1) & 7; S.past[S.pi].set(S.raw); S.pastT[S.pi] = S.rawT; }   // recent frames, raw dB: an attack is measured over the last ~140 ms
+  const y = S.Y, W = S.W, R = S.R, g = Math.sqrt(Math.max(0.3, gain || 1));
+  // 1. semitone levels, in dB above a floor 50 dB under the loudest line (below that it's noise, and noise flickers)
+  let mx = -200;
+  for (let k = ML.LO; k <= ML.HI; k++) {
+    const q = S.map[k]; let v;
+    if (q[2] >= 0) v = db[q[0]] * (1 - q[2]) + db[q[0] + 1] * q[2];
+    else { v = -200; for (let i = q[0]; i <= q[1]; i++) if (db[i] > v) v = db[i]; }
+    y[k] = v; if (v > mx) mx = v;
+  }
+  const floor = Math.max(-95, mx - 50), raw = S.raw || (S.raw = new Float32Array(128));
+  for (let k = ML.LO; k <= ML.HI; k++) { raw[k] = y[k]; y[k] = y[k] > floor ? y[k] - floor : 0; }
+  S.rawT = t;
+  // 2. what sounds now (peaks over the neighbourhood) and what just started (attacks over the neighbourhood's attack)
+  mlWhiten(y, W, 4);
+  // the power a new note ADDED, not how many dB a line rose: a C5 struck over a ringing C4 lands on the C4's own
+  // octave overtone, which rises only a few dB, while the C5's octave (C6) was quiet and rises a lot. Added power puts it right.
+  const tmp = S.tmp, P = S.past, use = S.use || (S.use = []); use.length = 0;
+  for (let i = 0; i < 8; i++) if (t - S.pastT[i] <= 0.14) use.push(P[i]);          // frames come when the timer lets them: go by time, not by count
+  if (!use.length) use.push(P[S.pi]);
+  for (let k = ML.LO; k <= ML.HI; k++) {
+    let before = 1e9, top = -1e9; for (const f of use) { if (f[k] < before) before = f[k]; if (f[k] > top) top = f[k]; }
+    S.up[k] = raw[k] - top;                          // above everything it was lately: a held note's wobble never is
+    const add = Math.pow(10, raw[k] / 10) - Math.pow(10, before / 10);
+    tmp[k] = add > 0 ? Math.max(0, 10 * Math.log10(add) - floor) : 0;
+  }
+  let wide = 0; for (let k = ML.LO; k <= ML.HI; k++) if (tmp[k] > 10) wide++;
+  wide /= ML.HI - ML.LO + 1;                            // a drum hit lifts the whole spectrum at once; a struck note lifts a few lines
+  mlWhiten(tmp, R, 2);
+  for (let k = ML.LO; k <= ML.HI; k++) if (W[k] <= 0) R[k] = 0;            // an attack counts only where there's a peak now
+  // 3. notes sounding, and notes struck in this frame
+  const Wc = S.Wc || (S.Wc = new Float32Array(128)); Wc.set(W);             // the picks below wear W down: keep a copy for the overtone test
+  const picked = mlPick(W, S.picked, S.sal, 9 / g, 0.3, Wc);
+  const Rc = S.Rc || (S.Rc = new Float32Array(128)); Rc.set(R);
+  // a candidate struck now must: not be an overtone of a note struck a moment ago (those rise a frame or two after
+  // the note itself), not have been struck itself a moment ago, and have its OWN line jump above everything it was
+  // lately (lines that merely fit above it, or a held pad's wobble, don't count; a note already sounding needs more)
+  const okStruck = (k, v) => {
+    if (t - S.lastOn[k] < 0.15 || S.up[k] < (S.held[k] > 0 ? 3 : 2) || Rc[k] < v * 0.2) return false;
+    for (let h = 1; h < ML.OT.length; h++) { const j = k - ML.OT[h]; if (j >= ML.LO && t - S.lastOn[j] < 0.2) return false; }
+    return true;
+  };
+  const struck = mlPick(R, S.struck || (S.struck = []), S.osal, Math.max(wide > 0.75 ? 24 : 7, (S.ref || 0) * 0.28) / g, 0.35, Wc, Rc, okStruck);
+  S.ref = Math.max(struck.length ? S.osal[struck[0]] : 0, (S.ref || 0) * Math.exp(-dt / 3));   // how hard the music strikes lately: quieter starts than a third of that are its shadows
+  S.wide = wide;
+  for (const k of struck) {
+    S.lastOn[k] = t; S.held[k] = 0.15;
+    // the same strike seen a frame apart: a neighbour (the window smears low notes over two semitones) or an
+    // overtone that showed up first. The strike keeps one light, on the stronger reading / the lower note.
+    let dup = null;
+    for (const l of S.lights) { if (t - l.t0 > 0.12) continue; const d = l.m - k;
+      if (Math.abs(d) === 1 || d === 12) { dup = l; break; } }
+    if (dup) { if (Math.abs(dup.m - k) !== 1 || S.osal[k] > dup.sal * 0.7) { const h = S.hist.find(x => x[0] === dup.t0 && x[1] === dup.m); dup.m = k; if (h) h[1] = k; }
+      dup.sal = Math.max(dup.sal, S.osal[k]); continue; }
+    S.onsets++;
+    S.lights.push({m: k, v: lxClamp(0.35 + S.osal[k] / 50, 0.35, 1), t0: t, rel: 0, sal: S.osal[k]});
+    S.hist.push([t, k]);
+  }
+  for (const k of picked) S.held[k] = 0.15;
+  for (let k = ML.CLO; k <= ML.CHI; k++) if (S.held[k] > 0) S.held[k] -= dt;
+  for (const l of S.lights) {
+    if (!l.rel && (S.held[l.m] <= 0 || S.lastOn[l.m] > l.t0)) l.rel = t;   // let go, or struck again (the new strike takes over)
+  }
+  while (S.lights.length > 48) S.lights.shift();
+  // 4. the range the music is using right now (8 s), smoothed so the layout doesn't jump around
+  while (S.hist.length && t - S.hist[0][0] > 8) S.hist.shift();
+  if (S.hist.length >= 3) {
+    const ms = S.hist.map(h => h[1]).sort((a, b) => a - b), at = q => ms[Math.min(ms.length - 1, Math.floor(q * ms.length))];
+    let lo = at(0.04) - 2, hi = at(0.96) + 2; if (hi - lo < 15) { const c = (lo + hi) / 2; lo = c - 7.5; hi = c + 7.5; }
+    // it opens up quickly for a note outside it (that note must have its own place) and closes slowly
+    S.lo += (lo - S.lo) * Math.min(1, dt / (lo < S.lo ? 0.15 : 2)); S.hi += (hi - S.hi) * Math.min(1, dt / (hi > S.hi ? 0.15 : 2));
+  }
+  // the top voice (the tune is usually the highest note struck lately), and the low end for the glow underneath
+  // the line follows the newest strike (in a chord, its top note): a run up and down takes the light up and down
+  const nl = S.lights.length ? S.lights[S.lights.length - 1] : null;
+  if (nl && nl.t0 === t) { let m = -1; for (const l of S.lights) if (l.t0 === t && l.m > m) m = l.m; S.top = m; S.topV = 1; }
+  else if (S.top >= 0 && S.held[S.top] > 0) S.topV *= Math.exp(-dt / 1.2); else S.topV *= Math.exp(-dt / 0.25);
+  let low = 0; for (let k = ML.LO; k < 52; k++) low += y[k];
+  low /= 16; const lowAvg = S.lowAvg === undefined ? low : S.lowAvg;
+  S.lowAvg = lowAvg + (low - lowAvg) * Math.min(1, dt / 2);
+  S.low = lxClamp((low - S.lowAvg) / 10, 0, 1) * 0.6 + lxClamp((low - 25) / 45, 0, 1) * 0.4;
+  return S;
+}
+const mlX = (S, m) => lxClamp((m - S.lo) / Math.max(1, S.hi - S.lo), 0, 1);
+function mlColor(L, m, v, t) {
+  if (L.fill === "solid") return lxHex(L.color);
+  if (L.fill === "heat") return lxHsv(0.62 - v * 0.62, 0.9, 1);
+  return lxHsv(((m * 7) % 12) / 12, 0.85, 1);        // by note, around the circle of fifths: notes that belong together sit close in colour
+}
+function mlLevel(l, t, ring) {                       // how bright a struck note is now
+  const age = t - l.t0, a = Math.min(1, age / 0.012);
+  // the newest strike is the brightest thing on the board, so a run up and down reads as a light running up and down
+  const v = 0.7 + 0.3 * l.v;                         // soft and hard strikes differ a little; how new a note is matters more
+  if (!l.rel) return a * v * Math.max(0.18, Math.exp(-age / (ring * 0.8)));
+  const at = Math.max(0.18, Math.exp(-(l.rel - l.t0) / (ring * 0.8)));
+  return v * at * Math.exp(-(t - l.rel) / (ring * 0.4));
+}
+function lxDrawMelody(g, L, t, A) {
+  A.anM.getFloatFrequencyData(A.mdb);
+  const S = A.ml || (A.ml = mlNew());
+  if (S.tAt !== t) { mlAnalyze(A.mdb, A.ac.sampleRate, S, t, L.gain); S.tAt = t; }   // two melody layers share one analysis per frame
+  const ring = L.ring || 0.6, W = LX.W, H = LX.H, U = LX.U;
+  // underneath: the bass and the drums, a low glow in the colour of what's being played
+  if ((L.beat ?? 0.35) > 0 && S.low > 0.02) {
+    const c = S.top >= 0 ? mlColor(L, S.top, 0.5, t) : [255, 255, 255];
+    g.globalAlpha = lxClamp(S.low * L.beat * 0.55, 0, 0.5); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+    g.fillRect(0, H - 2 * U, W, 2 * U); g.globalAlpha *= 0.4; g.fillRect(0, 0, W, H - 2 * U); g.globalAlpha = 1;
+  }
+  g.globalCompositeOperation = "lighter";
+  if (L.mode === "line") {
+    // one light follows the top voice: it glides to each new note and leaves a fading trail behind it
+    const tx = S.top >= 0 ? mlX(S, S.top) : S.topX, live = S.topV > 0.05;
+    S.topX += (tx - S.topX) * Math.min(1, (t - (S.lineT || t)) / 0.05 || 1); S.lineT = t;
+    if (live) S.trail.push([t, S.topX, S.top, S.topV]);
+    while (S.trail.length && t - S.trail[0][0] > ring * 1.4) S.trail.shift();
+    // the trail: one value per half key (the brightest that passed there), so a light resting in one place for a
+    // while doesn't pile up into something brighter than the light itself
+    const n = Math.round(2 * W / U), tr = S.trB && S.trB.length === n ? S.trB : (S.trB = new Float32Array(n)), tm = S.trM && S.trM.length === n ? S.trM : (S.trM = new Int16Array(n));
+    tr.fill(0);
+    for (const [t1, x, m, v] of S.trail) { const a = v * (1 - (t - t1) / (ring * 1.4)), i = Math.min(n - 1, Math.round(x * (n - 2))); if (a > tr[i]) { tr[i] = a; tm[i] = m; } }
+    for (let i = 0; i < n; i++) { if (tr[i] <= 0.01) continue; const c = mlColor(L, tm[i], tr[i], t);
+      g.globalAlpha = tr[i] * 0.5; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(i * U / 2, U, U, H - 2 * U); }
+    if (live) { const c = mlColor(L, S.top, S.topV, t), x = S.topX * (W - U);
+      g.globalAlpha = Math.min(1, S.topV * 1.3); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.5, 0, U * 2, H);
+      g.globalAlpha = Math.min(1, S.topV); g.fillStyle = "#fff"; g.fillRect(x + U * 0.25, U * 2, U * 0.5, U * 2); }
+  } else {
+    // piano: every struck note lights a column where it sits; the strike flashes white, then rings in the note's colour
+    for (let i = S.lights.length - 1; i >= 0; i--) {
+      const l = S.lights[i], a = mlLevel(l, t, ring);
+      if (a < 0.01) { if (l.rel) S.lights.splice(i, 1); continue; }
+      const x = mlX(S, l.m) * (W - U * 1.4) + U * 0.7, c = mlColor(L, l.m, l.v, t), age = t - l.t0, h = H * (0.45 + 0.55 * Math.min(1, a * 1.4));
+      g.globalAlpha = a; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.7, H - h, U * 1.4, h);
+      g.globalAlpha = a * 0.3; g.fillRect(x - U * 1.6, H - h * 0.7, U * 3.2, h * 0.7);                    // a softer spill onto the keys beside it
+      if (age < 0.15) { g.globalAlpha = (1 - age / 0.15) * 0.8; g.fillStyle = "#fff"; g.fillRect(x - U * 0.5, H - h, U, h); }
+    }
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  if (t - (S.shown || 0) > 0.3 && LX.sel === L.id && pageActive()) { S.shown = t; const el = document.getElementById("lxnotes"); if (el) el.innerHTML = mlReadout(); }
+}
+function mlReadout() {
+  const S = LX.audio && LX.audio.ml;
+  if (!LX.audio) return `<span class="label">Notes: listening starts when the sound is connected.</span>`;
+  if (!S || !S.picked) return `<span class="label">Notes: waiting for music.</span>`;
+  const nm = k => ML.NAMES[k % 12] + (Math.floor(k / 12) - 1);
+  return `<span class="label">Hearing: <b>${S.picked.length ? [...S.picked].sort((a, b) => a - b).map(nm).join(" ") : "no clear notes"}</b> · the board spans ${nm(Math.round(S.lo))} to ${nm(Math.round(S.hi))}</span>`;
+}
 function lxDrawAudio(g, L, t) {
   const A = LX.audio;
   if (!A) { L._wait = "sound"; return; }                    // dark keys until there's sound; the preview notice says so
   L._wait = null;
+  if ((L.mode === "piano" || L.mode === "line") && A.anM) return lxDrawMelody(g, L, t, A);
   A.an.getByteFrequencyData(A.f);
   const sr = A.ac.sampleRate, bin = f => Math.min(A.f.length - 1, Math.round(f / (sr / 2) * A.f.length)), lv = [];
   for (let b = 0; b < 16; b++) {                   // 16 log bands, 40 Hz .. 16 kHz
@@ -8323,6 +8637,7 @@ function lxRenderProps() {
     if (kind === "range") return `<label class="lxf"><span>${label} <b>${(+v).toFixed(st < 1 ? 2 : 0)}</b></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
     if (kind === "file") return `<label class="lxf wide"><span>${label}${L.fileName ? ": " + L.fileName.replace(/</g, "&lt;") : ""}</span><input type="file" data-k="file" accept="image/*,video/*"></label>`;
     if (kind === "info" && k === "giv") return `<div class="lxf wide"><span class="label" id="lxgiv">${LX.cap ? "Reading…" : "Waiting for the screen."}</span></div>`;
+    if (kind === "info" && k === "notes") return `<div class="lxf wide" id="lxnotes">${mlReadout()}</div>`;
     if (kind === "info") return k === "hudv" ? `<div class="lxf wide"><span class="label" id="lxhudv">${L.rect ? "Reading…" : "No bar picked yet."}</span></div>` : `<div class="lxf wide scread" id="lxscore">${scReadout(L)}</div>`;
     if (kind === "gipick") return `<div class="lxf"><span>${GI.eRef ? "HUD boxes: checked" : "HUD boxes: the defaults (16:9)"}</span><button class="small" data-gipick="1">${a}</button></div>`;
     if (kind === "pick") return `<div class="lxf"><span>${L.rect ? (L.src === "number" ? "Number: picked" : "Bar: picked") : "Nothing picked yet"}</span><button class="small" data-pick="1">${a}</button></div>`;
@@ -9121,12 +9436,16 @@ async function upInstallApp() {
 async function upFlash(fw) {                    // fw: an entry of appUpd.firmwares, or nothing = the newest Intent
   const want = fw ? fw.build : appUpd && appUpd.firmware && appUpd.firmware.build, stock = !!(fw && fw.kind === "stock");
   ufxOpen("fw"); UFX.stock = stock; UFX.text = "Getting ready"; UFX.sub = "Keep the keyboard plugged in until this says it's done.";
-  const wasOn = LX.on; fwUpdating = Date.now(); LX.on = false; lxStop(); await sleep(300);
+  const wasOn = LX.on; LX.on = false; lxStop(); await sleep(300); keepHold = true;
+  // your settings, read off the keyboard before flashing wipes them (kept from an earlier, unfinished update otherwise)
+  const kp = keepGet();
+  if (!(kp && kp.pending) && dev && dev.opened && !XON()) { UFX.text = "Saving your settings"; await keepSnapshot(t => { UFX.text = t; }); }
+  fwUpdating = Date.now();
   try { if (dev && dev.opened) await dev.close(); } catch (e) {}
   dev = null; document.body.classList.remove("live");
   const res = await window.mg75app.flashKeyboard(fw ? fw.id : undefined);
   if (!res || (!res.ok && !res.unknown)) {                  // the updater itself reported an error
-    fwUpdating = 0; LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;
+    fwUpdating = 0; keepHold = false; LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;
     ufxFinish(false, "Flashing stopped", `${res && res.error ? res.error + ". " : ""}The keyboard is safe: its update mode lives in a part of the chip that flashing never touches. If it doesn't type now, it's waiting in update mode: press Try again.`,
       [["Try again", () => { ufxClose(); upFlash(fw); }], ["Close", () => { ufxClose(); connect(true); }]]);
     return;
@@ -9144,9 +9463,13 @@ async function upFlash(fw) {                    // fw: an entry of appUpd.firmwa
   fwUpdating = 0;
   if (back) { await readBuild();                                     // just after boot the firmware may still be starting: ask again briefly
     for (let i = 0; i < 8 && (stock ? kbBuild : want && kbBuild !== want); i++) { await sleep(250); await readBuild(); } }
-  LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;          // the studio comes back as it was
   const newOk = back && (stock ? !kbBuild : !want || kbBuild === want);
-  if (newOk) ufxFinish(true, stock ? "IROK's original firmware is back" : `Keyboard updated: build ${kbBuild}`, stock ? "Checked: the keyboard runs IROK's firmware. Flash Intent from this tab whenever you want it back." : "Checked: the keyboard is running the new firmware. Your settings stayed.", [["Done", () => { ufxClose(); upRender(); }]]);
+  let kept = null;
+  if (newOk && !stock) { UFX.text = "Putting your settings back"; UFX.sub = "Keep the keyboard plugged in: a few seconds per profile.";
+    try { kept = await keepRestore(t => { UFX.text = t; }); } catch (e) {} }
+  keepHold = false;
+  LX.on = wasOn; if ($("lxon")) $("lxon").checked = wasOn;          // the studio comes back as it was
+  if (newOk) ufxFinish(true, stock ? "IROK's original firmware is back" : `Keyboard updated: build ${kbBuild}`, stock ? "Checked: the keyboard runs IROK's firmware. Your Intent settings are kept here and go back on the keyboard when you flash Intent again." : "Checked: the keyboard is running the new firmware. " + (keepSay(kept) || "Load a setup from My setups if anything is missing."), [["Done", () => { ufxClose(); upRender(); }]]);
   else if (!back) ufxFinish(false, "The keyboard didn't come back", "Unplug it and plug it back in. If it doesn't type, it's waiting in update mode: press Try again.",
     [["Try again", () => { ufxClose(); upFlash(fw); }], ["Close", ufxClose]]);
   else ufxFinish(false, res.ok ? `Flashed, but the keyboard reports build ${kbBuild || "older than 44"}` : `Not flashed: the keyboard still runs build ${kbBuild || "older than 44"}`,
@@ -9199,7 +9522,7 @@ async function connect(auto) {
     $("app").classList.remove("hide"); $("install").classList.add("hide"); setTimeout(stageScene, 50);
     msg("cmsg", "Connected: " + dev.productName, "good");
     document.body.classList.add("live"); $("devst").textContent = "connected · Intent firmware"; $("connect").textContent = "Reconnect";
-    listSetups(); showCalInfo(); readBuild().then(swRead).then(() => { drawKb(); swRender(); });
+    listSetups(); showCalInfo(); readBuild().then(swRead).then(() => { drawKb(); swRender(); }).then(keepAfterConnect).catch(() => {});
     startPoll();
   } catch (e) {
     if (!auto) msg("cmsg", e.message.includes("no reply") ? "The keyboard didn't answer. It is probably not on the Intent firmware yet: install it first." : e.message, "bad");

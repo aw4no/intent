@@ -1,6 +1,6 @@
 // Intent core (updatable): window, tray, start with Windows, keyboard / screen / sound permissions,
 // self-update from github.com/aw4no/intent, and the focused-app watcher for Auto Switch.
-const { app, BrowserWindow, Tray, Menu, session, desktopCapturer, screen, nativeImage, ipcMain, net } = require("electron");
+const { app, BrowserWindow, Tray, Menu, session, desktopCapturer, screen, nativeImage, ipcMain, net, powerMonitor } = require("electron");
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 
 module.exports = function start(ctx) {
@@ -34,9 +34,26 @@ module.exports = function start(ctx) {
     });
     win.removeMenu();
     win.loadFile(file("index.html"));
+    // the lighting lives in this page: if it dies (a GPU driver reset, out of memory) or hangs, it comes back by itself
+    win.webContents.on("render-process-gone", (e, d) => { if (d && d.reason !== "clean-exit") setTimeout(() => revive(d.reason), 1000); });
+    let hang = null;
+    win.on("unresponsive", () => { clearTimeout(hang); hang = setTimeout(() => revive("not responding"), 15000); });
+    win.on("responsive", () => clearTimeout(hang));
     win.once("ready-to-show", () => { if (!startHidden) win.show(); });
     win.on("close", e => { if (!quitting) { e.preventDefault(); win.hide(); } });
   }
+  // at most 3 times in 10 minutes, so a page that can't start doesn't keep the PC busy reloading it
+  const revives = [], logFile = path.join(ud, "intent-log.txt");
+  const log = m => { try { fs.appendFileSync(logFile, new Date().toISOString() + " " + m + "\n"); if (fs.statSync(logFile).size > 200000) fs.renameSync(logFile, logFile + ".old"); } catch (e) {} };
+  function revive(why) {
+    const now = Date.now(); while (revives.length && now - revives[0] > 600000) revives.shift();
+    if (revives.length >= 3 || quitting || !win || win.isDestroyed()) return;
+    revives.push(now); log("page restarted: " + why);
+    try { win.webContents.reload(); } catch (e) { log("reload failed: " + e.message); }
+  }
+  // a fault in this process is written down, not shown as an error box in the middle of a game
+  process.on("uncaughtException", e => log("error: " + (e && e.stack || e)));
+  process.on("unhandledRejection", e => log("error: " + (e && e.stack || e)));
   const displays = () => screen.getAllDisplays().map((d, i) => ({id: String(d.id), label: `Screen ${i + 1}: ${d.size.width} x ${d.size.height}${d.id === screen.getPrimaryDisplay().id ? " (main)" : ""}`}));
   function buildTray() {
     const login = app.getLoginItemSettings({args: ["--hidden"]}).openAtLogin;
@@ -424,6 +441,9 @@ while ($true) {
     if (fs.existsSync(relogin)) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); try { fs.unlinkSync(relogin); } catch (e) {} }
     createWindow(); buildTray(); startFocusWatch();
     screen.on("display-added", buildTray); screen.on("display-removed", buildTray);
+    // after sleep or the lock screen, Windows hands out new screen and sound captures: pick them up again
+    const recapture = () => setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.executeJavaScript("window.lxRecapture && lxRecapture()").catch(() => {}); }, 4000);
+    try { powerMonitor.on("resume", recapture); powerMonitor.on("unlock-screen", recapture); } catch (e) {}
     // checks: 3 s after start, every hour, and whenever the window is opened and the last check is 10+ minutes old
     setTimeout(() => check(false), 3000); setInterval(() => check(false), 3600 * 1000);
     if (win) win.on("show", () => { if (Date.now() - (upd.checked || 0) > 600000) check(false); });
