@@ -499,7 +499,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 
   <div class="stage" id="stage" data-scene="home">
     <div class="view3d" id="view3d">
-      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55">BUILD 51</span> · <b id="stagelbl">SYSTEM</b></div>
+      <div class="tag">INTENT · MG75 V2 <span style="opacity:.55" id="stagebuild"></span> · <b id="stagelbl">SYSTEM</b></div>
       <div class="read" id="stageread"></div>
       <div class="hint" id="stagehint">drag to turn · double-click to reset</div>
       <canvas class="kbc" id="kbc" aria-hidden="true"></canvas>
@@ -521,7 +521,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
         <span class="vseg hide" id="padview" role="group" aria-label="Stage view"><button class="small" data-pv="0" aria-pressed="true">Board view</button><button class="small" data-pv="1" aria-pressed="false">Controller view</button></span>
         <button class="ghost small" id="selwasd">WASD</button>
         <button class="ghost small" id="selnone">Clear</button>
-        <button class="small" id="selall">All keys</button>
+        <button class="ghost small" id="selall">All keys</button>
       </div>
     </div>
     <aside class="dock hide" id="dock" aria-label="Settings for the selected keys">
@@ -856,7 +856,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     </div>
     <hr class="sep">
     <div class="row" data-only="mg75"><div><b>Function row</b><div class="label" id="frowstate">—</div></div></div>
-    <div class="btns" data-only="mg75" style="margin-top:8px"><button class="small" id="frowf">F1–F12 (media on Fn)</button><button class="ghost small" id="frowm">Media keys (F-keys on Fn)</button></div>
+    <div class="btns" data-only="mg75" style="margin-top:8px"><button class="ghost small" id="frowf" aria-pressed="false">F1–F12 (media on Fn)</button><button class="ghost small" id="frowm" aria-pressed="false">Media keys (F-keys on Fn)</button></div>
     <p class="msg" id="rmsg"></p>
   </div><!--AE64:panel-->
   <div data-only="ae64" class="panel" id="aepMacros">
@@ -1109,7 +1109,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <input type="checkbox" class="switch" id="lxon" aria-label="Send the studio to the keyboard">
     </div>
     <div class="lxq" style="margin-top:10px"><span class="label">Quick start:</span>
-      <button class="small" data-lxq="gaming">Gaming mode</button><button class="ghost small" data-lxq="hud">Gaming + health bar</button><button class="ghost small" data-lxq="genshin">Genshin Impact</button><button class="ghost small" data-lxq="billboard">Billboard text</button><button class="ghost small" data-lxq="audio">Music visualizer</button><button class="ghost small" data-lxq="screen">Follow my screen</button><button class="ghost small" data-lxq="movie">Movie mode</button><button class="ghost small" data-lxq="clock">Clock + sky</button><button class="ghost small" data-lxq="rainbow">Rainbow</button><button class="ghost small" data-lxq="chill">Plasma + stars</button><button class="ghost small" id="lxqglow" title="Brightness and shape of the glow when you press a key">Key press glow</button>
+      <button class="ghost small" data-lxq="gaming" aria-pressed="false">Gaming mode</button><button class="ghost small" data-lxq="hud" aria-pressed="false">Gaming + health bar</button><button class="ghost small" data-lxq="genshin" aria-pressed="false">Genshin Impact</button><button class="ghost small" data-lxq="billboard" aria-pressed="false">Billboard text</button><button class="ghost small" data-lxq="audio" aria-pressed="false">Music visualizer</button><button class="ghost small" data-lxq="screen" aria-pressed="false">Follow my screen</button><button class="ghost small" data-lxq="movie" aria-pressed="false">Movie mode</button><button class="ghost small" data-lxq="clock" aria-pressed="false">Clock + sky</button><button class="ghost small" data-lxq="rainbow" aria-pressed="false">Rainbow</button><button class="ghost small" data-lxq="chill" aria-pressed="false">Plasma + stars</button><button class="ghost small" id="lxqglow" title="Brightness and shape of the glow when you press a key">Key press glow</button>
       <button class="ghost small hide" id="lxundo">Undo</button></div>
     <div class="lxprevw"><canvas id="lxprev" width="960" height="360"></canvas>
       <div class="lxperf label" id="lxperf"></div>
@@ -2674,6 +2674,7 @@ AE.sample = function (d, k) {
     for (let y = y0; y < y1; y++) for (let xx = x0; xx < x1; xx++) { const o = (y * LX.W + xx) * 4; r += d[o]; gg += d[o + 1]; b += d[o + 2]; n++; }
     if (!n) continue;
     const o = (c.row * 15 + c.col) * 3, rgb = [r / n, gg / n, b / n];
+    if (Math.max(rgb[0], rgb[1], rgb[2]) * k < 5) rgb[0] = rgb[1] = rgb[2] = 0;    // nearly dark is dark (no dim residue)
     // the press glow is added when the frame goes out (from the newest depth), not here: no waiting for the studio
     for (let ch = 0; ch < 3; ch++) { AE.out[o + 2 - ch] = 255 * rgb[ch] / 255 * k; glowKey[o + 2 - ch] = c.key.i; }
     { const gv = GLOWV[c.row * 15 + c.col]; if (gv) for (let ch = 0; ch < 3; ch++) rgb[ch] += (255 - rgb[ch]) * gv; }   // the glow as the keys show it (shape and fade)
@@ -4168,6 +4169,8 @@ const fRow = () => keys.filter(k => k.idx >= 58 && k.idx <= 69);
 function frowShow() {
   const e = $("frowstate"); if (!e || !keys.length) return;
   const m = fRow().filter(k => isMedia(k.action));
+  // the button of the mode the keyboard is in is the solid one (before, "F1-F12" was always drawn as if chosen)
+  for (const [id, on] of [["frowf", !m.length], ["frowm", m.length > 0]]) { const b = $(id); if (b) { b.classList.toggle("ghost", !on); b.setAttribute("aria-pressed", String(on)); } }
   e.textContent = m.length ? `${m.map(k => HID[k.idx]).join(", ")} send media keys now (F-keys need Fn).` : "F1–F12 send F-keys." + (fRow().some(k => isMedia(k.fn)) ? " Media keys are on Fn + F-key." : "");
 }
 $("frowf").onclick = async () => {
@@ -7021,8 +7024,11 @@ const LX_TYPES = {
       ["mode", "Style", "select", [["piano", "Melody: each note lights its place (low left, high right)"], ["line", "Melody: one light runs with the tune"],
         ["bars", "Spectrum bars"], ["mirror", "Spectrum, from the middle"], ["pulse", "Pulse with the beat"], ["wave", "Waveform"]]],
       ["fill", "Colour", "select", [["rainbow", "By note (each note its own colour)"], ["solid", "One colour"], ["heat", "By how hard it's played"]]], ["color", "Colour", "color"],
-      ["gain", "Sensitivity", "range", 0.3, 4, 0.05], ["ring", "How long notes glow", "range", 0.15, 2, 0.05], ["beat", "Drums and bass glow underneath", "range", 0, 1, 0.05], ["notes", "", "info"]],
-    def: {src: "system", mode: "piano", fill: "rainbow", color: "#00e5ff", gain: 1.2, ring: 0.6, beat: 0.35},
+      ["gain", "Sensitivity", "range", 0.3, 4, 0.05], ["ring", "How long notes glow", "range", 0.15, 2, 0.05],
+      ["band", "Give drums, bass and melody their own keys", "check"],
+      ["bandcol", "Drum and bass colours", "select", [["fixed", "Their own: red kick, white snare and hi-hat, violet bass"], ["melody", "The melody's colour"]]],
+      ["beat", "Drums and bass strength", "range", 0, 1, 0.05], ["notes", "", "info"]],
+    def: {src: "system", mode: "piano", fill: "rainbow", color: "#00e5ff", gain: 1.2, ring: 0.6, band: true, bandcol: "fixed", beat: 0.8},
     draw(g, L, t) { lxDrawAudio(g, L, t); }},
   game: {name: "Gaming mode (screen + sound)", props: [["connect", "", "button", "Share screen + sound"],
       ["profile", "Style", "select", [["cinematic", "Cinematic (AAA / story games)"], ["competitive", "Competitive (shooters: footstep hints)"]]],
@@ -7190,7 +7196,7 @@ function lxStartAudio(stream) {
   const anM = ac.createAnalyser(); anM.fftSize = 4096; anM.smoothingTimeConstant = 0; src.connect(anM);       // melody: unsmoothed, so quick notes stay apart
   const sp = ac.createChannelSplitter(2), anL = ac.createAnalyser(), anR = ac.createAnalyser();   // left / right: where a sound comes from
   anL.fftSize = anR.fftSize = 1024; src.connect(sp); sp.connect(anL, 0); sp.connect(anR, 1);
-  LX.audio = {ac, an, anL, anR, anT, anC, anM, mdb: new Float32Array(anM.frequencyBinCount), ml: null, ff: new Float32Array(anT.frequencyBinCount), stream, f: new Uint8Array(an.frequencyBinCount), w: new Uint8Array(an.fftSize), bl: new Float32Array(1024), br: new Float32Array(1024), peak: new Float32Array(16), beat: 0};
+  LX.audio = {ac, an, anL, anR, anT, anC, anM, mdb: new Float32Array(anM.frequencyBinCount), cdb: new Float32Array(anC.frequencyBinCount), ml: null, bd: null, ff: new Float32Array(anT.frequencyBinCount), stream, f: new Uint8Array(an.frequencyBinCount), w: new Uint8Array(an.fftSize), bl: new Float32Array(1024), br: new Float32Array(1024), peak: new Float32Array(16), beat: 0};
   stream.getAudioTracks()[0].addEventListener("ended", () => { LX.audio = null; lxRenderList(); });
   if (ac.state === "suspended") ac.resume().catch(() => {});
 }
@@ -8080,6 +8086,102 @@ function mlAnalyze(db, sr, S, t, gain) {
   S.low = lxClamp((low - S.lowAvg) / 10, 0, 1) * 0.6 + lxClamp((low - 25) / 45, 0, 1) * 0.4;
   return S;
 }
+// ---- Band: drums and bass, each found on its own, so each can light its own keys.
+// Drums are found from how the power of a few frequency bands jumps: a kick is a jump down low (35-100 Hz) that is
+// NOT matched by its overtones (a bass note's jump comes with power at 2x and 3x); a snare is a jump spread over the
+// whole spectrum (body 150-350 Hz and rattle 1.5-6 kHz at once); a hi-hat is a jump at the very top (7-15 kHz) with
+// little below it. The bass is the strongest steady low note (E1..G3), found from its overtones on the fine 8192
+// point spectrum, because at 40 Hz the notes are closer together than the analyser can tell apart directly.
+const BDB = {bands: {lo: [35, 100], lm: [100, 300], body: [150, 350], hm: [1500, 6000], hi: [7000, 15000]}};
+function bdNew() {
+  return {bins: [], hist: [], last: 0, kick: [], snare: [], hat: [], lastK: -9, lastS: -9, lastH: -9, avg: {}, refs: {k: 0, s: 0, h: 0},
+    bass: -1, bassV: 0, bassCand: -1, bassN: 0, bassCv: 0, bassOn: -9, bassHist: [], by: new Float32Array(96), bw: new Float32Array(96), bmap: null, bsr: 0, bn: 0, events: 0};
+}
+function bdBand(db, hz, f0, f1) {                    // linear power in a band
+  let p = 0; const a = Math.max(1, Math.round(f0 / hz)), b = Math.min(db.length - 1, Math.round(f1 / hz));
+  for (let k = a; k <= b; k++) p += Math.pow(10, db[k] / 10);
+  return p;
+}
+function bdAnalyze(B, db, sr, t, wide, cdb, csr) {
+  const dt = B.last ? Math.min(0.1, Math.max(0.005, t - B.last)) : 1 / 30; B.last = t;
+  const hz = sr / (2 * db.length), P = {};
+  for (const [k, [f0, f1]] of Object.entries(BDB.bands)) P[k] = bdBand(db, hz, f0, f1);
+  // what each band was over the last ~140 ms: an attack is the power added on top of the quietest moment of it
+  const H = B.hist; H.push([t, P]); while (H.length && t - H[0][0] > 0.16) H.shift();
+  const add = {}, rise = {};
+  for (const k of Object.keys(P)) {
+    let mn = Infinity; for (const [t1, q] of H) if (t - t1 > 0.001 && t - t1 <= 0.14 && q[k] < mn) mn = q[k];
+    if (!isFinite(mn)) mn = P[k];
+    mn = Math.max(mn, (B.avg[k] || 0) * 0.01, 1e-9);          // out of (near) silence a band 'rises' 80 dB: count from its usual level less 20 dB
+    add[k] = Math.max(0, P[k] - mn); rise[k] = 10 * Math.log10((P[k] + 1e-12) / (mn + 1e-12));
+    const a = B.avg[k] === undefined ? P[k] : B.avg[k]; B.avg[k] = a + (P[k] - a) * Math.min(1, dt / 2);
+  }
+  // how much of the 1.5-6 kHz range rose at once (noise does, a note's few overtones don't), and of 7-15 kHz
+  const a1 = Math.round(1500 / hz), b1 = Math.round(6000 / hz), a2 = Math.round(7000 / hz), b2 = Math.min(db.length - 1, Math.round(15000 / hz));
+  if (!B.bins) B.bins = []; const prevF = B.bins;
+  let wHm = 0, wHi = 0;
+  if (prevF.length) for (let k = a1; k <= b2; k++) { if (k > b1 && k < a2) continue; let mn = Infinity; for (const f of prevF) if (f[k] < mn) mn = f[k];
+    if (db[k] - mn > 6 && db[k] > -95) { if (k <= b1) wHm++; else wHi++; } }
+  wHm /= (b1 - a1 + 1); wHi /= (b2 - a2 + 1);
+  prevF.push(Float32Array.from(db)); if (prevF.length > 4) prevF.shift();
+  B.wHm = wHm; B.wHi = wHi;
+  const dbOf = x => 10 * Math.log10(x + 1e-12), above = k => dbOf(add[k]) - dbOf(B.avg[k] + 1e-12);   // the jump against this band's usual level
+  B.kickNow = B.snareNow = B.hatNow = 0;
+  // kick: low band jumps, and more than the band of its own overtones does (a bass note lifts both)
+  if (rise.lo > 6 && above("lo") > -3 && add.lo > add.lm * 1.6 && dbOf(add.lo) - dbOf(add.hm) > 10 && dbOf(P.lo) > -75 && t - B.lastK > 0.12) {
+    const v = lxClamp((rise.lo - 4) / 14, 0.3, 1); B.lastK = t; B.kickNow = v; B.kick.push([t, v]);
+  }
+  // snare: the rattle (1.5-6 kHz) jumps with the body (150-350 Hz) and carries real power down there, not just a hiss
+  // (a snare lifts the whole spectrum, its body included; a hi-hat only the top. Counted as how many lines rise at once,
+  // not by how many dB, because a busy mix keeps 1.5-6 kHz full of other instruments' overtones)
+  const sn = wHm > 0.5 && wide > 0.45 && rise.hm > 3 && dbOf(P.hm) > -80 && (!B.kickNow || wHm > 0.75) && dbOf(add.lm) - dbOf(add.hm) < 15;   // a kick's beater click is wide too, but under a huge low boom
+  if (sn && t - B.lastS > 0.12) {
+    const v = lxClamp((rise.hm - 3) / 14, 0.3, 1); B.lastS = t; B.snareNow = v; B.snare.push([t, v]);
+  }
+  // hi-hat: the top jumps, and what it adds below 350 Hz is next to nothing
+  else if (!sn && rise.hi > 5 && wHi > 0.3 && dbOf(P.hi) > -85 && t - B.lastH > 0.1) {
+    const v = lxClamp((rise.hi - 3) / 12, 0.25, 1); B.lastH = t; B.hatNow = v; B.hatX = ((B.hatX ?? -0.23) + 0.23) % 1; B.hat.push([t, v, B.hatX]);   // each tick one step further across
+  }
+  for (const a of [B.kick, B.snare, B.hat]) while (a.length && t - a[0][0] > 2) a.shift();
+  if (cdb) bdBass(B, cdb, csr, t, dt, rise.lm);
+  return B;
+}
+// the bass line: the strongest steady low note, from its overtones
+function bdBass(B, db, sr, t, dt, liftLm) {
+  const n = db.length, hz = sr / (2 * n);
+  if (B.bsr !== sr || B.bn !== n || !B.bmap) {
+    B.bmap = []; for (let m = 0; m < 96; m++) { const f = 440 * Math.pow(2, (m - 69) / 12), a = Math.ceil(440 * Math.pow(2, (m - 69.5) / 12) / hz), b = Math.floor(440 * Math.pow(2, (m - 68.5) / 12) / hz), fb = f / hz, k0 = Math.min(n - 2, Math.floor(fb));
+      B.bmap.push(b >= a ? [a, Math.min(n - 1, b), -1] : [k0, k0, fb - k0]); }
+    B.bsr = sr; B.bn = n;
+  }
+  const y = B.by, w = B.bw; let mx = -200;
+  for (let m = 24; m < 90; m++) { const q = B.bmap[m]; let v; if (q[2] >= 0) v = db[q[0]] * (1 - q[2]) + db[q[0] + 1] * q[2]; else { v = -200; for (let i = q[0]; i <= q[1]; i++) if (db[i] > v) v = db[i]; } y[m] = v; if (v > mx) mx = v; }
+  const fl = Math.max(-90, mx - 45);
+  for (let m = 24; m < 90; m++) y[m] = y[m] > fl ? y[m] - fl : 0;
+  for (let m = 24; m < 90; m++) { let s = 0, c = 0; for (let j = Math.max(24, m - 6); j <= Math.min(89, m + 6); j++) if (j < m - 1 || j > m + 1) { s += y[j]; c++; } w[m] = Math.max(0, y[m] - s / c - 2); }
+  let best = -1, bv = 0;
+  for (let m = 28; m <= 55; m++) {
+    if (!(w[m] > 0)) continue;                     // its own note must be there: without it, low piano notes and chords look like a bass
+    if ((w[m + 12] > 0) + (w[m + 19] > 0) + (w[m + 24] > 0) + (w[m + 28] > 0) < 2) continue;   // a kick drum's boom is one tone; a bass note has overtones
+    const v = w[m] * 0.8 + w[m + 12] + w[m + 19] * 0.7 + w[m + 24] * 0.5 + w[m + 28] * 0.3 - w[m - 12 >= 24 ? m - 12 : 24] * 0.0;
+    // a lower note with these as overtones explains them better: an octave above a played bass note isn't a second note
+    if (v > bv) { bv = v; best = m; }
+  }
+  // the octave below wins if it holds most of it: bass fundamentals are weak on small speakers and in many mixes
+  if (best >= 40) { const lo = best - 12, v = w[lo] * 0.8 + w[lo + 12] + w[lo + 19] * 0.7 + w[lo + 24] * 0.5 + w[lo + 28] * 0.3; if (v > bv * 0.85 && w[lo] > 0) { best = lo; bv = v; } }
+  const ok = best >= 0 && bv > 14 && w[best] >= bv * 0.15;      // the note itself carries a real share (a kick's tail under a chord's overtones doesn't)
+  // a new note has to show up twice in a row (or come with a jump in the low-mid band) before the bass moves to it
+  // a kick drum's boom looks like a low note for a moment, but it dies away within a few frames: a bass note has to
+  // hold (not fall by a third) for three frames before it shows; after that, a new note needs two frames to take over
+  if (ok && best !== B.bass) {
+    if (best === B.bassCand && bv > B.bassCv * 0.67 && w[best] > B.candF * 0.6) B.bassN++; else { B.bassCand = best; B.bassN = 1; B.candT = t; B.candF = w[best]; }
+    B.bassCv = bv;
+    if (B.bassN >= (B.bass < 0 ? 3 : 2)) { B.bass = best; B.bassOn = t; B.bassT0 = B.candT; B.bassN = 0; }
+  } else if (ok) B.bassCv = bv;
+  B.bassV += ((ok && best === B.bass ? lxClamp(bv / 45, 0.25, 1) : 0) - B.bassV) * Math.min(1, dt / (ok ? 0.04 : 0.18));
+  if (B.bassV < 0.03) B.bass = ok ? B.bass : -1;
+  B.bassHist.push([t, B.bass, B.bassV]); while (B.bassHist.length && t - B.bassHist[0][0] > 8) B.bassHist.shift();
+}
 const mlX = (S, m) => lxClamp((m - S.lo) / Math.max(1, S.hi - S.lo), 0, 1);
 function mlColor(L, m, v, t) {
   if (L.fill === "solid") return lxHex(L.color);
@@ -8094,18 +8196,56 @@ function mlLevel(l, t, ring) {                       // how bright a struck note
   const at = Math.max(0.18, Math.exp(-(l.rel - l.t0) / (ring * 0.8)));
   return v * at * Math.exp(-(t - l.rel) / (ring * 0.4));
 }
+const BD_COL = {kick: [255, 40, 16], snare: [215, 235, 255], hat: [170, 235, 255], bass: [130, 60, 255]};
+const lxRgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 function lxDrawMelody(g, L, t, A) {
-  A.anM.getFloatFrequencyData(A.mdb);
-  const S = A.ml || (A.ml = mlNew());
-  if (S.tAt !== t) { mlAnalyze(A.mdb, A.ac.sampleRate, S, t, L.gain); S.tAt = t; }   // two melody layers share one analysis per frame
-  const ring = L.ring || 0.6, W = LX.W, H = LX.H, U = LX.U;
-  // underneath: the bass and the drums, a low glow in the colour of what's being played
-  if ((L.beat ?? 0.35) > 0 && S.low > 0.02) {
-    const c = S.top >= 0 ? mlColor(L, S.top, 0.5, t) : [255, 255, 255];
-    g.globalAlpha = lxClamp(S.low * L.beat * 0.55, 0, 0.5); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
-    g.fillRect(0, H - 2 * U, W, 2 * U); g.globalAlpha *= 0.4; g.fillRect(0, 0, W, H - 2 * U); g.globalAlpha = 1;
+  const S = A.ml || (A.ml = mlNew()), band = L.band !== false;
+  if (S.tAt !== t) {                                 // two music layers share one analysis per frame
+    A.anM.getFloatFrequencyData(A.mdb);
+    mlAnalyze(A.mdb, A.ac.sampleRate, S, t, L.gain); S.tAt = t;
+    const B = A.bd || (A.bd = bdNew());
+    A.anC.getFloatFrequencyData(A.cdb);
+    bdAnalyze(B, A.mdb, A.ac.sampleRate, t, S.wide || 0, A.cdb, A.ac.sampleRate);
+    // the bass's own notes and overtones belong to the bass row, not to the melody: anything under C3, and anything an
+    // octave, a twelfth or two octaves above the bass note (or the note it's about to move to). Checked every frame for
+    // the last half second, because a note can be re-read a frame later and the bass shows a few frames after it starts.
+    // Only overtones that START WITH the bass note go: a melody note played an octave above a held bass note stays.
+    if (band) { const bs = [[B.bass, B.bassT0], [B.bassCand, B.candT]].filter(x => x[0] >= 0);
+      for (let i = S.lights.length - 1; i >= 0; i--) { const l = S.lights[i]; if (t - l.t0 > 0.5) continue;
+        if (l.m < 48 || bs.some(([b, bt]) => Math.abs(l.t0 - bt) < 0.15 && [0, 12, 19].includes(l.m - b))) {   // (its 2nd and 3rd harmonics: the strong ones)
+          S.lights.splice(i, 1);
+          const h = S.hist.findIndex(x => x[0] === l.t0); if (h >= 0) S.hist.splice(h, 1); if (S.top === l.m) S.topV = 0; } } }
   }
+  const B = A.bd, ring = L.ring || 0.6, W = LX.W, H = LX.H, U = LX.U, str = L.beat ?? 0.8;
+  // the melody's rows: all six, or rows 1-3 when the band gets its own keys (hi-hat on top, bass and kick below)
+  const yTop = band ? U : 0, yBot = band ? 4 * U : H, zh = yBot - yTop;
   g.globalCompositeOperation = "lighter";
+  if (band && B && str > 0) {
+    const own = L.bandcol !== "melody", mc = S.top >= 0 ? mlColor(L, S.top, 0.6, t) : [255, 255, 255];
+    const col = k => own ? BD_COL[k] : mc;
+    // kick: the bottom row, from the middle outwards, warm; it fades in a fifth of a second
+    for (const [t0, v] of B.kick) { const age = t - t0, a = v * str * Math.exp(-age / 0.09); if (a < 0.02) continue;
+      const w = W * (0.35 + 0.65 * Math.min(1, v * 1.2)) * (1 + age * 1.5); g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(col("kick"));
+      g.fillRect(W / 2 - w / 2, 5 * U, w, U); g.globalAlpha = Math.min(1, a) * 0.35; g.fillRect(W / 2 - w / 3, 4 * U, w / 1.5, U); }
+    // snare: both ends of the board flash, top to bottom
+    for (const [t0, v] of B.snare) { const age = t - t0, a = v * str * Math.exp(-age / 0.08); if (a < 0.02) continue;
+      g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(col("snare")); g.fillRect(0, U, U * 1.6, H - U); g.fillRect(W - U * 1.6, U, U * 1.6, H - U); }
+    // hi-hat: a tick on the top row that steps across the board with every hit
+    for (const [t0, v, x] of B.hat) { const age = t - t0, a = v * str * Math.exp(-age / 0.05); if (a < 0.02) continue;
+      g.globalAlpha = Math.min(1, a); g.fillStyle = lxRgb(col("hat")); g.fillRect(x * (W - U * 1.5), 0, U * 1.5, U); }
+    // bass: a bar on the row above the kick, placed by the bass note (the range the bass line uses lately)
+    if (B.bass >= 0 && B.bassV > 0.03) {
+      const hs = B.bassHist.filter(h => h[1] >= 0).map(h => h[1]); let lo = 28, hi = 52;
+      if (hs.length > 10) { lo = Math.min(...hs) - 1; hi = Math.max(...hs) + 1; if (hi - lo < 12) { const c = (lo + hi) / 2; lo = c - 6; hi = c + 6; } }
+      B.bLo = B.bLo == null ? lo : B.bLo + (lo - B.bLo) * 0.05; B.bHi = B.bHi == null ? hi : B.bHi + (hi - B.bHi) * 0.05;
+      const tx = lxClamp((B.bass - B.bLo) / Math.max(1, B.bHi - B.bLo), 0, 1); B.bx = B.bx == null ? tx : B.bx + (tx - B.bx) * 0.5;
+      const x = B.bx * (W - U * 2.5), fresh = Math.max(0, 1 - (t - B.bassOn) / 0.12);
+      g.globalAlpha = Math.min(1, B.bassV * str * 1.2); g.fillStyle = lxRgb(own ? BD_COL.bass : mlColor(L, B.bass, 0.6, t)); g.fillRect(x, 4 * U, U * 2.5, U);
+      g.globalAlpha = Math.min(1, B.bassV * str) * 0.3; g.fillRect(x - U, 4 * U, U * 4.5, U);
+      if (fresh > 0) { g.globalAlpha = fresh * 0.6 * str; g.fillStyle = "#fff"; g.fillRect(x + U * 0.6, 4 * U, U * 1.3, U); }
+    }
+    g.globalAlpha = 1;
+  }
   if (L.mode === "line") {
     // one light follows the top voice: it glides to each new note and leaves a fading trail behind it
     const tx = S.top >= 0 ? mlX(S, S.top) : S.topX, live = S.topV > 0.05;
@@ -8118,19 +8258,19 @@ function lxDrawMelody(g, L, t, A) {
     tr.fill(0);
     for (const [t1, x, m, v] of S.trail) { const a = v * (1 - (t - t1) / (ring * 1.4)), i = Math.min(n - 1, Math.round(x * (n - 2))); if (a > tr[i]) { tr[i] = a; tm[i] = m; } }
     for (let i = 0; i < n; i++) { if (tr[i] <= 0.01) continue; const c = mlColor(L, tm[i], tr[i], t);
-      g.globalAlpha = tr[i] * 0.5; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(i * U / 2, U, U, H - 2 * U); }
+      g.globalAlpha = tr[i] * 0.5; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(i * U / 2, yTop + (band ? 0 : U), U, band ? zh : zh - 2 * U); }
     if (live) { const c = mlColor(L, S.top, S.topV, t), x = S.topX * (W - U);
-      g.globalAlpha = Math.min(1, S.topV * 1.3); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.5, 0, U * 2, H);
-      g.globalAlpha = Math.min(1, S.topV); g.fillStyle = "#fff"; g.fillRect(x + U * 0.25, U * 2, U * 0.5, U * 2); }
+      g.globalAlpha = Math.min(1, S.topV * 1.3); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.5, yTop, U * 2, zh);
+      g.globalAlpha = Math.min(1, S.topV); g.fillStyle = "#fff"; g.fillRect(x + U * 0.25, yTop + zh / 3, U * 0.5, zh / 3); }
   } else {
     // piano: every struck note lights a column where it sits; the strike flashes white, then rings in the note's colour
     for (let i = S.lights.length - 1; i >= 0; i--) {
       const l = S.lights[i], a = mlLevel(l, t, ring);
       if (a < 0.01) { if (l.rel) S.lights.splice(i, 1); continue; }
-      const x = mlX(S, l.m) * (W - U * 1.4) + U * 0.7, c = mlColor(L, l.m, l.v, t), age = t - l.t0, h = H * (0.45 + 0.55 * Math.min(1, a * 1.4));
-      g.globalAlpha = a; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.7, H - h, U * 1.4, h);
-      g.globalAlpha = a * 0.3; g.fillRect(x - U * 1.6, H - h * 0.7, U * 3.2, h * 0.7);                    // a softer spill onto the keys beside it
-      if (age < 0.15) { g.globalAlpha = (1 - age / 0.15) * 0.8; g.fillStyle = "#fff"; g.fillRect(x - U * 0.5, H - h, U, h); }
+      const x = mlX(S, l.m) * (W - U * 1.4) + U * 0.7, c = mlColor(L, l.m, l.v, t), age = t - l.t0, h = zh * (0.45 + 0.55 * Math.min(1, a * 1.4));
+      g.globalAlpha = a; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(x - U * 0.7, yBot - h, U * 1.4, h);
+      g.globalAlpha = a * 0.3; g.fillRect(x - U * 1.6, yBot - h * 0.7, U * 3.2, h * 0.7);                    // a softer spill onto the keys beside it
+      if (age < 0.15) { g.globalAlpha = (1 - age / 0.15) * 0.8; g.fillStyle = "#fff"; g.fillRect(x - U * 0.5, yBot - h, U, h); }
     }
   }
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
@@ -8141,7 +8281,9 @@ function mlReadout() {
   if (!LX.audio) return `<span class="label">Notes: listening starts when the sound is connected.</span>`;
   if (!S || !S.picked) return `<span class="label">Notes: waiting for music.</span>`;
   const nm = k => ML.NAMES[k % 12] + (Math.floor(k / 12) - 1);
-  return `<span class="label">Hearing: <b>${S.picked.length ? [...S.picked].sort((a, b) => a - b).map(nm).join(" ") : "no clear notes"}</b> · the board spans ${nm(Math.round(S.lo))} to ${nm(Math.round(S.hi))}</span>`;
+  const B = LX.audio.bd, t = S.last, on = a => a && a.length && t - a[a.length - 1][0] < 0.6;
+  const drums = B ? [on(B.kick) && "kick", on(B.snare) && "snare", on(B.hat) && "hi-hat"].filter(Boolean).join(", ") : "";
+  return `<span class="label">Melody: <b>${S.picked.length ? [...S.picked].filter(k => k >= 48).sort((a, b) => a - b).map(nm).join(" ") || "–" : "–"}</b> · bass: <b>${B && B.bass >= 0 ? nm(B.bass) : "–"}</b> · drums: <b>${drums || "–"}</b></span>`;
 }
 function lxDrawAudio(g, L, t) {
   const A = LX.audio;
@@ -8491,12 +8633,15 @@ function lxRender(t) {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * LX.W + x) * 4; r += d[o]; g += d[o + 1]; b += d[o + 2]; n++; }
     if (!n) continue;
     const c = [r / n, g / n, b / n], o = R.i * 3;
+    // nearly dark is dark: a fading glow's last few steps (or a faint floor) otherwise stay on an LED as a dim residue
+    if (Math.max(c[0], c[1], c[2]) * k < 5) c[0] = c[1] = c[2] = 0;
     if (R.i === 23) for (let e = 0; e < 6; e++) for (let ch = 0; ch < 3; ch++) LX.view[(90 + e) * 3 + ch] = c[ch];
     for (let ch = 0; ch < 3; ch++) {
       LX.view[o + ch] = c[ch];
       const v = c[ch] / 255 * k;
       LX.out[o + ch] = Math.round(255 * (LX.gamma ? Math.pow(v, 2.2) : v));   // LEDs are linear: correct so colours look like the screen
     }
+    if (Math.max(LX.out[o], LX.out[o + 1], LX.out[o + 2]) <= 1) for (let ch = 0; ch < 3; ch++) { LX.out[o + ch] = 0; LX.view[o + ch] = 0; }   // the lowest step glows visibly in a dark room
   }
 }
 // The keyboard's LED buffer is green, red, blue per LED (like most addressable LEDs): IROK's own colour list reads
@@ -8600,7 +8745,17 @@ function lxGlowRow() {
   return `<div class="lxrow${LX.sel === "glow" ? " sel" : ""}" data-id="glow"><input type="checkbox" data-glow ${$("light") && $("light").checked ? "checked" : ""} aria-label="Key press glow">
     <span class="lxname">Key press glow<small>${document.body.classList.contains("ae64") ? "from key depth · on top of the studio" : "inside the keyboard · instant"}</small></span><span class="label" style="font-size:11px">always on top</span></div>`;
 }
+// which quick start is showing now: read from the layers themselves, so it stays right after Auto Switch, a saved
+// look, an undo or a layer added by hand (then none is marked). Before, "Gaming mode" was drawn as the main button
+// and looked picked whatever was on.
+const LX_QSIG = {gaming: "game", hud: "game,hud", genshin: "game,genshin", billboard: "gradient,text", audio: "solid,audio", screen: "screen",
+  movie: "movie", clock: "sky,clock", rainbow: "rainbow", chill: "plasma,stars"};
+function lxQuickMark() {
+  const sig = LX.layers.map(L => L.type).join(",");
+  document.querySelectorAll("[data-lxq]").forEach(b => { const on = LX_QSIG[b.dataset.lxq] === sig; b.classList.toggle("ghost", !on); b.classList.toggle("lxqon", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+}
 function lxRenderList() {
+  lxQuickMark();
   const el = $("lxlayers"); if (!el) return;
   if (!LX.layers.length) { el.innerHTML = lxGlowRow() + `<p class="label">No studio layers yet. Pick a quick start or add a layer.</p>`; lxWireGlow(el); lxRenderProps(); return; }
   el.innerHTML = lxGlowRow() + [...LX.layers].map((L, i) => ({L, i})).reverse().map(({L, i}) => `<div class="lxrow${L.id === LX.sel ? " sel" : ""}" data-id="${L.id}">
@@ -8621,13 +8776,19 @@ function lxWireGlow(el) {
   const r = el.querySelector('[data-id="glow"]'); if (r) r.onclick = e => { if (e.target.closest("input")) return; LX.sel = "glow"; lxRenderList(); };
   const c = el.querySelector("[data-glow]"); if (c) c.onchange = () => { $("light").checked = c.checked; $("light").dispatchEvent(new Event("input")); };
 }
+// settings that only mean something with others set a certain way are shown only then (a colour picker that does
+// nothing because the colour comes from the notes read as broken)
+const lxMel = L => L.mode === "piano" || L.mode === "line";
+const LX_SHOW = {audio: {color: L => L.fill === "solid", ring: lxMel, band: lxMel, bandcol: L => lxMel(L) && L.band !== false, beat: L => lxMel(L) && L.band !== false, notes: lxMel}};
+const LX_SHOW_KEYS = new Set(["fill", "mode", "band"]);
 function lxRenderProps() {
   const el = $("lxprops"); if (!el) return;
   const glow = LX.sel === "glow"; el.classList.toggle("hide", glow); if ($("lxglow")) $("lxglow").classList.toggle("hide", !glow);
   if (glow) return;
   const L = LX.layers.find(x => x.id === LX.sel);
   if (!L) { el.innerHTML = `<p class="label">Select a layer to change it. Layers higher in the list are drawn on top.</p>`; return; }
-  const T = LX_TYPES[L.type], fields = [["name", "Layer name", "text"], ...T.props, ["opacity", "Opacity", "range", 0, 1, 0.01], ["blend", "Blend", "select", LX_BLEND]];
+  const show = LX_SHOW[L.type] || {};
+  const T = LX_TYPES[L.type], fields = [["name", "Layer name", "text"], ...T.props.filter(([k]) => !show[k] || show[k](L)), ["opacity", "Opacity", "range", 0, 1, 0.01], ["blend", "Blend", "select", LX_BLEND]];
   el.innerHTML = fields.map(([k, label, kind, a, b, st]) => {
     const v = L[k] ?? "";
     if (kind === "color") return `<label class="lxf"><span>${label}</span><input type="color" data-k="${k}" value="${v}"></label>`;
@@ -8641,7 +8802,7 @@ function lxRenderProps() {
     if (kind === "info") return k === "hudv" ? `<div class="lxf wide"><span class="label" id="lxhudv">${L.rect ? "Reading…" : "No bar picked yet."}</span></div>` : `<div class="lxf wide scread" id="lxscore">${scReadout(L)}</div>`;
     if (kind === "gipick") return `<div class="lxf"><span>${GI.eRef ? "HUD boxes: checked" : "HUD boxes: the defaults (16:9)"}</span><button class="small" data-gipick="1">${a}</button></div>`;
     if (kind === "pick") return `<div class="lxf"><span>${L.rect ? (L.src === "number" ? "Number: picked" : "Bar: picked") : "Nothing picked yet"}</span><button class="small" data-pick="1">${a}</button></div>`;
-    if (kind === "button") return `<div class="lxf"><span>${L.type === "audio" ? (LX.audio ? "Sound: connected" : "Sound: not connected") : L.type === "game" ? `Screen: ${LX.cap ? "on" : "off"} · sound: ${LX.audio ? "on" : "off"}` : (LX.cap ? "Screen: connected" : "Screen: not connected")}</span><button class="small" data-act="${L.type}">${a}</button></div>`;
+    if (kind === "button") return `<div class="lxf"><span>${L.type === "audio" ? (LX.audio ? "Sound: connected" : "Sound: not connected") : L.type === "game" ? `Screen: ${LX.cap ? "on" : "off"} · sound: ${LX.audio ? "on" : "off"}` : (LX.cap ? "Screen: connected" : "Screen: not connected")}</span>${(L.type === "audio" ? LX.audio : L.type === "game" ? LX.cap && LX.audio : LX.cap) ? `<button class="ghost small" data-act="${L.type}">Connect again</button>` : `<button class="small" data-act="${L.type}">${a}</button>`}</div>`;
     return "";
   }).join("");
   el.querySelectorAll("[data-k]").forEach(inp => {
@@ -8653,6 +8814,7 @@ function lxRenderProps() {
       if (inp.type === "range") { const b = inp.parentElement.querySelector("b"); if (b) b.textContent = (+v).toFixed(+inp.step < 1 ? 2 : 0); }
       if (k === "profile" && LX_GPROF[v]) { L.amb = LX_GPROF[v].amb; L.sat = LX_GPROF[v].sat; L.music = LX_GPROF[v].music; lxSave(); return lxRenderProps(); }
       if (k === "name") lxRenderList(); lxSave();
+      if (LX_SHOW[L.type] && LX_SHOW_KEYS.has(k)) return lxRenderProps();   // other settings appear or go with this one
       if (k === "fit" && L.type === "media") lxGet(L.id).then(bl => bl && lxLoadMedia(L, bl));
     };
     inp.addEventListener(inp.type === "range" || inp.type === "text" || inp.type === "color" ? "input" : "change", set);
@@ -8667,7 +8829,7 @@ function lxRenderProps() {
 }
 const LX_QUICK = {
   billboard: () => [lxNew("gradient", {c1: "#140026", c2: "#001a33", speed: 0.3, name: "Background"}), lxNew("text", {name: "Billboard"})],
-  audio: () => [lxNew("solid", {color: "#05010d", name: "Background"}), lxNew("audio", {name: "Spectrum"})],
+  audio: () => [lxNew("solid", {color: "#000000", name: "Background"}), lxNew("audio", {name: "Spectrum"})],
   screen: () => [lxNew("screen", {name: "Screen"})],
   movie: () => [lxNew("movie", {name: "Movie"})],
   gaming: () => [lxNew("game", {name: "Gaming mode"})],
@@ -9006,7 +9168,7 @@ const AS_LOOKS = {                                   // built-in looks (saved lo
   "builtin:icon": {name: "The game's own colours (from its icon)", make: th => [lxNew("theme", th ? {name: "Theme · " + th.name.slice(0, 20), title: th.name, c1: lxHexOf(th.pal[0]), c2: lxHexOf(th.pal[1]), c3: lxHexOf(th.pal[2])} : {name: "Game theme"})]},
   "builtin:genshin": {name: "Genshin Impact (health, skill and burst on the keys)", make: () => LX_QUICK.genshin()},
   "builtin:cine": {name: "Gaming · cinematic (AAA)", make: () => [lxNew("game", {name: "Gaming mode", profile: "cinematic"})]},
-  "builtin:music": {name: "Music visualizer", make: () => [lxNew("solid", {color: "#05010d", name: "Background"}), lxNew("audio", {name: "Spectrum", src: "system"})]},
+  "builtin:music": {name: "Music visualizer", make: () => [lxNew("solid", {color: "#000000", name: "Background"}), lxNew("audio", {name: "Spectrum", src: "system"})]},
   "builtin:screen": {name: "Follow my screen", make: () => [lxNew("screen", {name: "Screen", mode: "edges"})]},
   "builtin:calm": {name: "Calm plasma", make: () => [lxNew("plasma", {speed: 0.25, name: "Plasma"})]},
   "builtin:rainbow": {name: "Rainbow", make: () => [lxNew("rainbow", {name: "Rainbow", speed: 0.5})]},
@@ -9142,7 +9304,7 @@ function asInit() {
 let kbBuild = null, fwUpdating = 0, appUpd = null;
 const fwBusy = () => Date.now() - fwUpdating < 180000;
 async function readBuild() {                  // FILT+380 holds the build from build 44 on (older builds: whatever was there)
-  try { const r = status & 16 ? await readMem(FILT + 380, 4) : null, b = r ? u16(r, 0) : 0; kbBuild = b >= 44 && b < 1000 ? b : 0;
+  try { const r = status & 16 ? await readMem(FILT + 380, 4) : null, b = r ? u16(r, 0) : 0; kbBuild = b >= 44 && b < 1000 ? b : 0; if ($("stagebuild")) $("stagebuild").textContent = kbBuild ? "BUILD " + kbBuild : "";
     // build 49+: the keyboard restarted itself after an internal fault (instead of freezing with a key held): say so once
     const cr = r && kbBuild >= 49 ? u16(r, 2) : 0;
     if (cr && readBuild.seen !== cr) { readBuild.seen = cr; const code = (0x08000000 + cr * 4).toString(16).toUpperCase();

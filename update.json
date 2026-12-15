@@ -1,19 +1,19 @@
 {
- "core": "1.1.74",
- "page": 111,
- "notes": "Intent 1.1.74: Music mode follows the melody: each note lights up where it would sit on a piano (low on the left, high on the right), so a piano running up and down sends the light up and down the board; drums and bass glow underneath. A second style runs one light along with the tune. Your keyboard settings now survive firmware updates: every Fn profile, switch profiles and calibration are saved before flashing and put back by themselves afterwards. The app brings its lighting back by itself after a crash or a hang, and picks the screen and sound up again after sleep.",
+ "core": "1.1.75",
+ "page": 112,
+ "notes": "Intent 1.1.75: Music mode gives every part of the band its own keys: the kick thumps the bottom row, the snare flashes both ends of the board, the hi-hat ticks across the top row, the bass line runs along the row above the kick, and the melody plays on the middle rows like a piano. The quick-start buttons now mark the look that's really on (Gaming mode no longer looks picked when it isn't), the function-row buttons show the mode the keyboard is in, settings that don't apply are hidden, and nearly-dark keys switch fully off instead of leaving a dim glow.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "fd32dafb7da001a261d7d590c60c312a1c37ddd9ca35a4188b51aeaad6ca37ea",
+  "index.html": "a47e4fc7e14595c340a83d17493cdfefe0a62bdb354147bab4c4089b8c13b3b2",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "c6397f76488b8c336467b7ce6298ea916c44e932e7f947b0c67eb74267d65560"
+  "version.json": "34f6bb0c172b8bf0008ae9ed183e12303c20d75f3569667ee0d3c0b5113e1f5b"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1100673,
+  "index.html": 1115824,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
