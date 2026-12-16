@@ -5862,7 +5862,7 @@ function linkDoctor() {
         const f0 = fr[0], u16a = (u, o) => u[o] | u[o + 1] << 8, hz = (last[8] | last[9] << 8 | last[10] << 16 | last[11] << 24) >>> 0;
         const sc = (u16a(last, 12) - u16a(f0, 12) + 65536) % 65536, ml = (u16a(last, 14) - u16a(f0, 14) + 65536) % 65536;
         LD.text += ` Second chip's own report: build ${last[6]}, start-up stage ${last[7]}${last[7] === 9 ? " (its memory was reset after our start)" : ""}, clock <b>${(hz / 1e6).toFixed(0)} MHz</b>${hz && hz < 20e6 ? " (its crystal didn't start: it runs on the slow backup clock)" : ""}, key scans ${sc ? "<b>running</b> (" + sc + ")" : "<b>stopped</b>"}, main loop ${ml ? "<b>running</b> (" + ml + ")" : "<b>stopped</b>"}.`;
-      } else if (fr.every(u => u[4] === 0 && u[5] === 0)) LD.text += " (No report from the second chip itself: flash build 51 so it can send one.)";
+      } else if ((kbBuild || 0) === 51 && fr.every(u => u[4] === 0 && u[5] === 0)) LD.text += " (No report from the second chip itself.)";
       LD.dump = `<div class="label" style="margin-top:6px;user-select:all;font-family:monospace;word-break:break-all">cmd ${last[2].toString(16)} ${last[3].toString(16)} · changed: ${ch.join(",") || "none"}<br>frame: ${hx(last)}<br>first: ${hx(fr[0])}<br>dma: ${hx(da)} → ${hx(db)}</div>`;
     } catch (e) { LD.text = "Link check failed: " + e.message; } finally { LD.busy = false; } })();
   }

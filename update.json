@@ -1,90 +1,90 @@
 {
- "core": "1.1.78",
- "page": 115,
- "notes": "Intent 1.1.78: calibration is never loaded by itself any more. Putting settings back after a firmware update restores your profiles and switch profiles only; calibration is left exactly as the keyboard has it, and goes back only when you press Restore on the Calibration page.",
- "files": {
-  "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
-  "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "49528e0874bdf708f19987c260fbcadeac45aed909c17ae8e15fc6b0a2ec7630",
-  "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
-  "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "f8d09ffafbb225326b210a0db13d1bc57c7cc5829cc91a5f999dd66b96ea2de6"
- },
- "sizes": {
-  "core.js": 36880,
-  "preload.js": 838,
-  "index.html": 1117378,
-  "icon.png": 16493,
-  "tray.png": 1599,
-  "version.json": 32
- },
- "firmware": {
-  "build": 51,
-  "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "cf0892ba6eb01319042837d59bee8c67ab8e5a2969675ad83b450c1b89643ffa",
-  "size": 5323264,
-  "notes": "Build 51: second-chip self-report for the link check (diagnostic)."
- },
- "firmwares": [
-  {
-   "id": "intent-51",
-   "name": "Intent build 51 (newest)",
-   "kind": "intent",
-   "build": 51,
-   "file": "firmware/Intent-firmware-updater.exe",
-   "sha256": "cf0892ba6eb01319042837d59bee8c67ab8e5a2969675ad83b450c1b89643ffa",
-   "size": 5323264,
-   "notes": "Build 51: second-chip self-report for the link check (diagnostic)."
+  "core": "1.1.79",
+  "page": 116,
+  "notes": "Intent 1.1.79 + firmware build 52: keys held in an SOCD pair (like A/D or W/S) can no longer go dead when a release gets lost, and the build 51 diagnostic report is gone. Flash build 52 from App & Updates.",
+  "files": {
+    "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
+    "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
+    "index.html": "284962cb15a8678e64daebd7de7cd43bc3a4b8fd6035f23a86865cc46a3af3ad",
+    "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
+    "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
+    "version.json": "1f81ed7481e671fce40f4fd81aea46c43c6e8d8dbdacfe6919253837ee3d395d"
   },
-  {
-   "id": "intent-50",
-   "name": "Intent build 50",
-   "kind": "intent",
-   "build": 50,
-   "file": "firmware/Intent-build50-updater.exe",
-   "sha256": "299196348a54047a758b538274dca6166d5f150a968e78c56edb11438a3cbd7e",
-   "size": 5323264,
-   "notes": "Build 50: crystal start-up wait."
+  "sizes": {
+    "core.js": 36880,
+    "preload.js": 838,
+    "index.html": 1117368,
+    "icon.png": 16493,
+    "tray.png": 1599,
+    "version.json": 31
   },
-  {
-   "id": "intent-49",
-   "name": "Intent build 49",
-   "kind": "intent",
-   "build": 49,
-   "file": "firmware/Intent-build49-updater.exe",
-   "sha256": "a9f62cb70bac6e19d5855f6fae09dedc4b80fe499d3cac5a285e13d018e5b29a",
-   "size": 5323264,
-   "notes": "Build 49: restart instead of freezing."
+  "firmware": {
+    "build": 52,
+    "file": "firmware/Intent-firmware-updater.exe",
+    "sha256": "84933e958ca13b1dd4f81755f6c38896e672891cc380d2a7f04d2018c099863c",
+    "size": 5323264,
+    "notes": "Build 52: fixes keys that went dead in an SOCD pair (A/D, W/S) after a lost release; removes the build 51 diagnostics."
   },
-  {
-   "id": "intent-46",
-   "name": "Intent build 46",
-   "kind": "intent",
-   "build": 46,
-   "file": "firmware/Intent-build46-updater.exe",
-   "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
-   "size": 5323264,
-   "notes": "Build 46: full Intent on the right half."
-  },
-  {
-   "id": "intent-45",
-   "name": "Intent build 45",
-   "kind": "intent",
-   "build": 45,
-   "file": "firmware/Intent-build45-updater.exe",
-   "sha256": "a704ee8e83edfaf10330f8509217fb7a06491d5b27db9b1b189d328bec69c908",
-   "size": 5323264,
-   "notes": "Build 45: coarse Intent on the right half."
-  },
-  {
-   "id": "stock",
-   "name": "IROK original firmware",
-   "kind": "stock",
-   "build": 0,
-   "file": "firmware/IROK-original-updater.exe",
-   "sha256": "2d1b128d671aa0f9b3206ca95a1e60472af01b0be547ae7714df673984262b7a",
-   "size": 5323264,
-   "notes": "The firmware the keyboard came with. Intent Trigger, the Xbox controller, the lighting studio and the other Intent features stop working until you flash Intent again."
-  }
- ]
+  "firmwares": [
+    {
+      "id": "intent-52",
+      "name": "Intent build 52 (newest)",
+      "kind": "intent",
+      "build": 52,
+      "file": "firmware/Intent-firmware-updater.exe",
+      "sha256": "84933e958ca13b1dd4f81755f6c38896e672891cc380d2a7f04d2018c099863c",
+      "size": 5323264,
+      "notes": "Build 52: fixes keys that went dead in an SOCD pair (A/D, W/S) after a lost release; removes the build 51 diagnostics."
+    },
+    {
+      "id": "intent-50",
+      "name": "Intent build 50",
+      "kind": "intent",
+      "build": 50,
+      "file": "firmware/Intent-build50-updater.exe",
+      "sha256": "299196348a54047a758b538274dca6166d5f150a968e78c56edb11438a3cbd7e",
+      "size": 5323264,
+      "notes": "Build 50: crystal start-up wait."
+    },
+    {
+      "id": "intent-49",
+      "name": "Intent build 49",
+      "kind": "intent",
+      "build": 49,
+      "file": "firmware/Intent-build49-updater.exe",
+      "sha256": "a9f62cb70bac6e19d5855f6fae09dedc4b80fe499d3cac5a285e13d018e5b29a",
+      "size": 5323264,
+      "notes": "Build 49: restart instead of freezing."
+    },
+    {
+      "id": "intent-46",
+      "name": "Intent build 46",
+      "kind": "intent",
+      "build": 46,
+      "file": "firmware/Intent-build46-updater.exe",
+      "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
+      "size": 5323264,
+      "notes": "Build 46: full Intent on the right half."
+    },
+    {
+      "id": "intent-45",
+      "name": "Intent build 45",
+      "kind": "intent",
+      "build": 45,
+      "file": "firmware/Intent-build45-updater.exe",
+      "sha256": "a704ee8e83edfaf10330f8509217fb7a06491d5b27db9b1b189d328bec69c908",
+      "size": 5323264,
+      "notes": "Build 45: coarse Intent on the right half."
+    },
+    {
+      "id": "stock",
+      "name": "IROK original firmware",
+      "kind": "stock",
+      "build": 0,
+      "file": "firmware/IROK-original-updater.exe",
+      "sha256": "2d1b128d671aa0f9b3206ca95a1e60472af01b0be547ae7714df673984262b7a",
+      "size": 5323264,
+      "notes": "The firmware the keyboard came with. Intent Trigger, the Xbox controller, the lighting studio and the other Intent features stop working until you flash Intent again."
+    }
+  ]
 }
