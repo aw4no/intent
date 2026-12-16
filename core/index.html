@@ -6276,12 +6276,19 @@ $("calrestore").onclick = async () => {
 
 // ---------- key doctor: the keyboard's own view of one key, and why presses were dropped
 const DR = {1: "Xbox controller-only mode: this key drives the pad", 2: "Fn + 1..4 switched the profile", 3: "Intent on lift: the PC still had it down",
-  4: "SOCD: the partner key won", 5: "Intent: slow press, waits for the deep point", 6: "SOCD refused it", 7: "the keyboard still marked it down (stuck) and ignored the press"};
+  4: "SOCD: the partner key won", 5: "Intent: slow press, waits for the deep point", 6: "SOCD refused it", 7: "the keyboard still marked it down (stuck) and ignored the press", 8: "dead-key guard: the press was stuck, the keyboard sent it itself"};
 const TYPE = {0: "normal", 1: "normal", 2: "DKS", 3: "Mod-Tap", 4: "Toggle", 5: "IROK SOCD", 6: "Snappy", 7: "special", 8: "Multi-Point"};
 async function keyDoctor() {
   if (!(status & 32)) return;
   const d = await readMem(0x2001B300 + 1526, 9), n = d[8], rows = [];
   for (let j = 0; j < Math.min(4, n); j++) { const q = (n - 1 - j) & 3, k = keys.find(x => x.map === d[q]); rows.push(`<tr><td>${k ? esc(keyName(k)) : "#" + d[q]}</td><td class="label">${DR[d[4 + q]] || "reason " + d[4 + q]}</td></tr>`); }
+  if ((kbBuild || 0) >= 53) try {                    // build 53+: the dead-key guard's own record
+    const h = await readMem(0x2001B2F0, 16), hn = u16(h, 12), hf = u16(h, 14);
+    if (hn || hf) { const hk = keys.find(x => x.map === h[10]), w = h[11], parts = [];
+      if (w & 1) parts.push("Intent held a slow press"); if (w & 2) parts.push("SOCD kept it off with the partner up"); if (w & 4) parts.push("SOCD partner marked down but at rest");
+      if (w & 8) parts.push("IROK SOCD hold flag"); if (w & 16) parts.push("a held release"); if (w & 32) parts.push("the press never reached Intent");
+      rows.push(`<tr><td>Guard</td><td class="label">${hn} stuck press${hn === 1 ? "" : "es"} sent${hn ? ` · last on ${hk ? esc(keyName(hk)) : "#" + h[10]} (${parts.join(", ")})` : ""}${hf ? ` · ${hf} stale SOCD state${hf === 1 ? "" : "s"} cleared` : ""}</td></tr>`); }
+  } catch (e) {}
   $("kdrops").innerHTML = rows.join("") || '<tr><td class="label">none since plug-in</td></tr>';
   const k = [...selected][0];
   if (!k || !k.idx) { $("kdoc").innerHTML = '<tr><td class="label">Select a key.</td></tr>'; return; }

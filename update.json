@@ -1,37 +1,47 @@
 {
-  "core": "1.1.79",
-  "page": 116,
-  "notes": "Intent 1.1.79 + firmware build 52: keys held in an SOCD pair (like A/D or W/S) can no longer go dead when a release gets lost, and the build 51 diagnostic report is gone. Flash build 52 from App & Updates.",
+  "core": "1.1.80",
+  "page": 117,
+  "notes": "Intent 1.1.80 + firmware build 53: fixes keys that stayed dead (A and S) because an SOCD \"kept off\" flag was left behind. A new dead-key guard sends any key that is pressed down but not reaching the PC. Flash build 53 from App & Updates.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "284962cb15a8678e64daebd7de7cd43bc3a4b8fd6035f23a86865cc46a3af3ad",
+    "index.html": "8deef23e6550f7b205cfee2d270d900a077ee6f05a3a06b06e18efb050f9f610",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "1f81ed7481e671fce40f4fd81aea46c43c6e8d8dbdacfe6919253837ee3d395d"
+    "version.json": "cb73b18702a7066157e0924f0c658954f500be31d49627febbec8bee148c4883"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1117368,
+    "index.html": 1118328,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31
   },
   "firmware": {
-    "build": 52,
+    "build": 53,
     "file": "firmware/Intent-firmware-updater.exe",
-    "sha256": "84933e958ca13b1dd4f81755f6c38896e672891cc380d2a7f04d2018c099863c",
+    "sha256": "e111f784e873008a84d7ae04823742ef4eb1bbf36cc9347424818bafc67a5383",
     "size": 5323264,
-    "notes": "Build 52: fixes keys that went dead in an SOCD pair (A/D, W/S) after a lost release; removes the build 51 diagnostics."
+    "notes": "Build 53: fixes dead keys in SOCD pairs (a stale \"kept off\" state); dead-key guard sends any key held down that never reached the PC."
   },
   "firmwares": [
     {
+      "id": "intent-53",
+      "name": "Intent build 53 (newest)",
+      "kind": "intent",
+      "build": 53,
+      "file": "firmware/Intent-firmware-updater.exe",
+      "sha256": "e111f784e873008a84d7ae04823742ef4eb1bbf36cc9347424818bafc67a5383",
+      "size": 5323264,
+      "notes": "Build 53: fixes dead keys in SOCD pairs (a stale \"kept off\" state); dead-key guard sends any key held down that never reached the PC."
+    },
+    {
       "id": "intent-52",
-      "name": "Intent build 52 (newest)",
+      "name": "Intent build 52",
       "kind": "intent",
       "build": 52,
-      "file": "firmware/Intent-firmware-updater.exe",
+      "file": "firmware/Intent-build52-updater.exe",
       "sha256": "84933e958ca13b1dd4f81755f6c38896e672891cc380d2a7f04d2018c099863c",
       "size": 5323264,
       "notes": "Build 52: fixes keys that went dead in an SOCD pair (A/D, W/S) after a lost release; removes the build 51 diagnostics."
