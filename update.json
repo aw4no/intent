@@ -1,19 +1,19 @@
 {
-  "core": "1.1.81",
-  "page": 118,
-  "notes": "Intent 1.1.81: the diagnostics file now also records the firmware build, SOCD pairs and their live state, what the keyboard sends to the PC, and its dropped-press log, so a key that does not type can be traced exactly. No firmware change.",
+  "core": "1.1.82",
+  "page": 119,
+  "notes": "Intent 1.1.82: finds keys whose assignment was changed so they no longer type their own letter (IROK's original key map gives A and S a special action), shows them when you connect, and fixes them with one click. No firmware change.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "80f4a7fe7c33d4f301392656ef019e55843dd12d1f40d0d314d1cd6a28df8eba",
+    "index.html": "045e56220ed1d695d222b22cfe66a2a18bf1fab1852d9ae64b92bfb17bd12c29",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "5489ca481287c5bd8a3b23b47aa165bbc1d1cb3527a237c9eeed715fce2d7d3e"
+    "version.json": "b8281ad71c2356fdc9a7b0df68db382e933631c1b102f18c5b8578dca46a6344"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1119541,
+    "index.html": 1122180,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31

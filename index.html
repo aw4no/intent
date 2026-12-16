@@ -482,7 +482,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
 <main class="work">
   <header class="topbar">
     <div class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="20" height="12"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"/></svg></div>
-    <div class="who"><b>Keyboard Configuration</b><span id="cmsg">Chrome or Edge. Click Connect and pick your keyboard: MG75 V2 or AE64 Pro.</span></div>
+    <div class="who"><b>Keyboard Configuration</b><span id="cmsg">Chrome or Edge. Click Connect and pick your keyboard: MG75 V2 or AE64 Pro.</span><span id="asgmsg" class="msg" style="display:block"></span></div>
     <div class="hud" aria-label="Keyboard status">
       <div><span>Polling</span><b id="sbpoll">—</b></div>
       <div><span>Link</span><b id="sblink">—</b></div>
@@ -857,6 +857,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <hr class="sep">
     <div class="row" data-only="mg75"><div><b>Function row</b><div class="label" id="frowstate">—</div></div></div>
     <div class="btns" data-only="mg75" style="margin-top:8px"><button class="ghost small" id="frowf" aria-pressed="false">F1–F12 (media on Fn)</button><button class="ghost small" id="frowm" aria-pressed="false">Media keys (F-keys on Fn)</button></div>
+    <div class="row" data-only="mg75" style="margin-top:10px"><div><b>Keys that don't type their own letter</b><div class="label" id="asgstate">—</div></div><button class="ghost small hide" id="asgfix">Make them type their own key again</button></div>
     <p class="msg" id="rmsg"></p>
   </div><!--AE64:panel-->
   <div data-only="ae64" class="panel" id="aepMacros">
@@ -4156,8 +4157,34 @@ async function reloadActions() {
   const l0 = await readMem(base + LAYER0, 360), l1 = await readMem(base + 2 * LAYER0, 360), l2 = await readMem(base + 3 * LAYER0, 360);
   keys.forEach(k => { const o = (k.r * 6 + k.c) * 4, a1 = l1.slice(o, o + 4);
     k.action = a1.every(x => x === 255) ? l0.slice(o, o + 4) : a1; k.fn = l2.slice(o, o + 4); });
-  drawKb();
+  drawKb(); try { asgShow(asgQuiet); } catch (e) {}
 }
+// ---- assignment check (1.1.82): a letter, digit or typing key whose base layer sends something else (or nothing)
+// looks dead: the keyboard reports the press, but the PC gets another code. IROK's tool, an old setup or a remap
+// of the wrong selection can leave it so. Shown on connect and in Remap, with a one-click fix.
+const asgSay = a => !a ? "nothing" : a[3] === 4 ? (MEDIA[a[0] | a[1] << 8] || "a media key") : a.every(x => x === 255) ? "IROK default" : a[0] ? (HID[a[0]] || "code " + a[0]) + (a[1] ? " + modifiers" : "") : "nothing";
+function asgOdd() {
+  if (XON()) return [];
+  return keys.filter(k => k.idx >= 4 && k.idx <= 56 && k.idx !== 255 && k.action && !(k.action[0] === k.idx && !k.action[1] && !k.action[3]));
+}
+const asgName = k => HID[k.idx] || keyName(k);           // the letter printed on the key, not what it sends now
+function asgShow(quiet) {
+  const odd = asgOdd(), st = $("asgstate"), fx = $("asgfix"), cm = $("asgmsg");
+  const list = odd.map(k => `${asgName(k)} sends ${asgSay(k.action)}`).join(", ");
+  if (st) st.textContent = odd.length ? list + "." : "None: every letter, digit and typing key sends its own key.";
+  if (fx) fx.classList.toggle("hide", !odd.length);
+  if (cm && !quiet) { cm.textContent = ""; if (odd.length) {
+    msg("asgmsg", `${odd.map(asgName).join(", ")} ${odd.length === 1 ? "is" : "are"} remapped (${list}), so ${odd.length === 1 ? "it types" : "they type"} the wrong thing or nothing. `, "warn");
+    const b = document.createElement("button"); b.className = "ghost small"; b.textContent = "Fix"; b.style.marginLeft = "8px"; b.onclick = asgFix; cm.append(b); } }
+}
+let asgQuiet = false;
+async function asgFix() {
+  const odd = asgOdd(); if (!odd.length) return asgShow();
+  asgQuiet = true; try { await remap(odd, k => [k.idx, 0, 0, 0]); } finally { asgQuiet = false; }
+  const left = asgOdd(); asgShow(true);
+  msg("asgmsg", left.length ? `Still remapped: ${left.map(asgName).join(", ")}. Try Remap > Back to default.` : `${odd.map(asgName).join(", ")} type their own key again (this profile; check the other Fn + 1–4 profiles too).`, left.length ? "warn" : "good");
+}
+$("asgfix").onclick = asgFix;
 async function remap(list, actOf) {           // base layer: written to layer 0 and 1 (the one in use)
   await writeLayer(0, list, actOf); await writeLayer(1, list, actOf); await reloadActions();
 }
@@ -6399,7 +6426,8 @@ async function liveKey() {
   traceBuf.push(um); if (traceBuf.length > 300) traceBuf.shift(); drawTrace(T, k.act);
 }
 $("diag").onclick = async () => {
-  const out = {when: new Date().toISOString(), status, cfg, link, keys: keys.filter(k => k.idx).map(k => ({name: keyName(k), r: k.r, c: k.c, map: k.map, top: k.top, range: k.range, type: k.type, act: k.act, rt: k.rt ? [k.rtp, k.rtr] : 0})), samples: []};
+  const out = {when: new Date().toISOString(), status, cfg, link, keys: keys.filter(k => k.idx).map(k => ({name: keyName(k), r: k.r, c: k.c, map: k.map, idx: k.idx, top: k.top, range: k.range, type: k.type, act: k.act, rt: k.rt ? [k.rtp, k.rtr] : 0, action: k.action ? Array.from(k.action) : null, fn: k.fn ? Array.from(k.fn) : null})), samples: []};
+  out.profile = profile;
   // where a press stops after Intent (1.1.81): build, SOCD pairs and their live state, the stock pressed bits, hold flags, the drop log
   out.build = kbBuild; out.app = (typeof window !== "undefined" && window.intentVersion) || null; out.pairs = pairs; out.xbox = xb ? {mode: xb.mode, mapped: xb.map ? xb.map.map((v, i) => v ? i : -1).filter(i => i >= 0) : []} : null;
   const tryRead = async (a, n) => { try { return Array.from(await readMem(a, n)); } catch (e) { return null; } };
