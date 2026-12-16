@@ -3962,6 +3962,15 @@ async function applyCfg() {
   } catch (e) { msg("smsg", e.message, "bad"); }
 }
 for (const k of ["enabled", "speed", "deep", "arm", "travel", "span0", "curve", "light", "bright", "spread", "kfon", "drifton", "lifton", "liftspeed", "righton"]) $(k).addEventListener("input", scheduleApply);
+// per-key sliders (actuation, Rapid Trigger): the number follows the slider while dragging (1.1.86; before, it kept
+// showing the selected key's value, so the slider looked dead). They take effect with their Apply button.
+for (const k of ["act", "rtp", "rtr"]) $(k).addEventListener("input", () => { labels(); actNote(); try { stageScene(); } catch (e) {} });
+function actNote() {
+  const v = +$("act").value, e = $("kmsg"); if (!e) return;
+  const sel = [...selected], same = sel.length && sel.every(k => k.act === v);
+  if (!sel.length) msg("kmsg", "Select keys on the board, then Apply actuation.", "warn");
+  else if (!same) msg("kmsg", `${(v / 1000).toFixed(2)} mm: press Apply actuation to set it on ${sel.length} key${sel.length > 1 ? "s" : ""}.` + (v < 100 ? " Under 0.10 mm a key can press by itself (sensor noise)." : ""), v < 100 ? "warn" : "");
+}
 // Intent on lift has its own speed: a finger lets go differently than it presses (firmware cfg.curve bits 4-7)
 // stored in 1 mm/s steps: low 4 bits in cfg.curve 4-7, high 6 bits in mask[10] bits 1-6, mask[10] bit 7 = this format
 const LIFT_MMS = [0, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300];
@@ -6292,18 +6301,12 @@ $("calend").onclick = async () => {
 
 function showCalInfo() {
   let t = "No calibration backup yet.";
-  try { const c = JSON.parse(localStorage.getItem("mg75-cal") || "null"); if (c) t = `Backup from ${new Date(c.saved).toLocaleString()}, ${Object.keys(c.cal).length} keys.`; } catch (e) {}
+  const c = calBest(); if (c) t = `Measured calibration saved ${new Date(c.saved).toLocaleString()} (${c.from}), ${Object.keys(c.cal).length} keys.`;
   $("calinfo").textContent = t;
 }
-$("calbackup").onclick = () => { const c = captureCal(); storeCal(c); showCalInfo();
-  msg("calmsg", Object.keys(c).length ? `Backed up ${Object.keys(c).length} keys.` : "Nothing to back up: calibrate first.", Object.keys(c).length ? "good" : "warn"); };
-$("calrestore").onclick = async () => {
-  let c = null; try { c = JSON.parse(localStorage.getItem("mg75-cal") || "null"); } catch (e) {}
-  if (!c) return msg("calmsg", "No backup in this page yet. Load a saved setup instead, or calibrate once.", "warn");
-  try { await restoreCal(c.cal, t => msg("calmsg", t, "warn")); const left = keys.filter(k => k.idx && !k.range).length;
-    msg("calmsg", (left ? `Restored. ${left} keys had no saved calibration.` : "Restored. Every key is calibrated.") + " Each key keeps where it rests today; its saved travel is laid on top.", left ? "warn" : "good"); }
-  catch (e) { msg("calmsg", "Restore stopped: " + e.message, "bad"); }
-};
+$("calbackup").onclick = () => { const c = captureCal(), ok = storeCal(c); showCalInfo();
+  msg("calmsg", ok ? `Backed up ${Object.keys(c).length} keys.` : Object.keys(c).length ? "Not backed up: this calibration was never measured (every key has the same placeholder range). Calibrate first." : "Nothing to back up: calibrate first.", ok ? "good" : "warn"); };
+$("calrestore").onclick = () => calRestoreBest("calmsg");
 
 // build 54: a slow press waits until max(deep point, the key's own actuation + 0.5 mm): a deep point above the
 // actuation held nothing. Say what that means for the keys as they are set now.
@@ -6367,7 +6370,9 @@ function kbIssues() {
   const rg = ks.map(k => k.range).filter(r => r > 0), cnt = {}; rg.forEach(r => cnt[r] = (cnt[r] || 0) + 1);
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   if (rg.length >= 20 && top && top[1] >= rg.length * 0.8)
-    out.push({id: "cal", text: `Calibration was never measured: ${top[1]} of ${rg.length} keys have the same placeholder range (${top[0]}). Actuation, Rapid Trigger, Intent and depth lighting all measure on the wrong scale until you calibrate.`, fix: "Calibrate", run: () => kcGo("cal")});
+  { const best = calBest();
+    out.push({id: "cal", text: `Calibration was never measured: ${top[1]} of ${rg.length} keys have the same placeholder range (${top[0]}). Actuation, Rapid Trigger, Intent and depth lighting all measure on the wrong scale until you calibrate.` + (best ? ` A measured calibration from ${new Date(best.saved).toLocaleDateString()} is saved in this browser.` : ""),
+      fix: best ? "Restore it" : "Calibrate", run: best ? () => { kcGo("cal"); calRestoreBest("calmsg"); } : () => kcGo("cal"), fix2: best ? "Calibrate" : null, run2: () => kcGo("cal")}); }
   else {
     const med = rg.slice().sort((a, b) => a - b)[rg.length >> 1] || 0;
     const shortK = med ? ks.filter(k => k.range && k.range < med * 0.6) : [];
@@ -6385,7 +6390,10 @@ function kbCheckShow() {
   if (li) { li.innerHTML = ""; if (keys.length && !iss.length) li.innerHTML = '<p class="label">Nothing to fix: keys type their own letters, calibration is measured, actuation is above the noise.</p>';
     iss.forEach(x => { const r = document.createElement("div"); r.className = "row"; r.style.cssText = "justify-content:space-between;gap:12px;margin:6px 0";
       const t = document.createElement("span"); t.className = "label"; t.textContent = x.text;
-      const b = document.createElement("button"); b.className = "ghost small"; b.textContent = x.fix; b.onclick = x.run; r.append(t, b); li.append(r); }); }
+      const b = document.createElement("button"); b.className = "ghost small"; b.textContent = x.fix; b.onclick = x.run;
+      const bs = document.createElement("span"); bs.style.cssText = "display:flex;gap:6px;flex:none"; bs.append(b);
+      if (x.fix2) { const b2 = document.createElement("button"); b2.className = "ghost small"; b2.textContent = x.fix2; b2.onclick = x.run2; bs.append(b2); }
+      r.append(t, bs); li.append(r); }); }
   if (cm && !asgQuiet) { cm.textContent = ""; if (iss.length) {
     msg("asgmsg", iss.length === 1 ? iss[0].text + " " : `Keyboard check: ${iss.length} things to fix. `, "warn");
     const b = document.createElement("button"); b.className = "ghost small"; b.style.marginLeft = "8px";
@@ -6759,7 +6767,42 @@ function captureCal() {
   for (const k of keys) if (k.idx && k.range && k.map >= 0) c[k.idx] = [k.top, k.bottom + (CAL_TRIM[k.idx] || 0)];
   return c;
 }
-function storeCal(c) { try { if (Object.keys(c).length) localStorage.setItem("mg75-cal", JSON.stringify({saved: new Date().toISOString(), cal: c})); } catch (e) {} }
+// A calibration is "measured" unless most keys share one range: IROK's firmware resets every key to the same placeholder.
+// Backups only ever take measured ones (1.1.86): before, a firmware update taken while the calibration was the
+// placeholder overwrote the good backup with it. The last 5 measured backups are kept.
+function calIsMeasured(cal) {
+  const r = Object.values(cal || {}).map(v => v[1] - v[0]).filter(x => x >= 300);
+  if (r.length < 20) return false;
+  const n = {}; r.forEach(x => n[x] = (n[x] || 0) + 1);
+  return Math.max(...Object.values(n)) < r.length * 0.8;
+}
+function storeCal(c) {
+  try {
+    if (!Object.keys(c).length || !calIsMeasured(c)) return false;
+    const rec = {saved: new Date().toISOString(), cal: c};
+    localStorage.setItem("mg75-cal", JSON.stringify(rec));
+    let h = []; try { h = JSON.parse(localStorage.getItem("mg75-cal-hist") || "[]"); } catch (e) {}
+    h = [rec, ...h.filter(x => x && x.saved !== rec.saved)].slice(0, 5);
+    localStorage.setItem("mg75-cal-hist", JSON.stringify(h)); return true;
+  } catch (e) { return false; }
+}
+// the newest measured calibration this browser still has: the backup, its history, saved setups, the update snapshot
+function calBest() {
+  const c = [], add = (x, from) => { if (x && x.cal && x.saved && calIsMeasured(x.cal)) c.push({saved: x.saved, cal: x.cal, from}); };
+  const J = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+  add(J("mg75-cal"), "backup"); (J("mg75-cal-hist") || []).forEach(x => add(x, "backup"));
+  (J("mg75-setups") || []).forEach(x => add(x, "setup " + (x.name || "")));
+  add(J(KEEP_KEY), "before a firmware update");
+  return c.sort((a, b) => new Date(b.saved) - new Date(a.saved))[0] || null;
+}
+async function calRestoreBest(where) {
+  const b = calBest(), out = where || "calmsg";
+  if (!b) return msg(out, "No measured calibration saved in this browser: calibrate once (it takes a minute).", "warn");
+  try { await restoreCal(b.cal, t => msg(out, t, "warn")); const left = keys.filter(k => k.idx && !k.range).length;
+    msg(out, `Restored the calibration measured ${new Date(b.saved).toLocaleString()}.` + (left ? ` ${left} keys had none saved: calibrate them.` : "") + " Each key keeps where it rests today; its saved travel is laid on top.", left ? "warn" : "good");
+    try { kbCheckShow(); } catch (e) {} }
+  catch (e) { msg(out, "Restore stopped: " + e.message, "bad"); }
+}
 async function restoreCal(cal, say) {
   const byIdx = Object.fromEntries(keys.filter(k => k.idx && k.map >= 0).map(k => [k.idx, k]));
   const list = Object.entries(cal).map(([i, v]) => [byIdx[+i], v]).filter(([k, v]) => k && v[1] > v[0]);
