@@ -1,19 +1,19 @@
 {
- "core": "1.1.77",
- "page": 114,
- "notes": "Intent 1.1.77 (fix): settings saved before a firmware update are no longer written back by themselves every time the keyboard connects. In 1.1.74-1.1.76, when that didn't finish it started over on the next connect, and a keyboard could drop out, stop typing and repeat. Now it is put back once, right after an update done in Intent; otherwise the app offers a button. Calibration is only restored when an update really wiped it, the keyboard is always taken out of calibration mode, and the Xbox controller setting is never touched by it.",
+ "core": "1.1.78",
+ "page": 115,
+ "notes": "Intent 1.1.78: calibration is never loaded by itself any more. Putting settings back after a firmware update restores your profiles and switch profiles only; calibration is left exactly as the keyboard has it, and goes back only when you press Restore on the Calibration page.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "c5f8db39cad054fe315712bc198fa6de0d9d7fa1f5e004a22ec56397e376bb33",
+  "index.html": "49528e0874bdf708f19987c260fbcadeac45aed909c17ae8e15fc6b0a2ec7630",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "7265fd0cb35154be401a2d7a3da842ff4aa29a2ef6f4bd15a09943b0601d0743"
+  "version.json": "f8d09ffafbb225326b210a0db13d1bc57c7cc5829cc91a5f999dd66b96ea2de6"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1117403,
+  "index.html": 1117378,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32

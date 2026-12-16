@@ -6850,9 +6850,9 @@ async function keepRestore(say) {
   const done = {profiles: 0, cal: false, sw: false, kept: false};
   try {
     const p0 = k.profile || 0;
-    if (keepSame(k.slots[profile]) && !keepCalGone(k.cal || {})) { done.kept = true; }
+    if (keepSame(k.slots[profile])) { done.kept = true; }
     else {
-      if (k.cal && Object.keys(k.cal).length && keepCalGone(k.cal)) { say("Putting your calibration back"); try { done.cal = await restoreCal(k.cal, say); } catch (e) {} }
+      // calibration is never loaded by itself: it is kept as a backup, and Restore on the Calibration page puts it back
       const order = [0, 1, 2, 3].filter(p => k.slots[p] && p !== p0).concat([p0]);
       for (const p of order) {
         if (!k.multi && p !== p0) continue;
@@ -6881,7 +6881,7 @@ function keepSay(d) {
   if (!d) return "";
   if (d.kept) return "Your settings were still on the keyboard.";
   if (!d.profiles) return "Your settings couldn't be put back. Load \"Before the last firmware update\" on My setups when you're ready.";
-  return `Your settings are back (${d.profiles > 1 ? "all " + d.profiles + " profiles" : "your profile"}${d.cal ? ", calibration" : ""}${d.sw ? ", switch profiles" : ""}).`;
+  return `Your settings are back (${d.profiles > 1 ? "all " + d.profiles + " profiles" : "your profile"}${d.sw ? ", switch profiles" : ""}). Calibration was left as it is: if keys feel off, use Restore on the Calibration page.`;
 }
 // a snapshot still waiting (an update that stopped halfway, or IROK's firmware for a while): OFFERED on connect, never
 // written by itself. (1.1.74-1.1.76 put it back by itself on every connect; when that didn't finish, it started over on
