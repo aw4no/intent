@@ -1,19 +1,19 @@
 {
-  "core": "1.1.83",
-  "page": 120,
-  "notes": "Intent 1.1.83 + firmware build 54: Intent now really holds slow presses. A slow press waits until 0.5 mm past each key's own actuation (a deep point above the actuation held nothing), and a press slower than 50 ms is never mistaken for a fast one. Flash build 54 from App & Updates.",
+  "core": "1.1.84",
+  "page": 121,
+  "notes": "Intent 1.1.84: a keyboard check runs every time you connect (and on Key Health): keys that don't type their own letter, a calibration that was never measured (IROK's firmware resets it), keys pressed far past their calibration, and actuation so shallow it can press by itself. Each comes with a one-click fix. No firmware change.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "979e127ccf52f857f178cd0d3b4e8a4dfc61a08556dcaeedc96c8cc1420654e9",
+    "index.html": "af24dd1b6b2e402346e39a15f4ca01c2da6e59e34af2f4a512c56b2658c17ea9",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "5166c460a080ea257da7eeff4fe79a8d44572c314a506c6291d23c0a71cf47a2"
+    "version.json": "ec343b1a22a6594f47f08dc1e867f772398e728d3af2b292916b86cdc15d5683"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1123206,
+    "index.html": 1127456,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31

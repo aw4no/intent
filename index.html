@@ -1328,6 +1328,10 @@ body.ae64 #advtype option[value=turbo]{display:none}
 <!-- Shortcut -->
 <!-- Key health -->
 <section class="tab hide" data-tab="health">
+  <div class="panel wide" data-only="mg75">
+    <div class="row"><div><h3>Keyboard check</h3><p class="lede" style="margin:0">Settings that quietly break typing or make every depth feature measure wrong. Checked each time you connect.</p></div><span class="chip" id="kcchip">—</span></div>
+    <div id="kclist" style="margin-top:10px"></div>
+  </div>
   <div class="panel wide">
     <div class="row"><div><h3>Key health</h3><p class="lede" style="margin:0">The board shows how much each key is used (brighter = more presses). The keyboard counts every press; this page adds them up over time, so open it now and then.</p></div><span class="chip" id="hchip">—</span></div>
     <div class="perf" style="margin-top:12px">
@@ -3862,7 +3866,7 @@ async function loadCal() {
     k.range = k.bottom > k.top && k.bottom < 4096 && k.bottom - k.top >= 300 ? k.bottom - k.top : 0;
   }
   if (!calSess) calShowRem();
-  drawKb(); listSocd(); listAdv();
+  drawKb(); listSocd(); listAdv(); try { kbCheckShow(); } catch (e) {}
 }
 function keyName(k) {
   if (XON()) { const n = X().keyName(k); if (n) return n; }
@@ -4174,16 +4178,14 @@ function asgShow(quiet) {
   const list = odd.map(k => `${asgName(k)} sends ${asgSay(k.action)}`).join(", ");
   if (st) st.textContent = odd.length ? list + "." : "None: every letter, digit and typing key sends its own key.";
   if (fx) fx.classList.toggle("hide", !odd.length);
-  if (cm && !quiet) { cm.textContent = ""; if (odd.length) {
-    msg("asgmsg", `${odd.map(asgName).join(", ")} ${odd.length === 1 ? "is" : "are"} remapped (${list}), so ${odd.length === 1 ? "it types" : "they type"} the wrong thing or nothing. `, "warn");
-    const b = document.createElement("button"); b.className = "ghost small"; b.textContent = "Fix"; b.style.marginLeft = "8px"; b.onclick = asgFix; cm.append(b); } }
+  void cm; if (!quiet) kbCheckShow();
 }
 let asgQuiet = false;
 async function asgFix() {
   const odd = asgOdd(); if (!odd.length) return asgShow();
   asgQuiet = true; try { await remap(odd, k => [k.idx, 0, 0, 0]); } finally { asgQuiet = false; }
-  const left = asgOdd(); asgShow(true);
-  msg("asgmsg", left.length ? `Still remapped: ${left.map(asgName).join(", ")}. Try Remap > Back to default.` : `${odd.map(asgName).join(", ")} type their own key again (this profile; check the other Fn + 1–4 profiles too).`, left.length ? "warn" : "good");
+  const left = asgOdd(); asgShow(true); kbCheckShow();
+  if (!kbIssues().length || left.length) msg("asgmsg", left.length ? `Still remapped: ${left.map(asgName).join(", ")}. Try Remap > Back to default.` : `${odd.map(asgName).join(", ")} type their own key again (this profile; check the other Fn + 1–4 profiles too).`, left.length ? "warn" : "good");
 }
 $("asgfix").onclick = asgFix;
 async function remap(list, actOf) {           // base layer: written to layer 0 and 1 (the one in use)
@@ -6312,6 +6314,44 @@ function deepNote() {
   if ((kbBuild || 0) >= 54) e.textContent = above ? `Per key, a slow press waits until ${mm(lo)}${hi > lo ? "–" + mm(hi) : ""}: never less than 0.5 mm past that key's own actuation.` : "";
   else e.textContent = above ? `This is not deeper than the actuation of ${above} keys, so a slow press there types anyway. Firmware build 54 waits until 0.5 mm past each key's actuation.` : "";
 }
+// ---------- keyboard check (1.1.84): what quietly breaks typing or every depth feature, with a fix for each
+// - typing keys remapped away from their letter (IROK's original key map: A and S)
+// - calibration never measured: IROK's firmware resets it to one placeholder range for every key, so actuation,
+//   Rapid Trigger, Intent's deep point and the depth lighting all measure on the wrong scale
+// - keys pressed far past their calibrated bottom (seen live)
+// - actuation inside the sensor noise (phantom presses)
+const kcGo = (tab, pick) => { if (pick) { selected.clear(); pick.forEach(k => selected.add(k)); try { drawKb(); showSelected(); } catch (e) {} }
+  const b = document.querySelector(`#tabs button[data-tab="${tab}"]`); if (b) b.click(); };
+function kbIssues() {
+  if (XON() || !keys.length) return [];
+  const out = [], ks = keys.filter(k => k.idx && k.idx !== 255);
+  const odd = asgOdd();
+  if (odd.length) out.push({id: "asg", text: `${odd.map(asgName).join(", ")} ${odd.length === 1 ? "doesn't" : "don't"} type ${odd.length === 1 ? "its" : "their"} own key (${odd.map(k => asgName(k) + " sends " + asgSay(k.action)).join(", ")}).`, fix: "Fix", run: asgFix});
+  const rg = ks.map(k => k.range).filter(r => r > 0), cnt = {}; rg.forEach(r => cnt[r] = (cnt[r] || 0) + 1);
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  if (rg.length >= 20 && top && top[1] >= rg.length * 0.8)
+    out.push({id: "cal", text: `Calibration was never measured: ${top[1]} of ${rg.length} keys have the same placeholder range (${top[0]}). Actuation, Rapid Trigger, Intent and depth lighting all measure on the wrong scale until you calibrate.`, fix: "Calibrate", run: () => kcGo("cal")});
+  else {
+    const over = ks.filter(k => k.range && k.maxTr && k.maxTr > k.range * 1.25 + 60);
+    if (over.length) out.push({id: "over", text: `${over.map(k => `${keyName(k)} (${Math.round((k.maxTr / k.range - 1) * 100)}% deeper)`).join(", ")} ${over.length === 1 ? "goes" : "go"} well past ${over.length === 1 ? "its" : "their"} calibrated bottom: depth reads too deep there.`, fix: "Calibrate", run: () => kcGo("cal")});
+  }
+  const sh = ks.filter(k => k.act > 0 && k.act < 100);
+  if (sh.length) out.push({id: "act", text: `${sh.map(keyName).join(", ")} actuate${sh.length === 1 ? "s" : ""} at ${sh.map(k => (k.act / 1000).toFixed(2)).filter((v, i, a) => a.indexOf(v) === i).join(" / ")} mm, inside the sensor's noise: they can press by themselves. 0.10 mm or more is safe.`, fix: "Show them", run: () => kcGo("keys", sh)});
+  return out;
+}
+function kbCheckShow() {
+  const iss = kbIssues(), cm = $("asgmsg"), li = $("kclist"), ch = $("kcchip");
+  if (ch) { ch.textContent = !keys.length ? "—" : iss.length ? iss.length + (iss.length === 1 ? " thing" : " things") + " to fix" : "all good"; ch.style.color = iss.length ? "var(--warn)" : "var(--ok)"; }
+  if (li) { li.innerHTML = ""; if (keys.length && !iss.length) li.innerHTML = '<p class="label">Nothing to fix: keys type their own letters, calibration is measured, actuation is above the noise.</p>';
+    iss.forEach(x => { const r = document.createElement("div"); r.className = "row"; r.style.cssText = "justify-content:space-between;gap:12px;margin:6px 0";
+      const t = document.createElement("span"); t.className = "label"; t.textContent = x.text;
+      const b = document.createElement("button"); b.className = "ghost small"; b.textContent = x.fix; b.onclick = x.run; r.append(t, b); li.append(r); }); }
+  if (cm && !asgQuiet) { cm.textContent = ""; if (iss.length) {
+    msg("asgmsg", iss.length === 1 ? iss[0].text + " " : `Keyboard check: ${iss.length} things to fix. `, "warn");
+    const b = document.createElement("button"); b.className = "ghost small"; b.style.marginLeft = "8px";
+    if (iss.length === 1) { b.textContent = iss[0].fix; b.onclick = iss[0].run; } else { b.textContent = "See them"; b.onclick = () => kcGo("health"); }
+    cm.append(b); } }
+}
 // ---------- key doctor: the keyboard's own view of one key, and why presses were dropped
 const DR = {1: "Xbox controller-only mode: this key drives the pad", 2: "Fn + 1..4 switched the profile", 3: "Intent on lift: the PC still had it down",
   4: "SOCD: the partner key won", 5: "Intent: slow press, waits for the deep point", 6: "SOCD refused it", 7: "the keyboard still marked it down (stuck) and ignored the press", 8: "dead-key guard: the press was stuck, the keyboard sent it itself"};
@@ -6410,6 +6450,7 @@ async function liveAll() {
       const a = acc ? u16(acc, 2 * k.map) & 0xfff : 0, rest = u16(rf, 2 * k.map) & 0xfff;
       void a;                                // the engine reads the sensor directly (no spike hold)
       if (rest) top = rest;                  // where this key rests right now
+      if (dep && dep <= 4095 && top && dep - top > (k.maxTr || 0)) { const was = k.maxTr || 0; k.maxTr = dep - top; if (k.range && was <= k.range * 1.25 + 60 && k.maxTr > k.range * 1.25 + 60) setTimeout(() => { try { kbCheckShow(); } catch (e) {} }, 0); }
       const um = dep && k.range ? travelUm(dep - top, k.range, k) : 0;
       f = k.range ? Math.max(0, Math.min(1, um / cfg.travel)) : dep && top ? Math.max(0, Math.min(1, (dep - top) / 1100)) : 0;
     } else if (down && k.map >= OWN && (down[(k.map - OWN) >> 3] >> ((k.map - OWN) & 7)) & 1) {   // other chip: down/up, at its last sent depth
