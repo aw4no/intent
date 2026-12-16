@@ -3867,6 +3867,7 @@ async function loadCal() {
   }
   if (!calSess) calShowRem();
   drawKb(); listSocd(); listAdv(); try { kbCheckShow(); } catch (e) {}
+  if (!calSess && !kcBusy) setTimeout(() => kcScanProfiles().catch(() => {}), 1500);
 }
 function keyName(k) {
   if (XON()) { const n = X().keyName(k); if (n) return n; }
@@ -6322,16 +6323,55 @@ function deepNote() {
 // - actuation inside the sensor noise (phantom presses)
 const kcGo = (tab, pick) => { if (pick) { selected.clear(); pick.forEach(k => selected.add(k)); try { drawKb(); showSelected(); } catch (e) {} }
   const b = document.querySelector(`#tabs button[data-tab="${tab}"]`); if (b) b.click(); };
+// the other Fn + 1..4 profiles: their key maps read straight from flash (no switching), once per connection
+let kcOther = {}, kcOtherFor = null, kcBusy = false;
+async function kcScanProfiles() {
+  if (XON() || !(status & 32) || !keys.length || kcOtherFor === dev) return;
+  kcOtherFor = dev; kcOther = {};
+  const ks = keys.filter(k => k.idx >= 4 && k.idx <= 56);
+  for (let p = 0; p < 4; p++) {
+    if (p === profile) continue;
+    try {
+      const base = PROFILES + p * 0x2000, l0 = await readMem(base + LAYER0, 360), l1 = await readMem(base + 2 * LAYER0, 360);
+      if (l0.every(x => x === 255) && l1.every(x => x === 255)) continue;        // profile never set up: IROK's defaults
+      const odd = ks.filter(k => { const o = (k.r * 6 + k.c) * 4, a1 = l1.slice(o, o + 4), a = a1.every(x => x === 255) ? l0.slice(o, o + 4) : a1;
+        return !(a[0] === k.idx && !a[1] && !a[3]); });
+      if (odd.length) kcOther[p] = odd.map(k => k.idx);
+    } catch (e) {}
+  }
+  kbCheckShow();
+}
+async function kcFixProfiles() {
+  if (kcBusy) return; kcBusy = true;
+  const p0 = profile, todo = Object.keys(kcOther).map(Number);
+  try {
+    if (asgOdd().length) await remap(asgOdd(), k => [k.idx, 0, 0, 0]);
+    for (const p of todo) { msg("asgmsg", `Fixing profile ${p + 1}…`, "warn"); await keepSwitchTo(p); const odd = asgOdd(); if (odd.length) await remap(odd, k => [k.idx, 0, 0, 0]); }
+  } catch (e) {}
+  try { if (profile !== p0) await keepSwitchTo(p0); } catch (e) {}
+  kcBusy = false; kcOtherFor = null; await kcScanProfiles();
+  const left = Object.keys(kcOther).length + (asgOdd().length ? 1 : 0);
+  if (!left) msg("asgmsg", "Every letter, digit and typing key types its own key again, on all profiles.", "good"); else kbCheckShow();
+}
 function kbIssues() {
   if (XON() || !keys.length) return [];
   const out = [], ks = keys.filter(k => k.idx && k.idx !== 255);
-  const odd = asgOdd();
-  if (odd.length) out.push({id: "asg", text: `${odd.map(asgName).join(", ")} ${odd.length === 1 ? "doesn't" : "don't"} type ${odd.length === 1 ? "its" : "their"} own key (${odd.map(k => asgName(k) + " sends " + asgSay(k.action)).join(", ")}).`, fix: "Fix", run: asgFix});
+  const odd = asgOdd(), op = Object.keys(kcOther).map(Number);
+  if (odd.length || op.length) {
+    const here = odd.length ? `${odd.map(asgName).join(", ")} ${odd.length === 1 ? "doesn't" : "don't"} type ${odd.length === 1 ? "its" : "their"} own key (${odd.map(k => asgName(k) + " sends " + asgSay(k.action)).join(", ")}).` : "";
+    const there = op.length ? ` On ${op.map(p => "Fn + " + (p + 1)).join(", ")}: ${[...new Set(op.flatMap(p => kcOther[p]))].map(i => HID[i] || i).join(", ")} too.` : "";
+    out.push({id: "asg", text: (here || "Some keys don't type their own key on other profiles.") + there, fix: op.length ? "Fix all profiles" : "Fix", run: op.length ? kcFixProfiles : asgFix});
+  }
+  if (appUpd && appUpd.firmware && kbBuild && appUpd.firmware.build > kbBuild)
+    out.push({id: "fw", text: `Firmware build ${appUpd.firmware.build} is out (the keyboard has ${kbBuild}).`, fix: "Update", run: () => kcGo("app")});
   const rg = ks.map(k => k.range).filter(r => r > 0), cnt = {}; rg.forEach(r => cnt[r] = (cnt[r] || 0) + 1);
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   if (rg.length >= 20 && top && top[1] >= rg.length * 0.8)
     out.push({id: "cal", text: `Calibration was never measured: ${top[1]} of ${rg.length} keys have the same placeholder range (${top[0]}). Actuation, Rapid Trigger, Intent and depth lighting all measure on the wrong scale until you calibrate.`, fix: "Calibrate", run: () => kcGo("cal")});
   else {
+    const med = rg.slice().sort((a, b) => a - b)[rg.length >> 1] || 0;
+    const shortK = med ? ks.filter(k => k.range && k.range < med * 0.6) : [];
+    if (shortK.length && shortK.length <= 12) out.push({id: "short", text: `${shortK.map(keyName).join(", ")} ${shortK.length === 1 ? "has" : "have"} a much shorter calibration than the other keys (${shortK.map(k => Math.round(k.range / med * 100) + "%").join(", ")} of usual): probably not pressed all the way while calibrating. Calibrate ${shortK.length === 1 ? "it" : "them"} again.`, fix: "Calibrate", run: () => kcGo("cal", shortK)});
     const over = ks.filter(k => k.range && k.maxTr && k.maxTr > k.range * 1.25 + 60);
     if (over.length) out.push({id: "over", text: `${over.map(k => `${keyName(k)} (${Math.round((k.maxTr / k.range - 1) * 100)}% deeper)`).join(", ")} ${over.length === 1 ? "goes" : "go"} well past ${over.length === 1 ? "its" : "their"} calibrated bottom: depth reads too deep there.`, fix: "Calibrate", run: () => kcGo("cal")});
   }
@@ -9647,6 +9687,7 @@ function ufxDrawInside(g, W, H, t, now, fin) {
 
 const UP_REPO = "https://github.com/aw4no/intent";
 function upRender() {
+  try { if (keys.length) kbCheckShow(); } catch (e) {}
   const el = $("upbody"); if (!el) return;
   const u = appUpd, fw = u && u.firmware, fwNew = !!(fw && kbBuild !== null && dev && fw.build > (kbBuild || 0)), appNew = !!(u && u.appNew);
   const nav = document.querySelector('[data-tab="app"]'), need = fwNew || appNew || !!(u && u.restart);

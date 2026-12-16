@@ -1,19 +1,19 @@
 {
-  "core": "1.1.84",
-  "page": 121,
-  "notes": "Intent 1.1.84: a keyboard check runs every time you connect (and on Key Health): keys that don't type their own letter, a calibration that was never measured (IROK's firmware resets it), keys pressed far past their calibration, and actuation so shallow it can press by itself. Each comes with a one-click fix. No firmware change.",
+  "core": "1.1.85",
+  "page": 122,
+  "notes": "Intent 1.1.85: the keyboard check now looks at all four Fn + 1-4 profiles and fixes remapped keys on every one in one click, tells you when newer firmware is out, and spots keys that were not pressed all the way while calibrating. No firmware change.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "af24dd1b6b2e402346e39a15f4ca01c2da6e59e34af2f4a512c56b2658c17ea9",
+    "index.html": "a1169c121bb1ee78dad5940640e451914c52cb111907b215f54fe47621fecd94",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "ec343b1a22a6594f47f08dc1e867f772398e728d3af2b292916b86cdc15d5683"
+    "version.json": "9dd3c6528154f0c5e79df8dd1d5506a2c9ef6f1518e336095aa366317f98bd6e"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1127456,
+    "index.html": 1130561,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31
