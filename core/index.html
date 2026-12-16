@@ -673,6 +673,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
           <input type="range" id="speed" min="5" max="300" step="1"></div>
         <div class="slider"><div class="row"><span>Slow presses fire at</span><b id="deepv"></b></div>
           <input type="range" id="deep" min="300" max="3000" step="50"></div>
+        <p class="label" id="deepnote" data-only="mg75"></p>
         <div class="slider" data-only="mg75"><div class="row"><span>Top zone (timing starts here)</span><b id="armv"></b></div>
           <input type="range" id="arm" min="40" max="300" step="10"></div>
         <button class="small" id="wizstart" style="margin-top:12px">Tune to my presses</button>
@@ -3930,7 +3931,7 @@ function showCfg() {
 }
 function labels() {
   const mm = v => (v / 1000).toFixed(2) + " mm";
-  $("speedv").textContent = $("speed").value + " mm/s"; $("deepv").textContent = mm(+$("deep").value);
+  $("speedv").textContent = $("speed").value + " mm/s"; $("deepv").textContent = mm(+$("deep").value); deepNote();
   $("armv").textContent = mm(+$("arm").value); $("travelv").textContent = mm(+$("travel").value);
   $("span0v").textContent = $("span0").value; $("brightv").textContent = Math.round($("bright").value / 2.55) + "%";
   $("actv").textContent = (+$("act").value / 1000).toFixed(2) + " mm";
@@ -6301,6 +6302,16 @@ $("calrestore").onclick = async () => {
   catch (e) { msg("calmsg", "Restore stopped: " + e.message, "bad"); }
 };
 
+// build 54: a slow press waits until max(deep point, the key's own actuation + 0.5 mm): a deep point above the
+// actuation held nothing. Say what that means for the keys as they are set now.
+function deepNote() {
+  const e = $("deepnote"); if (!e || XON()) return;
+  const d = +$("deep").value, acts = keys.filter(k => k.idx && k.act).map(k => k.act);
+  if (!acts.length) { e.textContent = ""; return; }
+  const eff = acts.map(a => Math.min(3060, Math.max(d, a + 500))), lo = Math.min(...eff), hi = Math.max(...eff), above = acts.filter(a => a + 500 > d).length;
+  if ((kbBuild || 0) >= 54) e.textContent = above ? `Per key, a slow press waits until ${mm(lo)}${hi > lo ? "–" + mm(hi) : ""}: never less than 0.5 mm past that key's own actuation.` : "";
+  else e.textContent = above ? `This is not deeper than the actuation of ${above} keys, so a slow press there types anyway. Firmware build 54 waits until 0.5 mm past each key's actuation.` : "";
+}
 // ---------- key doctor: the keyboard's own view of one key, and why presses were dropped
 const DR = {1: "Xbox controller-only mode: this key drives the pad", 2: "Fn + 1..4 switched the profile", 3: "Intent on lift: the PC still had it down",
   4: "SOCD: the partner key won", 5: "Intent: slow press, waits for the deep point", 6: "SOCD refused it", 7: "the keyboard still marked it down (stuck) and ignored the press", 8: "dead-key guard: the press was stuck, the keyboard sent it itself"};
