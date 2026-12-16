@@ -6634,15 +6634,17 @@ async function restoreCal(cal, say) {
     await sleep(100);
     const r = await intReq(8, [255]); ok = r[5] === 0;
   }
-  if (!ok) { await stockSend([0x44, 0]); throw new Error("the keyboard didn't enter calibration"); }
-  for (let i = 0; i < list.length; i += 11) {
-    const pk = [];
-    list.slice(i, i + 11).forEach(([k, [top, bot]]) => pk.push(k.map, top & 255, top >> 8, bot & 255, bot >> 8));
-    while (pk.length < 55) pk.push(255, 0, 0, 0, 0);
-    const r = await intReq(8, pk); if (r[5] !== 0) throw new Error("calibration restore was refused");
-  }
-  await sleep(150);
-  await stockSend([0x44, 0]);                                  // the keyboard writes it to every profile
+  if (!ok) { await stockSend([0x44, 0]).catch(() => {}); throw new Error("the keyboard didn't enter calibration"); }
+  // while calibrating the keyboard doesn't type: it is taken out of it whatever goes wrong below
+  try {
+    for (let i = 0; i < list.length; i += 11) {
+      const pk = [];
+      list.slice(i, i + 11).forEach(([k, [top, bot]]) => pk.push(k.map, top & 255, top >> 8, bot & 255, bot >> 8));
+      while (pk.length < 55) pk.push(255, 0, 0, 0, 0);
+      const r = await intReq(8, pk); if (r[5] !== 0) throw new Error("calibration restore was refused");
+    }
+    await sleep(150);
+  } finally { await stockSend([0x44, 0]).catch(() => {}); }   // the keyboard writes it to every profile
   await sleep(1500);
   await loadCal();
   return true;
@@ -6834,15 +6836,17 @@ function keepSame(slot) {
 function keepCalGone(cal) {                       // did the update reset the calibration? (keys with no range, or a different one)
   let n = 0, off = 0;
   for (const k of keys) { if (!k.idx || k.map < 0) continue; const c = cal[k.idx]; if (!c) continue; n++;
-    if (!k.range) { off++; continue; }
-    const was = c[1] - c[0], now = k.bottom - k.top; if (was > 0 && Math.abs(now - was) / was > 0.12) off++; }
-  return n > 0 && off >= Math.max(3, n * 0.1);
+    if (!k.range) off++; }
+  return n > 0 && off >= n * 0.5;                    // half the keys or more: an update really wiped it
 }
 let keepBusy = false;
 async function keepRestore(say) {
   const k = keepGet();
   if (!k || !k.pending || keepBusy || XON() || !dev || !dev.opened || !keys.length) return null;
   keepBusy = true; say = say || (() => {});
+  // one attempt: marked done before anything is written, so a keyboard that drops out halfway is never sent the same
+  // writes again on every reconnect (that loop could leave it restarting, or stuck calibrating and not typing)
+  k.pending = false; k.tried = new Date().toISOString(); keepPut(k);
   const done = {profiles: 0, cal: false, sw: false, kept: false};
   try {
     const p0 = k.profile || 0;
@@ -6855,7 +6859,7 @@ async function keepRestore(say) {
         if (!(status & 32) && p !== profile) continue;            // a build without onboard profiles: only the one it has
         say(`Putting your settings back: profile ${p + 1}`);
         if (p !== profile) await keepSwitchTo(p);
-        if (await applySetup(Object.assign({}, k.slots[p], {name: `Fn + ${p + 1}`}))) done.profiles++;
+        if (await applySetup(Object.assign({}, k.slots[p], {name: `Fn + ${p + 1}`, xbox: null}))) done.profiles++;   // the controller is left as it is
       }
       if (profile !== p0 && (status & 32)) await keepSwitchTo(p0);
       if (k.sw && (status & 64) && (kbBuild || 0) >= 44) {
@@ -6868,7 +6872,7 @@ async function keepRestore(say) {
         } catch (e) {}
       }
     }
-    if (done.kept || done.profiles) { k.pending = false; k.restored = new Date().toISOString(); k.result = done; keepPut(k); }
+    k.restored = new Date().toISOString(); k.result = done; keepPut(k);
   } catch (e) {}
   keepBusy = false;
   return done;
@@ -6876,17 +6880,24 @@ async function keepRestore(say) {
 function keepSay(d) {
   if (!d) return "";
   if (d.kept) return "Your settings were still on the keyboard.";
-  if (!d.profiles) return "Your settings couldn't be put back yet: they are kept, and go back the next time the keyboard connects. You can also load \"Before the last firmware update\" on My setups.";
+  if (!d.profiles) return "Your settings couldn't be put back. Load \"Before the last firmware update\" on My setups when you're ready.";
   return `Your settings are back (${d.profiles > 1 ? "all " + d.profiles + " profiles" : "your profile"}${d.cal ? ", calibration" : ""}${d.sw ? ", switch profiles" : ""}).`;
 }
-// a snapshot still waiting (an update that stopped halfway, or IROK's firmware for a while): put it back on connect
+// a snapshot still waiting (an update that stopped halfway, or IROK's firmware for a while): OFFERED on connect, never
+// written by itself. (1.1.74-1.1.76 put it back by itself on every connect; when that didn't finish, it started over on
+// the next connect, and a keyboard could end up dropping out, not typing, and doing it again.)
 let keepHold = false;                            // a firmware update is running: it puts the settings back itself
 async function keepAfterConnect() {
   if (fwUpdating || keepHold || XON()) return;
   const k = keepGet(); if (!k || !k.pending) return;
-  if (Date.now() - new Date(k.saved).getTime() > 30 * 864e5) return;       // a month on, it's no longer what you'd expect back
-  const d = await keepRestore(t => msg("cmsg", t + "…", "warn"));
-  if (d && (d.kept || d.profiles)) msg("cmsg", d.kept ? "Connected. " + keepSay(d) : "Connected. " + keepSay(d), "good");
+  if (Date.now() - new Date(k.saved).getTime() > 30 * 864e5) return;
+  const e = $("cmsg"); if (!e) return;
+  msg("cmsg", `Settings saved before a firmware update (${new Date(k.saved).toLocaleDateString()}) haven't been put back. `, "warn");
+  const b = document.createElement("button"); b.className = "ghost small"; b.textContent = "Put them back"; b.style.marginLeft = "8px";
+  const x = document.createElement("button"); x.className = "ghost small"; x.textContent = "Not now"; x.style.marginLeft = "4px";
+  b.onclick = async () => { b.disabled = x.disabled = true; const d = await keepRestore(t => msg("cmsg", t + "…", "warn")); msg("cmsg", keepSay(d) || "Nothing to put back.", d && (d.kept || d.profiles) ? "good" : "warn"); };
+  x.onclick = () => { k.pending = false; keepPut(k); msg("cmsg", "OK. They stay on My setups as \"Before the last firmware update\".", "good"); };
+  e.append(b, x);
 }
 
 // ================= Lighting Studio =================

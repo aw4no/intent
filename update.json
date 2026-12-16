@@ -1,19 +1,19 @@
 {
- "core": "1.1.76",
- "page": 113,
- "notes": "Intent 1.1.76: Music mode is calm and easy to read. Each part of the band has one fixed zone that swells and fades smoothly: drums on the F-row (white), the melody in the middle rows (its notes' colours), the bass on the row above the space bar (violet) and the kick on the bottom row (red). While music plays each zone keeps a faint glow of its own colour, so you can tell them apart at a glance; in silence everything goes dark. A new Smoothness setting goes from quick and punchy to slow ambient swells (default: calm).",
+ "core": "1.1.77",
+ "page": 114,
+ "notes": "Intent 1.1.77 (fix): settings saved before a firmware update are no longer written back by themselves every time the keyboard connects. In 1.1.74-1.1.76, when that didn't finish it started over on the next connect, and a keyboard could drop out, stop typing and repeat. Now it is put back once, right after an update done in Intent; otherwise the app offers a button. Calibration is only restored when an update really wiped it, the keyboard is always taken out of calibration mode, and the Xbox controller setting is never touched by it.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "978e373ae44a6ff00c5a05bd36cfb1abd7270426aa784d7fe31efbe44b4523cb",
+  "index.html": "c5f8db39cad054fe315712bc198fa6de0d9d7fa1f5e004a22ec56397e376bb33",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "d4689f3b8ce79474612f303a3e00b29c7c4ce6eab3c0791746bfcdd4b9401e58"
+  "version.json": "7265fd0cb35154be401a2d7a3da842ff4aa29a2ef6f4bd15a09943b0601d0743"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1116301,
+  "index.html": 1117403,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
