@@ -6399,15 +6399,25 @@ async function liveKey() {
   traceBuf.push(um); if (traceBuf.length > 300) traceBuf.shift(); drawTrace(T, k.act);
 }
 $("diag").onclick = async () => {
-  const out = {when: new Date().toISOString(), status, cfg, link, keys: keys.filter(k => k.idx).map(k => ({name: keyName(k), r: k.r, c: k.c, map: k.map, top: k.top, range: k.range})), samples: []};
+  const out = {when: new Date().toISOString(), status, cfg, link, keys: keys.filter(k => k.idx).map(k => ({name: keyName(k), r: k.r, c: k.c, map: k.map, top: k.top, range: k.range, type: k.type, act: k.act, rt: k.rt ? [k.rtp, k.rtr] : 0})), samples: []};
+  // where a press stops after Intent (1.1.81): build, SOCD pairs and their live state, the stock pressed bits, hold flags, the drop log
+  out.build = kbBuild; out.app = (typeof window !== "undefined" && window.intentVersion) || null; out.pairs = pairs; out.xbox = xb ? {mode: xb.mode, mapped: xb.map ? xb.map.map((v, i) => v ? i : -1).filter(i => i >= 0) : []} : null;
+  const tryRead = async (a, n) => { try { return Array.from(await readMem(a, n)); } catch (e) { return null; } };
   msg("dmsg", "Recording 3 seconds… keep holding.", "warn");
   try {
     out.noise = (await readMem(INT_RAM + 343, 1))[0];
+    out.holdFlags = await tryRead(0x200076FE, 45); out.holdFlags2 = await tryRead(0x200076FE + 45, 45);
+    out.fnDown = status & ST_FILTER ? await tryRead(FILT + 341, 1) : null;
+    out.drops = status & 32 ? await tryRead(0x2001B300 + 1526, 9) : null;
+    out.guard = (kbBuild || 0) >= 53 ? await tryRead(0x2001B2F0, 16) : null;
+    out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
     const t0 = performance.now();
     while (performance.now() - t0 < 3000) {
       const smp = {t: Math.round(performance.now() - t0), depth: Array.from(await readMem(DEPTH, 180)), rf: Array.from(await readMem(INT_RAM + 172, 162))};
       if (status & ST_FILTER) smp.acc = Array.from(await readMem(FILT, 162));
+      smp.pressed = await tryRead(PRESSED_BITS, 15);
+      smp.pair = await tryRead(INT_RAM + 63, 1); smp.pair2 = await tryRead(INT_RAM + 169, 3);
       out.samples.push(smp);
     }
     if (status & ST_FILTER) out.filterAfter = Array.from(await readMem(FILT + 162, 10));
