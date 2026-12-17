@@ -1,19 +1,19 @@
 {
- "core": "1.1.92",
- "page": 129,
- "notes": "Intent 1.1.92: Ultraclick works like Finalmouse. Switch it on and every key actuates at 0.10 mm: a press on purpose fires at 0.10 mm, slow pressure (a resting finger) falls back to the click point (default 1.20 mm, adjustable). Switch it off and every key gets its own actuation back. Needs firmware build 58 (no new firmware).",
+ "core": "1.1.93",
+ "page": 130,
+ "notes": "Intent 1.1.93: screen lighting runs on your graphics card. Each screen frame stays on the GPU and only the few pixels the lighting needs are read back (no full screen copy in RAM). Health bars, numbers and Genshin icons read the same; colours are more accurate. Ultraclick from 1.1.92 unchanged.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "5619a81c56a362168a1995b1367f7adff0cd2bf9adc5956063f5d1288843be51",
+  "index.html": "5c928f46e77ea5b2db616da8fd086ed8adf5dbae61ec2cd7ac876fd02d951a37",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "93a4d109c7d55262c58c731a8d28c7fd22b950ba0bbb0b30a265641953363d17"
+  "version.json": "6ef724062a24ff68023c6ce07b144e40c4f04774b4a413085ed6d1c6c5398bf2"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1141819,
+  "index.html": 1147807,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
