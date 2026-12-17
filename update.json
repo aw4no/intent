@@ -1,150 +1,150 @@
 {
-  "core": "1.1.91",
-  "page": 128,
-  "notes": "Intent 1.1.91 + firmware build 58: Intent is back as it was (tuning included), and Ultraclick is now its second action: a press Intent sees is on purpose fires at the Ultraclick point (0.10 mm and up) before your actuation, which stays yours. Your own actuations are put back automatically. Flash build 58 from App & Updates.",
-  "files": {
-    "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
-    "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "104b0fdd07953d4b371ac93abc008c1dcd928d7231c226d98a83cf5df1c31f5d",
-    "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
-    "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "d11de38cba0e8818a90d515871f601f57f00ba75c613d61ea9a90c63d19196fb"
+ "core": "1.1.92",
+ "page": 129,
+ "notes": "Intent 1.1.92: Ultraclick works like Finalmouse. Switch it on and every key actuates at 0.10 mm: a press on purpose fires at 0.10 mm, slow pressure (a resting finger) falls back to the click point (default 1.20 mm, adjustable). Switch it off and every key gets its own actuation back. Needs firmware build 58 (no new firmware).",
+ "files": {
+  "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
+  "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
+  "index.html": "5619a81c56a362168a1995b1367f7adff0cd2bf9adc5956063f5d1288843be51",
+  "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
+  "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
+  "version.json": "93a4d109c7d55262c58c731a8d28c7fd22b950ba0bbb0b30a265641953363d17"
+ },
+ "sizes": {
+  "core.js": 36880,
+  "preload.js": 838,
+  "index.html": 1141819,
+  "icon.png": 16493,
+  "tray.png": 1599,
+  "version.json": 31
+ },
+ "firmware": {
+  "build": 58,
+  "file": "firmware/Intent-firmware-updater.exe",
+  "sha256": "35a5150d89514219124ddf917aba1d86377660969b2c6f8c5945bf1e9a0427b4",
+  "size": 5323264,
+  "notes": "Build 58: Ultraclick as part of Intent. Presses on purpose fire at the Ultraclick point; your actuation, slow presses and special keys are left as they are."
+ },
+ "firmwares": [
+  {
+   "id": "intent-58",
+   "name": "Intent build 58 (newest)",
+   "kind": "intent",
+   "build": 58,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "35a5150d89514219124ddf917aba1d86377660969b2c6f8c5945bf1e9a0427b4",
+   "size": 5323264,
+   "notes": "Build 58: Ultraclick as part of Intent. Presses on purpose fire at the Ultraclick point; your actuation, slow presses and special keys are left as they are."
   },
-  "sizes": {
-    "core.js": 36880,
-    "preload.js": 838,
-    "index.html": 1138608,
-    "icon.png": 16493,
-    "tray.png": 1599,
-    "version.json": 31
+  {
+   "id": "intent-57",
+   "name": "Intent build 57",
+   "kind": "intent",
+   "build": 57,
+   "file": "firmware/Intent-build57-updater.exe",
+   "sha256": "f84ae2ff3417c1825ee9c53a91d30685f37e4b1718aedc3b0a72bc0e082de74b",
+   "size": 5323264,
+   "notes": "Build 57: Ultraclick-ready. At 0.10 mm actuation only a clearly fast press fires at once; a borderline one is re-judged as it travels, so slow presses are never misread as fast."
   },
-  "firmware": {
-    "build": 58,
-    "file": "firmware/Intent-firmware-updater.exe",
-    "sha256": "35a5150d89514219124ddf917aba1d86377660969b2c6f8c5945bf1e9a0427b4",
-    "size": 5323264,
-    "notes": "Build 58: Ultraclick as part of Intent. Presses on purpose fire at the Ultraclick point; your actuation, slow presses and special keys are left as they are."
+  {
+   "id": "intent-56",
+   "name": "Intent build 56",
+   "kind": "intent",
+   "build": 56,
+   "file": "firmware/Intent-build56-updater.exe",
+   "sha256": "3c2a9bf02394a2a6e3fb83d39f3bdfc911e169f6e0f064508d20ca66bc88ba3f",
+   "size": 5323264,
+   "notes": "Build 56: slow presses fire at your actuation unless you set the slow-press depth deeper; keeps the build 55 ghost-press fix."
   },
-  "firmwares": [
-    {
-      "id": "intent-58",
-      "name": "Intent build 58 (newest)",
-      "kind": "intent",
-      "build": 58,
-      "file": "firmware/Intent-firmware-updater.exe",
-      "sha256": "35a5150d89514219124ddf917aba1d86377660969b2c6f8c5945bf1e9a0427b4",
-      "size": 5323264,
-      "notes": "Build 58: Ultraclick as part of Intent. Presses on purpose fire at the Ultraclick point; your actuation, slow presses and special keys are left as they are."
-    },
-    {
-      "id": "intent-57",
-      "name": "Intent build 57",
-      "kind": "intent",
-      "build": 57,
-      "file": "firmware/Intent-build57-updater.exe",
-      "sha256": "f84ae2ff3417c1825ee9c53a91d30685f37e4b1718aedc3b0a72bc0e082de74b",
-      "size": 5323264,
-      "notes": "Build 57: Ultraclick-ready. At 0.10 mm actuation only a clearly fast press fires at once; a borderline one is re-judged as it travels, so slow presses are never misread as fast."
-    },
-    {
-      "id": "intent-56",
-      "name": "Intent build 56",
-      "kind": "intent",
-      "build": 56,
-      "file": "firmware/Intent-build56-updater.exe",
-      "sha256": "3c2a9bf02394a2a6e3fb83d39f3bdfc911e169f6e0f064508d20ca66bc88ba3f",
-      "size": 5323264,
-      "notes": "Build 56: slow presses fire at your actuation unless you set the slow-press depth deeper; keeps the build 55 ghost-press fix."
-    },
-    {
-      "id": "intent-55",
-      "name": "Intent build 55",
-      "kind": "intent",
-      "build": 55,
-      "file": "firmware/Intent-build55-updater.exe",
-      "sha256": "03fcd2b7600bcfc4114401c4ed783a287da9e46fde848a8a7ed0d3430108203a",
-      "size": 5323264,
-      "notes": "Build 55: no more ghost presses after a Rapid Trigger release; actuation under 0.10 mm acts as 0.10 mm."
-    },
-    {
-      "id": "intent-54",
-      "name": "Intent build 54",
-      "kind": "intent",
-      "build": 54,
-      "file": "firmware/Intent-build54-updater.exe",
-      "sha256": "885787069d7d29ca6f3974804875deecfe3b7ef5f02670b9892ff37011924f1a",
-      "size": 5323264,
-      "notes": "Build 54: slow presses are held until 0.5 mm past each key's actuation; long slow presses are no longer read as fast."
-    },
-    {
-      "id": "intent-53",
-      "name": "Intent build 53",
-      "kind": "intent",
-      "build": 53,
-      "file": "firmware/Intent-build53-updater.exe",
-      "sha256": "e111f784e873008a84d7ae04823742ef4eb1bbf36cc9347424818bafc67a5383",
-      "size": 5323264,
-      "notes": "Build 53: fixes dead keys in SOCD pairs (a stale \"kept off\" state); dead-key guard sends any key held down that never reached the PC."
-    },
-    {
-      "id": "intent-52",
-      "name": "Intent build 52",
-      "kind": "intent",
-      "build": 52,
-      "file": "firmware/Intent-build52-updater.exe",
-      "sha256": "84933e958ca13b1dd4f81755f6c38896e672891cc380d2a7f04d2018c099863c",
-      "size": 5323264,
-      "notes": "Build 52: fixes keys that went dead in an SOCD pair (A/D, W/S) after a lost release; removes the build 51 diagnostics."
-    },
-    {
-      "id": "intent-50",
-      "name": "Intent build 50",
-      "kind": "intent",
-      "build": 50,
-      "file": "firmware/Intent-build50-updater.exe",
-      "sha256": "299196348a54047a758b538274dca6166d5f150a968e78c56edb11438a3cbd7e",
-      "size": 5323264,
-      "notes": "Build 50: crystal start-up wait."
-    },
-    {
-      "id": "intent-49",
-      "name": "Intent build 49",
-      "kind": "intent",
-      "build": 49,
-      "file": "firmware/Intent-build49-updater.exe",
-      "sha256": "a9f62cb70bac6e19d5855f6fae09dedc4b80fe499d3cac5a285e13d018e5b29a",
-      "size": 5323264,
-      "notes": "Build 49: restart instead of freezing."
-    },
-    {
-      "id": "intent-46",
-      "name": "Intent build 46",
-      "kind": "intent",
-      "build": 46,
-      "file": "firmware/Intent-build46-updater.exe",
-      "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
-      "size": 5323264,
-      "notes": "Build 46: full Intent on the right half."
-    },
-    {
-      "id": "intent-45",
-      "name": "Intent build 45",
-      "kind": "intent",
-      "build": 45,
-      "file": "firmware/Intent-build45-updater.exe",
-      "sha256": "a704ee8e83edfaf10330f8509217fb7a06491d5b27db9b1b189d328bec69c908",
-      "size": 5323264,
-      "notes": "Build 45: coarse Intent on the right half."
-    },
-    {
-      "id": "stock",
-      "name": "IROK original firmware",
-      "kind": "stock",
-      "build": 0,
-      "file": "firmware/IROK-original-updater.exe",
-      "sha256": "2d1b128d671aa0f9b3206ca95a1e60472af01b0be547ae7714df673984262b7a",
-      "size": 5323264,
-      "notes": "The firmware the keyboard came with. Intent Trigger, the Xbox controller, the lighting studio and the other Intent features stop working until you flash Intent again."
-    }
-  ]
+  {
+   "id": "intent-55",
+   "name": "Intent build 55",
+   "kind": "intent",
+   "build": 55,
+   "file": "firmware/Intent-build55-updater.exe",
+   "sha256": "03fcd2b7600bcfc4114401c4ed783a287da9e46fde848a8a7ed0d3430108203a",
+   "size": 5323264,
+   "notes": "Build 55: no more ghost presses after a Rapid Trigger release; actuation under 0.10 mm acts as 0.10 mm."
+  },
+  {
+   "id": "intent-54",
+   "name": "Intent build 54",
+   "kind": "intent",
+   "build": 54,
+   "file": "firmware/Intent-build54-updater.exe",
+   "sha256": "885787069d7d29ca6f3974804875deecfe3b7ef5f02670b9892ff37011924f1a",
+   "size": 5323264,
+   "notes": "Build 54: slow presses are held until 0.5 mm past each key's actuation; long slow presses are no longer read as fast."
+  },
+  {
+   "id": "intent-53",
+   "name": "Intent build 53",
+   "kind": "intent",
+   "build": 53,
+   "file": "firmware/Intent-build53-updater.exe",
+   "sha256": "e111f784e873008a84d7ae04823742ef4eb1bbf36cc9347424818bafc67a5383",
+   "size": 5323264,
+   "notes": "Build 53: fixes dead keys in SOCD pairs (a stale \"kept off\" state); dead-key guard sends any key held down that never reached the PC."
+  },
+  {
+   "id": "intent-52",
+   "name": "Intent build 52",
+   "kind": "intent",
+   "build": 52,
+   "file": "firmware/Intent-build52-updater.exe",
+   "sha256": "84933e958ca13b1dd4f81755f6c38896e672891cc380d2a7f04d2018c099863c",
+   "size": 5323264,
+   "notes": "Build 52: fixes keys that went dead in an SOCD pair (A/D, W/S) after a lost release; removes the build 51 diagnostics."
+  },
+  {
+   "id": "intent-50",
+   "name": "Intent build 50",
+   "kind": "intent",
+   "build": 50,
+   "file": "firmware/Intent-build50-updater.exe",
+   "sha256": "299196348a54047a758b538274dca6166d5f150a968e78c56edb11438a3cbd7e",
+   "size": 5323264,
+   "notes": "Build 50: crystal start-up wait."
+  },
+  {
+   "id": "intent-49",
+   "name": "Intent build 49",
+   "kind": "intent",
+   "build": 49,
+   "file": "firmware/Intent-build49-updater.exe",
+   "sha256": "a9f62cb70bac6e19d5855f6fae09dedc4b80fe499d3cac5a285e13d018e5b29a",
+   "size": 5323264,
+   "notes": "Build 49: restart instead of freezing."
+  },
+  {
+   "id": "intent-46",
+   "name": "Intent build 46",
+   "kind": "intent",
+   "build": 46,
+   "file": "firmware/Intent-build46-updater.exe",
+   "sha256": "e2dc85f8aeab8b3cf6e53444bda30ef4a2c5a4079b8b90e72d48161d8cb6507b",
+   "size": 5323264,
+   "notes": "Build 46: full Intent on the right half."
+  },
+  {
+   "id": "intent-45",
+   "name": "Intent build 45",
+   "kind": "intent",
+   "build": 45,
+   "file": "firmware/Intent-build45-updater.exe",
+   "sha256": "a704ee8e83edfaf10330f8509217fb7a06491d5b27db9b1b189d328bec69c908",
+   "size": 5323264,
+   "notes": "Build 45: coarse Intent on the right half."
+  },
+  {
+   "id": "stock",
+   "name": "IROK original firmware",
+   "kind": "stock",
+   "build": 0,
+   "file": "firmware/IROK-original-updater.exe",
+   "sha256": "2d1b128d671aa0f9b3206ca95a1e60472af01b0be547ae7714df673984262b7a",
+   "size": 5323264,
+   "notes": "The firmware the keyboard came with. Intent Trigger, the Xbox controller, the lighting studio and the other Intent features stop working until you flash Intent again."
+  }
+ ]
 }

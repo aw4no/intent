@@ -678,9 +678,9 @@ body.ae64 #advtype option[value=turbo]{display:none}
           <input type="range" id="arm" min="40" max="300" step="10"></div>
         <div data-only="mg75" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
           <div class="row" style="flex-wrap:nowrap;justify-content:space-between"><div class="intk">Ultraclick</div><input type="checkbox" class="switch" id="ultra" aria-label="Ultraclick on or off"></div>
-          <p class="label">Intent's other action: a press it sees is on purpose (faster than the line above) fires as soon as the key passes the Ultraclick point, before your actuation. Your actuation stays as it is, so slow presses and a resting finger still fire there. Like Finalmouse's Ultraclick.</p>
-          <div class="slider" id="ultraw"><div class="row"><span>Ultraclick point</span><b id="ultrav"></b></div>
-            <input type="range" id="ultrapt" min="100" max="500" step="50" value="100"></div>
+          <p class="label">Like Finalmouse: every key actuates at 0.10 mm. Intent checks each press: on purpose (faster than the line above) fires at 0.10 mm; slow pressure, like a resting finger, falls back to the click point below. Turning it off gives every key its own actuation back.</p>
+          <div class="slider" id="ultraw"><div class="row"><span>Click point (slow presses)</span><b id="ultrav"></b></div>
+            <input type="range" id="ultrafb" min="600" max="2500" step="50" value="1200"></div>
           <p class="msg" id="ultramsg"></p>
         </div>
         <button class="small" id="wizstart" style="margin-top:12px">Tune to my presses</button>
@@ -3895,7 +3895,9 @@ function clickKey(k, shift) {
 function showSelected() {
   setTimeout(() => { vizKeys(); vizCal(); stageScene(); if (currentTab === "switches") swRender(); }, 0);
   const k = [...selected][0]; if (!k) return;
-  if (k.act) { $("act").value = k.act; } $("rt").checked = !!k.rt;
+  if (k.act) { $("act").value = actOf(k); } $("rt").checked = !!k.rt;
+  { const lk = ultraLive() && [...selected].some(ultraHas); $("act").disabled = lk; $("applyact").disabled = lk;
+    if (lk) msg("kmsg", "Ultraclick has these keys at 0.10 mm. Their click point for slow presses is on the Intent tab; turn Ultraclick off to set actuation per key.", ""); }
   if (k.rtp) $("rtp").value = k.rtp; if (k.rtr) $("rtr").value = k.rtr;
   if (k.dz) { $("dzt").value = k.dz[0]; $("dzb").value = k.dz[1]; $("dzt").oninput(); $("dzb").oninput(); }
   if (ADV_TAG[k.type]) { $("advtype").value = {2: "dks", 3: "mt", 4: k.tgl.mode ? "turbo" : "tgl", 6: "rs", 8: "mpt"}[k.type]; $("advtype").onchange(); }
@@ -3938,14 +3940,14 @@ function pageFx(from, to) {
 // ---------- Intent settings
 function showCfg() {
   $("enabled").checked = !!cfg.enabled; $("curve").checked = !!(cfg.curve & 1); $("kfon").checked = !(cfg.curve & 2); $("drifton").checked = !(cfg.curve & 4); $("lifton").checked = !!(cfg.curve & 8); $("liftspeed").value = liftGet(cfg); $("light").checked = !!(cfg.light & 1); $("righton").checked = !(cfg.light & 2);
-  { const u = cfg.light >> 4; $("ultra").checked = !!u; if (u) $("ultrapt").value = (u + 1) * 50; }
+  $("ultra").checked = !!(cfg.light >> 4);
   for (const k of ["speed", "deep", "arm", "travel", "span0", "bright"]) $(k).value = cfg[k];
   $("spread").value = cfg.spread; $("poll").value = cfg.poll || 1; labels(); liftLbl(); drawGauge();
   { const c = document.querySelector("[data-glow]"); if (c) c.checked = $("light").checked; }
 }
 function labels() {
   const mm = v => (v / 1000).toFixed(2) + " mm";
-  $("speedv").textContent = $("speed").value + " mm/s"; $("deepv").textContent = mm(+$("deep").value); deepNote(); $("ultrav").textContent = mm(+$("ultrapt").value); ultraNote();
+  $("speedv").textContent = $("speed").value + " mm/s"; $("deepv").textContent = mm(+$("deep").value); deepNote(); $("ultrav").textContent = mm(+$("ultrafb").value); ultraNote();
   $("armv").textContent = mm(+$("arm").value); $("travelv").textContent = mm(+$("travel").value);
   $("span0v").textContent = $("span0").value; $("brightv").textContent = Math.round($("bright").value / 2.55) + "%";
   $("actv").textContent = (+$("act").value / 1000).toFixed(2) + " mm";
@@ -3953,7 +3955,7 @@ function labels() {
 }
 function readCfgInputs() {
   cfg.enabled = $("enabled").checked ? 1 : 0; cfg.curve = ($("curve").checked ? 1 : 0) | ($("kfon").checked ? 0 : 2) | ($("drifton").checked ? 0 : 4) | ($("lifton").checked ? 8 : 0) | ((+$("liftspeed").value & 15) << 4);
-  cfg.mask[10] = (cfg.mask[10] & 1) | 0x80 | (((+$("liftspeed").value >> 4) & 63) << 1); cfg.light = ($("light").checked ? 1 : 0) | ($("righton").checked ? 0 : 2) | (!XON() && $("ultra").checked ? Math.max(1, Math.min(15, Math.round(+$("ultrapt").value / 50) - 1)) << 4 : 0);
+  cfg.mask[10] = (cfg.mask[10] & 1) | 0x80 | (((+$("liftspeed").value >> 4) & 63) << 1); cfg.light = ($("light").checked ? 1 : 0) | ($("righton").checked ? 0 : 2) | (!XON() && $("ultra").checked ? 1 << 4 : 0);   // Ultraclick point code 1 = 0.10 mm
   for (const k of ["speed", "deep", "arm", "travel", "span0", "bright"]) cfg[k] = +$(k).value;
   cfg.spread = +$("spread").value;
 }
@@ -3970,7 +3972,7 @@ async function applyCfg() {
     else { parseStatus(r); msg("smsg", "Applied. Press Save to keep it after unplugging.", ""); renderState(); savePending(); }
   } catch (e) { msg("smsg", e.message, "bad"); }
 }
-for (const k of ["enabled", "speed", "deep", "arm", "travel", "span0", "curve", "light", "bright", "spread", "kfon", "drifton", "lifton", "liftspeed", "righton", "ultra", "ultrapt"]) $(k).addEventListener("input", scheduleApply);
+for (const k of ["enabled", "speed", "deep", "arm", "travel", "span0", "curve", "light", "bright", "spread", "kfon", "drifton", "lifton", "liftspeed", "righton"]) $(k).addEventListener("input", scheduleApply);
 // per-key sliders (actuation, Rapid Trigger): the number follows the slider while dragging (1.1.86; before, it kept
 // showing the selected key's value, so the slider looked dead). They take effect with their Apply button.
 for (const k of ["act", "rtp", "rtr"]) $(k).addEventListener("input", () => { labels(); actNote(); try { stageScene(); } catch (e) {} });
@@ -4060,6 +4062,7 @@ $("save").onclick = async () => {
 };
 $("relearn").onclick = async () => { await intReq(3); msg("smsg", "Rest points cleared. Let go of all keys for a second.", ""); };
 function setMask(on) {
+  if (ultraLive()) setTimeout(() => ultraApply(true), 250);   // skipped keys get their own actuation back, others the click point
   for (const k of selected) if (k.map >= 0) { const B = k.map >> 3, bit = 1 << (k.map & 7); cfg.mask[B] = on ? cfg.mask[B] & ~bit : cfg.mask[B] | bit; }
   drawKb(); clearTimeout(applyTimer); applyTimer = setTimeout(async () => {
     try { const r = await intReq(1, cfgBytes()); parseStatus(r); msg("smsg", "Applied. Press Save to keep it.", ""); drawKb(); savePending(); } catch (e) { msg("smsg", e.message, "bad"); }
@@ -5367,7 +5370,7 @@ function hoverKey(cell) {
 // what each tab shows on a cap (also the hover line)
 function keySub(k) {
   const tab = currentTab;
-  if (tab === "keys") return (k.act / 1000).toFixed(2) + (k.rt ? " RT" : "");
+  if (tab === "keys") return (actOf(k) / 1000).toFixed(2) + (k.rt ? " RT" : "");
   if (tab === "cal") return k.range ? "✓" : "—";
   if (tab === "adv") return ADV_TAG[k.type] || "";
   if (tab === "health") return health.life[k.idx] ? fmtN(health.life[k.idx]) : "";
@@ -5563,7 +5566,7 @@ function stageRead() {
     $("swfield").setAttribute("stroke-opacity", (0.25 + 0.7 * f).toFixed(2));
     { const tf = `translate(140 204) scale(1 ${((106 - f * 26) / 106).toFixed(3)}) translate(-140 -204)`; $("swspring").setAttribute("transform", tf); $("swspringb").setAttribute("transform", tf); }
     $("swread").textContent = live >= 40 || !(FX.demoUm != null) ? (k ? `${keyName(k)} · ${(um / 1000).toFixed(2)} mm` : "select a key") : `DEMO · ${(um / 1000).toFixed(2)} mm`;
-    r.textContent = k && k.act ? `ACT ${(k.act / 1000).toFixed(2)} · RT ${k.rt ? (k.rtp / 1000).toFixed(2) : "OFF"}` : "";
+    r.textContent = k && k.act ? `ACT ${(actOf(k) / 1000).toFixed(2)}${actOf(k) !== k.act ? " ULTRACLICK" : ""} · RT ${k.rt ? (k.rtp / 1000).toFixed(2) : "OFF"}` : "";
   } else if ($("stage").dataset.scene === "perf") {
     r.textContent = link && link.scan ? `${(link.scan / 1000).toFixed(1)}k SCANS/S · ${link.lat || "—"} µs` : "";
     $("chipsrate").textContent = cfg ? (8000 >> ((cfg.poll || 1) - 1)) / 1000 + " kHz" : "8 kHz";
@@ -6321,18 +6324,53 @@ $("calrestore").onclick = () => calRestoreBest("calmsg");
 // actuation held nothing. Say what that means for the keys as they are set now.
 // build 56: the deep point is exactly the user's. At or above a key's actuation, slow presses fire at that actuation
 // (like fast ones); set deeper, slow presses wait for it.
+// Ultraclick (1.1.92): on = the Ultraclick point 0.10 mm (firmware, cfg.light bits 4-7) and every key's stored
+// actuation set to the click point (where slow presses fall back to). Keys show 0.10 mm; their own actuation is kept
+// in the browser and comes back when it's turned off.
+const ULTRA_SHOWN = 100, OWN_KEY = "mg75-own-acts";
+const ultraLive = () => !XON() && !!(cfg && cfg.enabled && (cfg.light >> 4));
+const ultraHas = k => !!(k && k.idx && k.idx !== 255 && k.map >= 0 && (k.type || 0) <= 1 && !(cfg && cfg.mask && (cfg.mask[k.map >> 3] >> (k.map & 7) & 1)));
+const actOf = k => k && ultraLive() && ultraHas(k) && k.act > ULTRA_SHOWN ? ULTRA_SHOWN : k ? k.act : 0;
+function ownActs() { try { return JSON.parse(localStorage.getItem(OWN_KEY) || "{}"); } catch (e) { return {}; } }
+async function setActs(groups) {
+  for (const [um, list] of Object.entries(groups)) for (let i = 0; i < list.length; i += 20) {
+    const part = list.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, +um & 255, +um >> 8)); await stockSend(p); }
+}
+let ultraBusy = false;
+async function ultraApply(on) {
+  if (ultraBusy || !connected() || XON()) return; ultraBusy = true;
+  const own = ownActs(), all = keys.filter(k => k.idx && k.idx !== 255 && k.map >= 0 && (k.type || 0) <= 1), fb = +$("ultrafb").value, g = {};
+  msg("ultramsg", on ? "Turning Ultraclick on…" : "Turning Ultraclick off: your own actuations come back…", "");
+  try {
+    if (on && !ultraLive()) all.forEach(k => { if (k.act >= 100) own[k.idx] = k.act; });           // remember each key's own
+    try { localStorage.setItem(OWN_KEY, JSON.stringify(own)); } catch (e) {}
+    all.forEach(k => { const want = on && ultraHas(k) ? fb : (+own[k.idx] >= 100 ? +own[k.idx] : k.act); if (want && want !== k.act) (g[want] = g[want] || []).push(k); });
+    await setActs(g);
+    $("ultra").checked = on; if (on) $("enabled").checked = true;
+    readCfgInputs(); labels(); await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
+    if (r[5] === 0) savedCfg = JSON.parse(JSON.stringify(cfg));
+    parseStatus(r); renderState(); savePending();
+    await sleep(150); await loadCal();
+    if (!on) try { localStorage.removeItem(OWN_KEY); } catch (e) {}
+  } catch (e) { msg("ultramsg", "Stopped: " + e.message, "bad"); }
+  ultraBusy = false; ultraNote(); try { showSelected(); } catch (e) {}
+}
+$("ultra").onchange = () => ultraApply($("ultra").checked);
+$("ultrafb").addEventListener("input", () => { $("ultrav").textContent = (+$("ultrafb").value / 1000).toFixed(2) + " mm"; });
+$("ultrafb").addEventListener("change", () => { if (ultraLive()) ultraApply(true); });
 // Ultraclick (build 58): what it does with the settings as they are now
 function ultraNote() {
   if (XON() || !$("ultramsg")) return;
-  const on = $("ultra").checked, u = +$("ultrapt").value;
-  $("ultraw").style.opacity = on ? "" : ".5";
-  if (!on) return msg("ultramsg", "Off.", "");
-  let t = `On: a press on purpose (faster than ${$("speed").value} mm/s) fires at ${(u / 1000).toFixed(2)} mm; everything else at your actuation.`;
-  const sh = keys.filter(k => k.idx && k.act && k.act <= u).length;
-  if (sh) t += ` ${sh} key${sh > 1 ? "s" : ""} already actuate${sh > 1 ? "" : "s"} at or above this point, so Ultraclick changes nothing there.`;
-  if (!$("enabled").checked) t += " Intent is off: turn it on at the top for Ultraclick to work.";
+  const on = ultraLive();
+  $("ultra").checked = !!(cfg && (cfg.light >> 4));
+  const n = keys.filter(k => k.idx && ultraHas(k)).length, fb = keys.find(k => k.idx && ultraHas(k) && k.act > 100);
+  if (fb && on) $("ultrafb").value = fb.act;
+  $("ultrav").textContent = (+$("ultrafb").value / 1000).toFixed(2) + " mm";
+  if (!(cfg && (cfg.light >> 4))) return msg("ultramsg", "Off: every key fires at its own actuation.", "");
+  let t = `On: ${n} keys actuate at 0.10 mm. A press on purpose (faster than ${$("speed").value} mm/s) fires there; slow pressure falls back to ${(+$("ultrafb").value / 1000).toFixed(2)} mm.`;
+  if (!$("enabled").checked) t += " Intent is off: turn it on at the top, or Ultraclick does nothing.";
   if ((kbBuild || 0) && kbBuild < 58) t += " Needs firmware build 58: flash it on App & Updates.";
-  try { if (kbIssues().some(x => x.id === "cal")) t += " Calibrate first, or the point is not really where it says."; } catch (e) {}
+  try { if (kbIssues().some(x => x.id === "cal")) t += " Calibrate first, or 0.10 mm is not really 0.10 mm."; } catch (e) {}
   msg("ultramsg", t, (kbBuild || 0) && kbBuild < 58 || !$("enabled").checked ? "warn" : "good");
 }
 function deepNote() {
@@ -6478,7 +6516,7 @@ async function keyDoctor() {
     line("Keyboard says", down ? "DOWN (sent to the PC)" : "up", false),
     line("Press engine", latch[0] ? "pressed" : "released", false),
     line("IROK SOCD hold flag", sf[0] ? "SET - keeps the key marked down" : "clear", !!sf[0]),
-    line("Actuation / RT", `${(k.act / 1000).toFixed(2)} mm · RT ${k.rt ? `${(k.rtp / 1000).toFixed(2)} / ${(k.rtr / 1000).toFixed(2)} mm` : "off"}`, false),
+    line("Actuation / RT", `${(actOf(k) / 1000).toFixed(2)} mm${actOf(k) !== k.act ? ` (Ultraclick; slow presses at ${(k.act / 1000).toFixed(2)})` : ""} · RT ${k.rt ? `${(k.rtp / 1000).toFixed(2)} / ${(k.rtr / 1000).toFixed(2)} mm` : "off"}`, false),
     line("Intent", own_ ? (rf & 0x2000 ? "holding a slow press" : rf & 0x1000 ? "armed (at the top)" : "idle") + ((cfg && (cfg.mask[k.map >> 3] >> (k.map & 7)) & 1) ? " · skipped for this key" : "") : "not used (right chip, stream not live)", !!(rf & 0x2000)),
     line("SOCD pair", sock ? "yes" : "no", false),
     line("Xbox", xm ? (xb.mode === 1 ? "mapped, controller only: does not type" : "mapped") : "not mapped", !!(xm && xb.mode === 1)),
