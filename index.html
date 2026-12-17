@@ -666,6 +666,14 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <h3>How Intent decides</h3>
     <p class="lede">Two mirrored halves: one for pressing a key down, one for letting it go. Each has a speed line: faster than it = normal key, slower = Intent steps in.</p>
     <div class="intgrid">
+      <div class="intcard" data-only="mg75" style="grid-column:1/-1">
+        <div class="row" style="justify-content:space-between;gap:12px"><div><div class="intk">Ultraclick</div>
+          <p class="label" style="margin:4px 0 0">Every key fires at 0.10 mm when you press it on purpose (fast). Slow pressure (a resting finger, a creeping key) falls back to a normal click point, so a 0.10 mm actuation doesn't misfire. Like Finalmouse's Ultraclick.</p></div>
+          <input type="checkbox" class="switch" id="ultra" aria-label="Ultraclick on or off"></div>
+        <div class="slider" id="ultrafbw" style="margin-top:8px"><div class="row"><span>Slow presses fire at (normal click point)</span><b id="ultrafbv"></b></div>
+          <input type="range" id="ultrafb" min="600" max="2500" step="50" value="1200"></div>
+        <p class="msg" id="ultramsg"></p>
+      </div>
       <div class="intcard">
         <div class="intk">1 · On press</div>
         <p class="label">A fast press fires at your actuation point. A slow press (a resting finger, a creeping movement key) fires at the depth set below if that is deeper than your actuation; otherwise at your actuation too.</p>
@@ -3866,7 +3874,7 @@ async function loadCal() {
     k.range = k.bottom > k.top && k.bottom < 4096 && k.bottom - k.top >= 300 ? k.bottom - k.top : 0;
   }
   if (!calSess) calShowRem();
-  drawKb(); listSocd(); listAdv(); try { kbCheckShow(); deepNote(); } catch (e) {}
+  drawKb(); listSocd(); listAdv(); try { kbCheckShow(); deepNote(); ultraShow(); } catch (e) {}
   if (!calSess && !kcBusy) setTimeout(() => kcScanProfiles().catch(() => {}), 1500);
 }
 function keyName(k) {
@@ -4049,6 +4057,46 @@ $("save").onclick = async () => {
   }
   catch (e) { msg("smsg", e.message, "bad"); }
 };
+// ---------- Ultraclick (1.1.89): actuation 0.10 mm on every key + Intent on + slow presses fall back to a normal click
+// point (the deep point). The keys' own actuations and the Intent settings are kept and come back when it's turned off.
+const ULTRA_KEY = "mg75-ultra-prev", ULTRA_UM = 100;
+const ultraKeys = () => keys.filter(k => k.idx && k.idx !== 255 && k.map >= 0 && (k.type || 0) <= 1);
+const ultraOn = () => { const ks = ultraKeys(); return !!(cfg && cfg.enabled && ks.length && ks.filter(k => k.act === ULTRA_UM).length >= ks.length * 0.9 && cfg.deep > 300); };
+function ultraShow() {
+  if (XON() || !$("ultra")) return;
+  const on = ultraOn(); $("ultra").checked = on;
+  $("ultrafbv").textContent = (+$("ultrafb").value / 1000).toFixed(2) + " mm";
+  if (on && cfg) $("ultrafb").value = cfg.deep, $("ultrafbv").textContent = (cfg.deep / 1000).toFixed(2) + " mm";
+  let t = on ? `On: deliberate presses fire at 0.10 mm, slow ones at ${(cfg.deep / 1000).toFixed(2)} mm.` : "Off.";
+  try { if (on && kbIssues().some(x => x.id === "cal")) t += " Calibrate first, or 0.10 mm is not really 0.10 mm."; } catch (e) {}
+  if (on && (kbBuild || 0) < 56) t += " Flash firmware build 56 for this to work as described.";
+  msg("ultramsg", t, on ? "good" : "");
+}
+async function ultraSet(on) {
+  if (!connected() || XON()) return;
+  const ks = ultraKeys();
+  try {
+    if (on) {
+      if (!ultraOn()) try { localStorage.setItem(ULTRA_KEY, JSON.stringify({acts: Object.fromEntries(ks.map(k => [k.idx, k.act])), enabled: cfg.enabled, deep: cfg.deep})); } catch (e) {}
+      $("enabled").checked = true; $("deep").value = +$("ultrafb").value;
+      for (let i = 0; i < ks.length; i += 20) { const part = ks.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, ULTRA_UM & 255, ULTRA_UM >> 8)); await stockSend(p); }
+    } else {
+      let prev = null; try { prev = JSON.parse(localStorage.getItem(ULTRA_KEY) || "null"); } catch (e) {}
+      const acts = prev && prev.acts || {};
+      const groups = {}; ks.forEach(k => { const a = +acts[k.idx] || 1200; (groups[a] = groups[a] || []).push(k); });
+      for (const [a, list] of Object.entries(groups)) for (let i = 0; i < list.length; i += 20) { const part = list.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, +a & 255, +a >> 8)); await stockSend(p); }
+      if (prev) { $("enabled").checked = !!prev.enabled; $("deep").value = prev.deep || 1000; }
+    }
+    readCfgInputs(); labels(); await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
+    if (r[5] === 0) savedCfg = JSON.parse(JSON.stringify(cfg));
+    parseStatus(r); renderState(); savePending();
+    await sleep(150); await loadCal();
+  } catch (e) { msg("ultramsg", e.message, "bad"); }
+  ultraShow();
+}
+$("ultra").onchange = () => ultraSet($("ultra").checked);
+$("ultrafb").addEventListener("input", () => { $("ultrafbv").textContent = (+$("ultrafb").value / 1000).toFixed(2) + " mm"; });
+$("ultrafb").addEventListener("change", () => { if (ultraOn()) { $("deep").value = +$("ultrafb").value; scheduleApply(); setTimeout(ultraShow, 400); } });
 $("relearn").onclick = async () => { await intReq(3); msg("smsg", "Rest points cleared. Let go of all keys for a second.", ""); };
 function setMask(on) {
   for (const k of selected) if (k.map >= 0) { const B = k.map >> 3, bit = 1 << (k.map & 7); cfg.mask[B] = on ? cfg.mask[B] & ~bit : cfg.mask[B] | bit; }
