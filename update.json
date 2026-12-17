@@ -1,37 +1,47 @@
 {
-  "core": "1.1.89",
-  "page": 126,
-  "notes": "Intent 1.1.89: Ultraclick. One switch on the Intent tab: every key fires at 0.10 mm when pressed on purpose, while slow pressure (a resting finger) falls back to a normal click point you choose, so 0.10 mm never misfires. Turning it off brings your own actuations back. Needs firmware build 56.",
+  "core": "1.1.90",
+  "page": 127,
+  "notes": "Intent 1.1.90 + firmware build 57: Ultraclick is now the only Intent mode. One switch: keys fire at 0.10 mm when pressed on purpose, slow pressure waits for your click point. Build 57 makes the on-purpose check reliable at 0.10 mm (a borderline press is re-checked as it travels). Flash build 57 from App & Updates.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "040d89d0a89c84e43c14652715ca04f31dd12671658739898b3608ea869d9c9a",
+    "index.html": "00f3a878732233222b7dedd4f4102baa43985b8539f57136a9e5f07c95b558e7",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "c7710b2ae1d1e3fcab3d68d2cca205bd32f54d60c9206fb0ffc9c6dd47b9308f"
+    "version.json": "9225105d6ff8eca140cc18aab32f7a93a1eb7fe854c23f4f0abd6f6b48768101"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1138860,
+    "index.html": 1138518,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31
   },
   "firmware": {
-    "build": 56,
+    "build": 57,
     "file": "firmware/Intent-firmware-updater.exe",
-    "sha256": "3c2a9bf02394a2a6e3fb83d39f3bdfc911e169f6e0f064508d20ca66bc88ba3f",
+    "sha256": "f84ae2ff3417c1825ee9c53a91d30685f37e4b1718aedc3b0a72bc0e082de74b",
     "size": 5323264,
-    "notes": "Build 56: slow presses fire at your actuation unless you set the slow-press depth deeper; keeps the build 55 ghost-press fix."
+    "notes": "Build 57: Ultraclick-ready. At 0.10 mm actuation only a clearly fast press fires at once; a borderline one is re-judged as it travels, so slow presses are never misread as fast."
   },
   "firmwares": [
     {
+      "id": "intent-57",
+      "name": "Intent build 57 (newest)",
+      "kind": "intent",
+      "build": 57,
+      "file": "firmware/Intent-firmware-updater.exe",
+      "sha256": "f84ae2ff3417c1825ee9c53a91d30685f37e4b1718aedc3b0a72bc0e082de74b",
+      "size": 5323264,
+      "notes": "Build 57: Ultraclick-ready. At 0.10 mm actuation only a clearly fast press fires at once; a borderline one is re-judged as it travels, so slow presses are never misread as fast."
+    },
+    {
       "id": "intent-56",
-      "name": "Intent build 56 (newest)",
+      "name": "Intent build 56",
       "kind": "intent",
       "build": 56,
-      "file": "firmware/Intent-firmware-updater.exe",
+      "file": "firmware/Intent-build56-updater.exe",
       "sha256": "3c2a9bf02394a2a6e3fb83d39f3bdfc911e169f6e0f064508d20ca66bc88ba3f",
       "size": 5323264,
       "notes": "Build 56: slow presses fire at your actuation unless you set the slow-press depth deeper; keeps the build 55 ghost-press fix."

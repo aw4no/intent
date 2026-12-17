@@ -638,8 +638,9 @@ body.ae64 #advtype option[value=turbo]{display:none}
 <!--/AE64-->
   <div class="panel" id="pIntentLive">
     <div class="row">
-      <div><h3>Intent Trigger</h3><div class="label" id="state">—</div></div>
-      <input type="checkbox" class="switch" id="enabled" aria-label="Intent Trigger on or off">
+      <div><h3 data-only="mg75">Ultraclick</h3><h3 data-only="ae64">Intent Trigger</h3><div class="label" id="state">—</div></div>
+      <input type="checkbox" class="switch" id="ultra" aria-label="Ultraclick on or off" data-only="mg75">
+      <input type="checkbox" class="switch" id="enabled" aria-label="Intent Trigger on or off" data-only="ae64">
     </div>
     <div class="intright" data-only="mg75" id="intright" role="status"></div>
     <div class="gaugewrap" style="margin-top:10px">
@@ -657,42 +658,29 @@ body.ae64 #advtype option[value=turbo]{display:none}
       </svg>
       <div>
         <div id="vkind" class="vbig">PRESS A KEY</div>
-        <div id="vdetail" class="label">Red = slow: waits for the deep point. White = fast: fires at your actuation point.</div>
-        <div class="legend"><span><i style="background:var(--on)"></i>fast · fires shallow</span><span><i style="background:var(--hot)"></i>slow · fires deep</span></div>
+        <div id="vdetail" class="label">White = a press on purpose: fires at 0.10 mm. Red = slow pressure: waits for your click point.</div>
+        <div class="legend"><span><i style="background:var(--on)"></i>on purpose · 0.10 mm</span><span><i style="background:var(--hot)"></i>slow · click point</span></div>
       </div>
     </div>
   </div>
   <div class="panel wide" id="pIntentSet">
-    <h3>How Intent decides</h3>
-    <p class="lede">Two mirrored halves: one for pressing a key down, one for letting it go. Each has a speed line: faster than it = normal key, slower = Intent steps in.</p>
+    <h3>How Ultraclick decides</h3>
+    <p class="lede" data-only="mg75">Every key fires at 0.10 mm when you press it on purpose (fast). Slow pressure, like a resting finger or a key creeping down, waits for your click point, so 0.10 mm never misfires. A slow press that goes that deep still types. Like Finalmouse's Ultraclick.</p>
     <div class="intgrid">
-      <div class="intcard" data-only="mg75" style="grid-column:1/-1">
-        <div class="row" style="justify-content:space-between;gap:12px"><div><div class="intk">Ultraclick</div>
-          <p class="label" style="margin:4px 0 0">Every key fires at 0.10 mm when you press it on purpose (fast). Slow pressure (a resting finger, a creeping key) falls back to a normal click point, so a 0.10 mm actuation doesn't misfire. Like Finalmouse's Ultraclick.</p></div>
-          <input type="checkbox" class="switch" id="ultra" aria-label="Ultraclick on or off"></div>
-        <div class="slider" id="ultrafbw" style="margin-top:8px"><div class="row"><span>Slow presses fire at (normal click point)</span><b id="ultrafbv"></b></div>
+      <div class="intcard">
+        <div class="slider" data-only="mg75"><div class="row"><span>Click point for slow presses</span><b id="ultrafbv"></b></div>
           <input type="range" id="ultrafb" min="600" max="2500" step="50" value="1200"></div>
-        <p class="msg" id="ultramsg"></p>
-      </div>
-      <div class="intcard">
-        <div class="intk">1 · On press</div>
-        <p class="label">A fast press fires at your actuation point. A slow press (a resting finger, a creeping movement key) fires at the depth set below if that is deeper than your actuation; otherwise at your actuation too.</p>
-        <div class="slider"><div class="row"><span>Fast above</span><b id="speedv"></b></div>
+        <div class="slider"><div class="row"><span>On purpose above</span><b id="speedv"></b></div>
           <input type="range" id="speed" min="5" max="300" step="1"></div>
-        <div class="slider"><div class="row"><span>Slow presses fire at</span><b id="deepv"></b></div>
-          <input type="range" id="deep" min="300" max="3000" step="50"></div>
-        <p class="label" id="deepnote" data-only="mg75"></p>
-        <div class="slider" data-only="mg75"><div class="row"><span>Top zone (timing starts here)</span><b id="armv"></b></div>
-          <input type="range" id="arm" min="40" max="300" step="10"></div>
-        <button class="small" id="wizstart" style="margin-top:12px">Tune to my presses</button>
-      </div>
-      <div class="intcard">
-        <div class="row" style="flex-wrap:nowrap"><div class="intk">2 · On release · Intent on lift</div><input type="checkbox" class="switch" id="lifton" aria-label="Intent on lift"></div>
-        <p class="label">A fast lift lets go at once. A slow lift (a relaxing finger) keeps the key held until it is really up (top 0.3 mm), so you don't stop by accident.</p>
-        <div class="slider" id="liftrow"><div class="row"><span>Lift counts as fast above</span><b id="liftv"></b></div>
-          <input type="range" id="liftspeed" min="0" max="300" step="1" value="0"></div>
-        <div class="row" style="margin-top:6px"><span class="label" id="liftlive">Lift a key normally a few times to see your lift speed.</span><button class="ghost small" id="liftuse" disabled>Use half my lift</button></div>
-        <button class="small" id="wizlift" style="margin-top:12px">Tune to my lifts</button>
+        <p class="label" data-only="mg75">Presses faster than this fire at 0.10 mm. If a gentle but deliberate tap waits for the click point, lower it, or let it learn your presses.</p>
+        <button class="small" id="wizstart" style="margin-top:8px">Tune to my presses</button>
+        <p class="msg" id="ultramsg" data-only="mg75"></p>
+        <div class="hide" aria-hidden="true">
+          <input type="range" id="deep" min="300" max="3000" step="50"><b id="deepv"></b><p id="deepnote"></p>
+          <input type="range" id="arm" min="40" max="300" step="10"><b id="armv"></b>
+          <input type="checkbox" id="lifton"><div id="liftrow"><b id="liftv"></b><input type="range" id="liftspeed" min="0" max="300" step="1" value="0"></div>
+          <span id="liftlive"></span><button id="liftuse" disabled></button><button id="wizlift"></button>
+        </div>
       </div>
     </div>
     <div id="wiz" class="wiz hide" style="margin-top:14px">
@@ -706,8 +694,8 @@ body.ae64 #advtype option[value=turbo]{display:none}
   <div class="cols">
     <div class="panel" id="pPerKey">
       <h3>Per key</h3>
-      <p class="lede">Dimmed keys on the board (tag "skip") skip Intent and always fire at their actuation point.</p>
-      <div class="btns" style="margin-top:0"><button class="ghost small" id="maskon">Use Intent on selected</button><button class="ghost small" id="maskoff">Skip Intent on selected</button></div>
+      <p class="lede">Dimmed keys (tag "skip") skip Ultraclick: they keep their own actuation, like Windows or Caps if you never want those at 0.10 mm.</p>
+      <div class="btns" style="margin-top:0"><button class="ghost small" id="maskon">Ultraclick on selected</button><button class="ghost small" id="maskoff">Skip Ultraclick on selected</button></div>
 
     </div>
   </div>
@@ -4057,46 +4045,52 @@ $("save").onclick = async () => {
   }
   catch (e) { msg("smsg", e.message, "bad"); }
 };
-// ---------- Ultraclick (1.1.89): actuation 0.10 mm on every key + Intent on + slow presses fall back to a normal click
-// point (the deep point). The keys' own actuations and the Intent settings are kept and come back when it's turned off.
+// ---------- Ultraclick (1.1.90: the only Intent mode on the MG75). On: every key not marked "skip" actuates at 0.10 mm,
+// Intent on with the click point as its deep point, Intent on lift off. Skipped keys keep their own actuation.
+// Off: Intent off, every key gets its own actuation back.
 const ULTRA_KEY = "mg75-ultra-prev", ULTRA_UM = 100;
-const ultraKeys = () => keys.filter(k => k.idx && k.idx !== 255 && k.map >= 0 && (k.type || 0) <= 1);
+const ultraMasked = k => !!(cfg && cfg.mask && k.map >= 0 && (cfg.mask[k.map >> 3] >> (k.map & 7) & 1));
+const ultraAll = () => keys.filter(k => k.idx && k.idx !== 255 && k.map >= 0 && (k.type || 0) <= 1);
+const ultraKeys = () => ultraAll().filter(k => !ultraMasked(k));
 const ultraOn = () => { const ks = ultraKeys(); return !!(cfg && cfg.enabled && ks.length && ks.filter(k => k.act === ULTRA_UM).length >= ks.length * 0.9 && cfg.deep > 300); };
+function ultraPrev() { try { return JSON.parse(localStorage.getItem(ULTRA_KEY) || "null"); } catch (e) { return null; } }
 function ultraShow() {
   if (XON() || !$("ultra")) return;
   const on = ultraOn(); $("ultra").checked = on;
+  if (on && cfg) $("ultrafb").value = cfg.deep;
   $("ultrafbv").textContent = (+$("ultrafb").value / 1000).toFixed(2) + " mm";
-  if (on && cfg) $("ultrafb").value = cfg.deep, $("ultrafbv").textContent = (cfg.deep / 1000).toFixed(2) + " mm";
-  let t = on ? `On: deliberate presses fire at 0.10 mm, slow ones at ${(cfg.deep / 1000).toFixed(2)} mm.` : "Off.";
+  let t = on ? `On: presses on purpose fire at 0.10 mm, slow ones at ${(cfg.deep / 1000).toFixed(2)} mm.` : cfg && cfg.enabled ? "Older Intent settings are still active on the keyboard: switch Ultraclick on to replace them (or off to turn them off)." : "Off: every key fires at its own actuation.";
   try { if (on && kbIssues().some(x => x.id === "cal")) t += " Calibrate first, or 0.10 mm is not really 0.10 mm."; } catch (e) {}
   if (on && (kbBuild || 0) < 56) t += " Flash firmware build 56 for this to work as described.";
-  msg("ultramsg", t, on ? "good" : "");
+  msg("ultramsg", t, on ? "good" : cfg && cfg.enabled ? "warn" : "");
+}
+async function ultraActs(list, um) {
+  for (let i = 0; i < list.length; i += 20) { const part = list.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, um & 255, um >> 8)); await stockSend(p); }
 }
 async function ultraSet(on) {
   if (!connected() || XON()) return;
-  const ks = ultraKeys();
+  const all = ultraAll(), prev = ultraPrev() || {acts: {}};
+  msg("ultramsg", on ? "Turning Ultraclick on and saving it on the keyboard…" : "Turning Ultraclick off and putting your own actuations back…", "");
+  $("ultra").disabled = true;
   try {
-    if (on) {
-      if (!ultraOn()) try { localStorage.setItem(ULTRA_KEY, JSON.stringify({acts: Object.fromEntries(ks.map(k => [k.idx, k.act])), enabled: cfg.enabled, deep: cfg.deep})); } catch (e) {}
-      $("enabled").checked = true; $("deep").value = +$("ultrafb").value;
-      for (let i = 0; i < ks.length; i += 20) { const part = ks.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, ULTRA_UM & 255, ULTRA_UM >> 8)); await stockSend(p); }
-    } else {
-      let prev = null; try { prev = JSON.parse(localStorage.getItem(ULTRA_KEY) || "null"); } catch (e) {}
-      const acts = prev && prev.acts || {};
-      const groups = {}; ks.forEach(k => { const a = +acts[k.idx] || 1200; (groups[a] = groups[a] || []).push(k); });
-      for (const [a, list] of Object.entries(groups)) for (let i = 0; i < list.length; i += 20) { const part = list.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, +a & 255, +a >> 8)); await stockSend(p); }
-      if (prev) { $("enabled").checked = !!prev.enabled; $("deep").value = prev.deep || 1000; }
-    }
+    // remember each key's own actuation (never the 0.10 mm Ultraclick sets)
+    all.forEach(k => { if (k.act && k.act !== ULTRA_UM) prev.acts[k.idx] = k.act; });
+    try { localStorage.setItem(ULTRA_KEY, JSON.stringify(prev)); } catch (e) {}
+    const own = k => +prev.acts[k.idx] || 1200, groups = {};
+    const add = (k, um) => { if (k.act !== um) (groups[um] = groups[um] || []).push(k); };
+    if (on) { all.forEach(k => add(k, ultraMasked(k) ? own(k) : ULTRA_UM)); $("enabled").checked = true; $("deep").value = +$("ultrafb").value; $("lifton").checked = false; }
+    else { all.forEach(k => add(k, own(k))); $("enabled").checked = false; $("lifton").checked = false; }
+    for (const [um, list] of Object.entries(groups)) await ultraActs(list, +um);
     readCfgInputs(); labels(); await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
     if (r[5] === 0) savedCfg = JSON.parse(JSON.stringify(cfg));
     parseStatus(r); renderState(); savePending();
     await sleep(150); await loadCal();
-  } catch (e) { msg("ultramsg", e.message, "bad"); }
-  ultraShow();
+  } catch (e) { msg("ultramsg", e.message, "bad"); $("ultra").disabled = false; return; }
+  $("ultra").disabled = false; ultraShow();
 }
 $("ultra").onchange = () => ultraSet($("ultra").checked);
 $("ultrafb").addEventListener("input", () => { $("ultrafbv").textContent = (+$("ultrafb").value / 1000).toFixed(2) + " mm"; });
-$("ultrafb").addEventListener("change", () => { if (ultraOn()) { $("deep").value = +$("ultrafb").value; scheduleApply(); setTimeout(ultraShow, 400); } });
+$("ultrafb").addEventListener("change", () => { $("deep").value = +$("ultrafb").value; if (ultraOn()) { scheduleApply(); setTimeout(ultraShow, 400); } else ultraShow(); });
 $("relearn").onclick = async () => { await intReq(3); msg("smsg", "Rest points cleared. Let go of all keys for a second.", ""); };
 function setMask(on) {
   for (const k of selected) if (k.map >= 0) { const B = k.map >> 3, bit = 1 << (k.map & 7); cfg.mask[B] = on ? cfg.mask[B] & ~bit : cfg.mask[B] | bit; }
@@ -4104,7 +4098,8 @@ function setMask(on) {
     try { const r = await intReq(1, cfgBytes()); parseStatus(r); msg("smsg", "Applied. Press Save to keep it.", ""); drawKb(); savePending(); } catch (e) { msg("smsg", e.message, "bad"); }
   }, 50);
 }
-$("maskon").onclick = () => setMask(true); $("maskoff").onclick = () => setMask(false);
+$("maskon").onclick = () => { const was = ultraOn(); setMask(true); if (was) setTimeout(() => ultraSet(true), 200); };
+$("maskoff").onclick = () => { const was = ultraOn(); setMask(false); if (was) setTimeout(() => ultraSet(true), 200); };
 function renderState() {
   const s = status;
   let t;
