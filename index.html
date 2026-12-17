@@ -751,7 +751,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <h3>Actuation Point</h3>
       <p class="lede">Where the selected keys fire. With Intent on, this is the fast-press point.</p>
       <div class="slider"><div class="row"><span>Actuation distance</span><b id="actv"></b></div>
-        <input type="range" id="act" min="10" max="3400" step="10"></div>
+        <input type="range" id="act" min="100" max="3400" step="10"></div>
       <div class="btns"><button id="applyact" class="small">Apply actuation</button></div>
     </div>
     <div class="panel" id="pRT">
@@ -3866,7 +3866,7 @@ async function loadCal() {
     k.range = k.bottom > k.top && k.bottom < 4096 && k.bottom - k.top >= 300 ? k.bottom - k.top : 0;
   }
   if (!calSess) calShowRem();
-  drawKb(); listSocd(); listAdv(); try { kbCheckShow(); } catch (e) {}
+  drawKb(); listSocd(); listAdv(); try { kbCheckShow(); deepNote(); } catch (e) {}
   if (!calSess && !kcBusy) setTimeout(() => kcScanProfiles().catch(() => {}), 1500);
 }
 function keyName(k) {
@@ -6312,6 +6312,8 @@ $("calrestore").onclick = () => calRestoreBest("calmsg");
 // actuation held nothing. Say what that means for the keys as they are set now.
 function deepNote() {
   const e = $("deepnote"); if (!e || XON()) return;
+  try { if (kbIssues().some(x => x.id === "cal")) { e.textContent = "Calibrate first: with the placeholder calibration every distance is squeezed, so a slow press fires only ~0.2 mm after a fast one and Intent can't be felt. After calibrating it waits 0.5 mm past each key's actuation."; e.style.color = "var(--warn)"; return; } } catch (x) {}
+  e.style.color = "";
   const d = +$("deep").value, acts = keys.filter(k => k.idx && k.act).map(k => k.act);
   if (!acts.length) { e.textContent = ""; return; }
   const eff = acts.map(a => Math.min(3060, Math.max(d, a + 500))), lo = Math.min(...eff), hi = Math.max(...eff), above = acts.filter(a => a + 500 > d).length;
@@ -6381,7 +6383,9 @@ function kbIssues() {
     if (over.length) out.push({id: "over", text: `${over.map(k => `${keyName(k)} (${Math.round((k.maxTr / k.range - 1) * 100)}% deeper)`).join(", ")} ${over.length === 1 ? "goes" : "go"} well past ${over.length === 1 ? "its" : "their"} calibrated bottom: depth reads too deep there.`, fix: "Calibrate", run: () => kcGo("cal")});
   }
   const sh = ks.filter(k => k.act > 0 && k.act < 100);
-  if (sh.length) out.push({id: "act", text: `${sh.map(keyName).join(", ")} actuate${sh.length === 1 ? "s" : ""} at ${sh.map(k => (k.act / 1000).toFixed(2)).filter((v, i, a) => a.indexOf(v) === i).join(" / ")} mm, inside the sensor's noise: they can press by themselves. 0.10 mm or more is safe.`, fix: "Show them", run: () => kcGo("keys", sh)});
+  if (sh.length) out.push({id: "act", text: `${sh.map(keyName).join(", ")} ${sh.length === 1 ? "is" : "are"} set to ${sh.map(k => (k.act / 1000).toFixed(2)).filter((v, i, a) => a.indexOf(v) === i).join(" / ")} mm actuation, inside the sensor's noise` + ((kbBuild || 0) >= 55 ? " (firmware 55 treats it as 0.10 mm)." : ": they can press by themselves (ghost presses)."), fix: "Set to 0.10 mm", run: async () => {
+    for (let i = 0; i < sh.length; i += 20) { const part = sh.slice(i, i + 20), p = [0x40, part.length]; part.forEach(k => p.push(k.idx, 100, 0)); await stockSend(p); }
+    await sleep(150); await loadCal(); msg("asgmsg", `${sh.map(keyName).join(", ")} now actuate at 0.10 mm.`, "good"); }, fix2: "Show them", run2: () => kcGo("keys", sh)});
   return out;
 }
 function kbCheckShow() {

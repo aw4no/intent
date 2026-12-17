@@ -1,37 +1,47 @@
 {
-  "core": "1.1.86",
-  "page": 123,
-  "notes": "Intent 1.1.86: the actuation and Rapid Trigger sliders show their value while you drag (they looked stuck). Calibration backups only keep measured calibrations, so a reset calibration can no longer overwrite your good one, and the keyboard check offers to restore the newest measured calibration it has. No firmware change.",
+  "core": "1.1.87",
+  "page": 124,
+  "notes": "Intent 1.1.87 + firmware build 55: fixes ghost presses (build 53-54 re-pressed a key held after Rapid Trigger released it), actuation under 0.10 mm now acts as 0.10 mm, the actuation slider starts at 0.10 mm, and the keyboard check sets noise-level keys to 0.10 mm in one click. Flash build 55 from App & Updates, then calibrate.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "e100b3269df7ca14ed644186c49164dec4b385814d851aa60efbce449aa63654",
+    "index.html": "479e4ac1140fecb9b7a77e9e32ca75800cb84c73f640cac0745a7bc8f0a0bf75",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "93989da7c0ba3e8a329a8f56716783e4940ebcb3ec3ffab02ae8b5fe0cd9db27"
+    "version.json": "29e7d4fe9d3d368e5ce62cf42a40693ed3ceb4dd26185dde51f7a3ce3ef0f02a"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1133734,
+    "index.html": 1134521,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31
   },
   "firmware": {
-    "build": 54,
+    "build": 55,
     "file": "firmware/Intent-firmware-updater.exe",
-    "sha256": "885787069d7d29ca6f3974804875deecfe3b7ef5f02670b9892ff37011924f1a",
+    "sha256": "03fcd2b7600bcfc4114401c4ed783a287da9e46fde848a8a7ed0d3430108203a",
     "size": 5323264,
-    "notes": "Build 54: slow presses are held until 0.5 mm past each key's actuation; long slow presses are no longer read as fast."
+    "notes": "Build 55: no more ghost presses after a Rapid Trigger release; actuation under 0.10 mm acts as 0.10 mm."
   },
   "firmwares": [
     {
+      "id": "intent-55",
+      "name": "Intent build 55 (newest)",
+      "kind": "intent",
+      "build": 55,
+      "file": "firmware/Intent-firmware-updater.exe",
+      "sha256": "03fcd2b7600bcfc4114401c4ed783a287da9e46fde848a8a7ed0d3430108203a",
+      "size": 5323264,
+      "notes": "Build 55: no more ghost presses after a Rapid Trigger release; actuation under 0.10 mm acts as 0.10 mm."
+    },
+    {
       "id": "intent-54",
-      "name": "Intent build 54 (newest)",
+      "name": "Intent build 54",
       "kind": "intent",
       "build": 54,
-      "file": "firmware/Intent-firmware-updater.exe",
+      "file": "firmware/Intent-build54-updater.exe",
       "sha256": "885787069d7d29ca6f3974804875deecfe3b7ef5f02670b9892ff37011924f1a",
       "size": 5323264,
       "notes": "Build 54: slow presses are held until 0.5 mm past each key's actuation; long slow presses are no longer read as fast."
