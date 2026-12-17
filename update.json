@@ -146,5 +146,12 @@
    "size": 5323264,
    "notes": "The firmware the keyboard came with. Intent Trigger, the Xbox controller, the lighting studio and the other Intent features stop working until you flash Intent again."
   }
- ]
+ ],
+ "lite": {
+  "version": "2.0.0",
+  "file": "lite/Intent-Lite.exe",
+  "sha256": "ba0422ac4f9dd073f9f0d8264cf27c5dec3bf999f2b6d8e482eec1343dacfa71",
+  "size": 2404352,
+  "notes": "Intent Lite 2.0.0 (beta): the same Intent page in Windows' own WebView2, with the app in Rust. Download 1 MB instead of 151 MB; screen capture shrinks the screen on the graphics card; no PowerShell running in the background."
+ }
 }
