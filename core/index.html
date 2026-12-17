@@ -668,7 +668,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
     <div class="intgrid">
       <div class="intcard">
         <div class="intk">1 · On press</div>
-        <p class="label">A fast press fires at your actuation point. A slow press (a resting finger, a creeping movement key) waits until it is really deep.</p>
+        <p class="label">A fast press fires at your actuation point. A slow press (a resting finger, a creeping movement key) fires at the depth set below if that is deeper than your actuation; otherwise at your actuation too.</p>
         <div class="slider"><div class="row"><span>Fast above</span><b id="speedv"></b></div>
           <input type="range" id="speed" min="5" max="300" step="1"></div>
         <div class="slider"><div class="row"><span>Slow presses fire at</span><b id="deepv"></b></div>
@@ -6310,15 +6310,21 @@ $("calrestore").onclick = () => calRestoreBest("calmsg");
 
 // build 54: a slow press waits until max(deep point, the key's own actuation + 0.5 mm): a deep point above the
 // actuation held nothing. Say what that means for the keys as they are set now.
+// build 56: the deep point is exactly the user's. At or above a key's actuation, slow presses fire at that actuation
+// (like fast ones); set deeper, slow presses wait for it.
 function deepNote() {
   const e = $("deepnote"); if (!e || XON()) return;
-  try { if (kbIssues().some(x => x.id === "cal")) { e.textContent = "Calibrate first: with the placeholder calibration every distance is squeezed, so a slow press fires only ~0.2 mm after a fast one and Intent can't be felt. After calibrating it waits 0.5 mm past each key's actuation."; e.style.color = "var(--warn)"; return; } } catch (x) {}
+  const mm = v => (v / 1000).toFixed(2) + " mm";
   e.style.color = "";
   const d = +$("deep").value, acts = keys.filter(k => k.idx && k.act).map(k => k.act);
   if (!acts.length) { e.textContent = ""; return; }
-  const eff = acts.map(a => Math.min(3060, Math.max(d, a + 500))), lo = Math.min(...eff), hi = Math.max(...eff), above = acts.filter(a => a + 500 > d).length;
-  if ((kbBuild || 0) >= 54) e.textContent = above ? `Per key, a slow press waits until ${mm(lo)}${hi > lo ? "–" + mm(hi) : ""}: never less than 0.5 mm past that key's own actuation.` : "";
-  else e.textContent = above ? `This is not deeper than the actuation of ${above} keys, so a slow press there types anyway. Firmware build 54 waits until 0.5 mm past each key's actuation.` : "";
+  const deeper = acts.filter(a => d > a).length, mn = Math.min(...acts), mx = Math.max(...acts);
+  let t = !deeper ? `At or under your actuation (${mm(mn)}${mx > mn ? "–" + mm(mx) : ""}): slow presses fire at your actuation, the same as fast ones. Move it deeper only if you want slow presses (a resting finger) to need a deeper press.`
+    : deeper === acts.length ? `Deeper than your actuation: a slow press waits until ${mm(d)}; a fast one fires at your actuation.`
+    : `Keys whose actuation is shallower than ${mm(d)} make slow presses wait until ${mm(d)}; the rest fire at their actuation.`;
+  try { if (kbIssues().some(x => x.id === "cal")) { t += " Calibrate first: with the placeholder calibration every distance is off."; e.style.color = "var(--warn)"; } } catch (x) {}
+  if ((kbBuild || 0) && kbBuild < 56 && kbBuild >= 54) t += " (Firmware 54-55 adds 0.5 mm to every slow press: flash build 56.)";
+  e.textContent = t;
 }
 // ---------- keyboard check (1.1.84): what quietly breaks typing or every depth feature, with a fix for each
 // - typing keys remapped away from their letter (IROK's original key map: A and S)

@@ -1,37 +1,47 @@
 {
-  "core": "1.1.87",
-  "page": 124,
-  "notes": "Intent 1.1.87 + firmware build 55: fixes ghost presses (build 53-54 re-pressed a key held after Rapid Trigger released it), actuation under 0.10 mm now acts as 0.10 mm, the actuation slider starts at 0.10 mm, and the keyboard check sets noise-level keys to 0.10 mm in one click. Flash build 55 from App & Updates, then calibrate.",
+  "core": "1.1.88",
+  "page": 125,
+  "notes": "Intent 1.1.88 + firmware build 56: a slow press fires at the actuation you set again (builds 54-55 made it wait 0.5 mm deeper). \"Slow presses fire at\" only delays slow presses if you set it deeper than your actuation. Flash build 56 from App & Updates.",
   "files": {
     "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
     "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-    "index.html": "479e4ac1140fecb9b7a77e9e32ca75800cb84c73f640cac0745a7bc8f0a0bf75",
+    "index.html": "2d7892f1032176f9af89fc04ed34e3c3dc5175f401bfefb77b191bdfdc53fba3",
     "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
     "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-    "version.json": "29e7d4fe9d3d368e5ce62cf42a40693ed3ceb4dd26185dde51f7a3ce3ef0f02a"
+    "version.json": "c02eaf245317fdbe180697d9e68b393bad1c29e7d74bc8f15e76f6dda9c868ad"
   },
   "sizes": {
     "core.js": 36880,
     "preload.js": 838,
-    "index.html": 1134521,
+    "index.html": 1134862,
     "icon.png": 16493,
     "tray.png": 1599,
     "version.json": 31
   },
   "firmware": {
-    "build": 55,
+    "build": 56,
     "file": "firmware/Intent-firmware-updater.exe",
-    "sha256": "03fcd2b7600bcfc4114401c4ed783a287da9e46fde848a8a7ed0d3430108203a",
+    "sha256": "3c2a9bf02394a2a6e3fb83d39f3bdfc911e169f6e0f064508d20ca66bc88ba3f",
     "size": 5323264,
-    "notes": "Build 55: no more ghost presses after a Rapid Trigger release; actuation under 0.10 mm acts as 0.10 mm."
+    "notes": "Build 56: slow presses fire at your actuation unless you set the slow-press depth deeper; keeps the build 55 ghost-press fix."
   },
   "firmwares": [
     {
+      "id": "intent-56",
+      "name": "Intent build 56 (newest)",
+      "kind": "intent",
+      "build": 56,
+      "file": "firmware/Intent-firmware-updater.exe",
+      "sha256": "3c2a9bf02394a2a6e3fb83d39f3bdfc911e169f6e0f064508d20ca66bc88ba3f",
+      "size": 5323264,
+      "notes": "Build 56: slow presses fire at your actuation unless you set the slow-press depth deeper; keeps the build 55 ghost-press fix."
+    },
+    {
       "id": "intent-55",
-      "name": "Intent build 55 (newest)",
+      "name": "Intent build 55",
       "kind": "intent",
       "build": 55,
-      "file": "firmware/Intent-firmware-updater.exe",
+      "file": "firmware/Intent-build55-updater.exe",
       "sha256": "03fcd2b7600bcfc4114401c4ed783a287da9e46fde848a8a7ed0d3430108203a",
       "size": 5323264,
       "notes": "Build 55: no more ghost presses after a Rapid Trigger release; actuation under 0.10 mm acts as 0.10 mm."
