@@ -37,7 +37,7 @@ static uint8_t *intent_cmd(uint8_t op) {
 static void lift_set(uint8_t on,uint16_t speed) {
     uint8_t *q=intent_cmd(0x41);q[8]=1;p16(0x8115c+10,1000);p16(0x8115c+12,80);memset(q+14,0xff,8);
     q[22]=on;p16(0x8115c+23,speed);board_dispatch_hook();
-    CHECK(last_reply[8]==0&&last_reply[9]==24&&last_reply[38]==on&&(last_reply[39]|last_reply[40]<<8)==speed);
+    CHECK(last_reply[8]==0&&last_reply[9]==25&&last_reply[38]==on&&(last_reply[39]|last_reply[40]<<8)==speed);
 }
 static void setup(uint8_t lift_on) {
     setup_wasd();scan_model=NULL;press_model=ledger_append;release_model=ledger_remove;
@@ -103,10 +103,10 @@ static void slots_full(void) {
 static void record(void) {
     struct intent_config c=intent_default_config(),d;c.lift_on=1;c.lift_speed=55;
     uint8_t r[INTENT_RECORD_BYTES];intent_record_encode(c,2,r);
-    CHECK(r[4]==3&&intent_record_decode(r,2,&d)&&d.lift_on==1&&d.lift_speed==55&&d.glow==1&&d.glow_bright==200);
+    CHECK(r[4]==4&&intent_record_decode(r,2,&d)&&d.lift_on==1&&d.lift_speed==55&&d.glow==1&&d.glow_bright==200);
     { struct intent_config g=c;g.glow=1|(6<<1);g.glow_bright=90;uint8_t q[INTENT_RECORD_BYTES];intent_record_encode(g,2,q);
       CHECK(intent_record_decode(q,2,&d)&&d.glow==(1|(6<<1))&&d.glow_bright==90);
-      q[23]=1|(7<<1);intent_put(q+28,intent_crc32(q,28),4);CHECK(!intent_record_decode(q,2,&d));          /* no shape 7 */
+      q[23]=1|(7<<1);intent_put(q+44,intent_crc32(q,44),4);CHECK(!intent_record_decode(q,2,&d));          /* no shape 7 (v4: CRC at 44) */
       intent_record_encode(g,2,q);q[4]=2;q[23]=q[24]=0;intent_put(q+28,intent_crc32(q,28),4);             /* a v0.21..v0.39 record */
       CHECK(intent_record_decode(q,2,&d)&&d.lift_on==1&&d.glow==1&&d.glow_bright==200); }
     r[4]=1;r[20]=r[21]=r[22]=r[23]=r[24]=0;intent_put(r+28,intent_crc32(r,28),4);       /* a v0.20 record */

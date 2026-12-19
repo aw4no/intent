@@ -47,6 +47,7 @@ bool board_test_install(const uint8_t *wire);
 void board_test_evaluation_hook(void);
 uint32_t board_test_cycle(void) __attribute__((weak));
 struct intent_state *board_test_intent(void);
+struct intent_ultra *board_test_ultra(void);
 void board_test_intent_last(uint8_t *kind,uint16_t *travel,uint16_t *speed,uint8_t *seq);
 #else
 #define RAM(a) ((void *)(uintptr_t)(a))

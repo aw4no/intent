@@ -1,19 +1,19 @@
 {
- "core": "1.1.93",
- "page": 130,
- "notes": "Intent 1.1.93: screen lighting runs on your graphics card. Each screen frame stays on the GPU and only the few pixels the lighting needs are read back (no full screen copy in RAM). Health bars, numbers and Genshin icons read the same; colours are more accurate. Ultraclick from 1.1.92 unchanged.",
+ "core": "1.1.94",
+ "page": 131,
+ "notes": "Intent 1.1.94: Ultraclick on the Everglide AE64 Pro (Intent firmware v0.45, install it on App & Updates). Same as on the MG75: every key shows 0.10 mm; a press on purpose fires just past 0.10 mm, slow pressure at your click point. Keys with depth-based advanced actions and Fn keep their own actuation; SOCD pairs keep Ultraclick. Also: the AE64's last-press readout now names taps and Ultraclick presses.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "5c928f46e77ea5b2db616da8fd086ed8adf5dbae61ec2cd7ac876fd02d951a37",
+  "index.html": "4f900577c4368c7af57b9e68e6ac6a3a67a36cdd6f6d24fec9270dd68051eb96",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "6ef724062a24ff68023c6ce07b144e40c4f04774b4a413085ed6d1c6c5398bf2"
+  "version.json": "deafbc976e716cf1c7926506888342da2fe0bc57fd6993fd362a78b6c826ce40"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1147807,
+  "index.html": 1153298,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31

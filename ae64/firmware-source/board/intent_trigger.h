@@ -38,7 +38,7 @@
 /* Per-profile flash record, placed after the Main RGB record in the 8 KiB
  * profile allocation (board_port.c asserts the boundaries). */
 #define INTENT_RECORD_OFFSET 0x1f00u
-#define INTENT_RECORD_BYTES 32u
+#define INTENT_RECORD_BYTES 48u           /* v4 (v0.45): 48; v1..v3 records are 32 */
 
 /* A press being judged (v0.23). The owner is always key+1 (board_port gives
  * each physical key its own ledger identity), so it is not stored.
@@ -347,8 +347,91 @@ static inline int intent_lift_step(struct intent_state *s,struct intent_lift *l,
     if(q>=INTENT_LIFT_WINDOW_Q) { t->travel=travel_um;t->clock=s->clock; }          /* slow so far: look again */
     return 0;
 }
+/* ---------- Ultraclick (v0.45) ----------
+ * Intent's second action, as on the MG75 (firmware build 58): a press that is proven deliberate fires as soon as it
+ * passes the Ultraclick point (0.10 mm), before the key's own actuation. The key's own actuation (the app sets it to
+ * a click point, 1.20 mm by default) is where everything else fires: a slow press, a resting finger, sensor noise
+ * and every key Ultraclick doesn't use. So nothing can fire at 0.10 mm unless a finger really moved it there.
+ *   proven deliberate: from the top (armed), the key went INTENT_HOLD_DIST_UM down at the speed line or faster,
+ *     in a window where it never stopped (1 ms) or eased off. A single reading step of the kind the AE64 makes
+ *     near the top (INTENT_JUMP_*: big and sudden, from a key that was nearly still) starts the window after it,
+ *     so a resting finger that "steps" past 0.10 mm is not a press. Two big steps in a row are a fast finger,
+ *     not a reading step: the window then counts from before the first one (v0.23's rule restarted the window on
+ *     every big step, so a really fast press, over ~400 mm/s, could never be proven).
+ *   fired early: the board shows the key's press to the native processor (remaps, Fn layers, SOCD as usual) and
+ *     remembers it (early). Its own press later, at the click point, is then hidden (the PC already has it) and
+ *     its own release lets it go. A key let go before the click point is released by the board when it is back
+ *     within a third of the Ultraclick point from the top (no own release ever comes for it).
+ * Slots track the keys moving from the top (a key that stops for a long time gives its slot to a moving one). */
+#define ULTRA_SLOTS 5u
+#define ULTRA_MIN_UM 50u
+#define ULTRA_MAX_UM 1000u
+/* ref/t0: start of the window; last/tl: the previous pass; tm: when it last moved down;
+ * pre/tp: where the window started before a big step (kept in case the next pass proves it real); big: the
+ * previous pass was a big step */
+struct ultra_slot { uint8_t key, t0, tm, tl, tp, big; uint16_t ref, last, pre; };
+struct intent_ultra {
+    uint64_t mask;                          /* keys Ultraclick may use (the app leaves out advanced keys and Fn) */
+    uint64_t early;                         /* fired early, not yet handed over to the key's own press */
+    uint16_t point;                         /* um; 0 = off */
+    struct ultra_slot slot[ULTRA_SLOTS];
+};
+static inline bool intent_ultra_valid(uint16_t point) { return point==0u||(point>=ULTRA_MIN_UM&&point<=ULTRA_MAX_UM); }
+static inline void intent_ultra_defaults(struct intent_ultra *u) {
+    uint8_t *p=(uint8_t *)u;for(unsigned i=0;i<sizeof(*u);i++)p[i]=0;
+    for(unsigned i=0;i<ULTRA_SLOTS;i++)u->slot[i].key=INTENT_NONE;
+}
+static inline bool intent_ultra_on(const struct intent_state *s,const struct intent_ultra *u) { return u->point&&intent_active(s); }
+static inline void intent_ultra_forget(struct intent_ultra *u,unsigned key) {
+    for(unsigned i=0;i<ULTRA_SLOTS;i++)if(u->slot[i].key==key)u->slot[i].key=INTENT_NONE;
+}
+/* One pass of a key that is armed, not pressed (no event pending, latch clear) and not early.
+ * true = fire it now; *speed = the speed it proved (mm/s). */
+static inline bool intent_ultra_step(const struct intent_state *s,struct intent_ultra *u,unsigned key,uint16_t travel,uint16_t *speed) {
+    const uint8_t now=s->fine;
+    int i=-1,free=-1,old=0;uint8_t oldest=0;
+    for(unsigned j=0;j<ULTRA_SLOTS;j++) {
+        if(u->slot[j].key==key) { i=(int)j;break; }
+        if(u->slot[j].key==INTENT_NONE) { if(free<0)free=(int)j; }
+        else if((uint8_t)(now-u->slot[j].tm)>=oldest) { oldest=(uint8_t)(now-u->slot[j].tm);old=(int)j; }
+    }
+    if(travel<=INTENT_ARM_UM) { if(i>=0)u->slot[i].key=INTENT_NONE;return false; }   /* at the top: a new press starts afresh */
+    if(i<0) {
+        i=free>=0?free:old;                                    /* all in use: the one that moved longest ago */
+        /* the window starts where the key left the top; the first reading past it is its first step */
+        u->slot[i]=(struct ultra_slot){(uint8_t)key,now,now,now,now,0,INTENT_ARM_UM,INTENT_ARM_UM,INTENT_ARM_UM};
+    }
+    struct ultra_slot *sl=&u->slot[i];
+    const uint8_t dts=(uint8_t)(now-sl->tl);
+    if(travel>sl->last)sl->tm=now;
+    if(travel<sl->ref||(uint8_t)(now-sl->tm)>=INTENT_FINE_PER_MS) {          /* eased off, or still for 1 ms: start over */
+        sl->ref=travel;sl->t0=now;sl->tm=now;sl->big=0;
+    } else if(travel>=sl->last+INTENT_JUMP_UM &&
+              (uint32_t)(travel-sl->last)*INTENT_FINE_PER_MS>=(uint32_t)INTENT_JUMP_SPEED*(dts?dts:1u)) {
+        if(sl->big) { sl->ref=sl->pre;sl->t0=sl->tp; }                        /* a second big step: a fast finger */
+        else { sl->pre=sl->ref;sl->tp=sl->t0;sl->ref=travel;sl->t0=now;sl->big=1; }   /* one big step: maybe the sensor */
+    } else sl->big=0;
+    bool go=false;
+    const uint32_t down=(uint32_t)travel-sl->ref,dt=(uint8_t)(now-sl->t0);
+    if(travel>=u->point&&down>=INTENT_HOLD_DIST_UM) {
+        uint32_t v=down*INTENT_FINE_PER_MS/(dt?dt:1u);
+        if(v>=s->speed) { if(speed)*speed=(uint16_t)(v>65534u?65534u:v);go=true; }
+    }
+    const uint32_t window=INTENT_HOLD_DIST_UM*INTENT_FINE_PER_MS/INTENT_MIN_SPEED+8u;   /* 6.9 ms */
+    if(!go&&dt>=window) { sl->ref=travel;sl->t0=now;sl->big=0; }             /* slow so far: look again */
+    sl->last=travel;sl->tl=now;
+    if(go)sl->key=INTENT_NONE;
+    return go;
+}
+/* An early key, one pass: true = let it go now (back near the top without ever reaching its own press, or its
+ * reading is no longer valid). */
+static inline bool intent_ultra_letgo(const struct intent_ultra *u,uint16_t travel,bool valid) {
+    const uint16_t point=u->point?u->point:100u;
+    return !valid||travel<point-point/3u;
+}
+
 /* ---------- persistent record ---------- */
-struct intent_config { uint8_t enabled; uint16_t deep_um,speed; uint64_t key_mask; uint8_t lift_on; uint16_t lift_speed; uint8_t glow,glow_bright; };
+struct intent_config { uint8_t enabled; uint16_t deep_um,speed; uint64_t key_mask; uint8_t lift_on; uint16_t lift_speed; uint8_t glow,glow_bright; uint16_t ultra; uint64_t ultra_mask; };
 /* v3 (v0.40): the key press glow, [0] bit 0 on, bits 1..3 shape 0..6; brightness 1..255 */
 static inline bool intent_glow_valid(uint8_t glow,uint8_t bright) { return !(glow&0xf0u)&&((glow>>1)&7u)<=6u&&(bright||!(glow&1u)); }
 
@@ -361,32 +444,36 @@ static inline void intent_put(uint8_t *p,uint64_t v,unsigned n) { for(unsigned i
 static inline uint64_t intent_get(const uint8_t *p,unsigned n) { uint64_t v=0;for(unsigned i=0;i<n;i++)v|=(uint64_t)p[i]<<(8*i);return v; }
 
 static inline struct intent_config intent_current(const struct intent_state *s) {
-    return (struct intent_config){s->enabled,s->deep_um,s->speed,s->key_mask,0,0,1,200};
+    return (struct intent_config){s->enabled,s->deep_um,s->speed,s->key_mask,0,0,1,200,0,0};
 }
 static inline struct intent_config intent_default_config(void) {
-    return (struct intent_config){INTENT_DEFAULT_ENABLED,INTENT_DEFAULT_DEEP_UM,INTENT_DEFAULT_SPEED,~UINT64_C(0),0,0,1,200};
+    return (struct intent_config){INTENT_DEFAULT_ENABLED,INTENT_DEFAULT_DEEP_UM,INTENT_DEFAULT_SPEED,~UINT64_C(0),0,0,1,200,0,0};
 }
 static inline void intent_apply(struct intent_state *s,struct intent_config c) {
     s->enabled=c.enabled;s->deep_um=c.deep_um;s->speed=c.speed;s->key_mask=c.key_mask;
 }
 static inline void intent_record_encode(struct intent_config c,uint8_t profile,uint8_t out[INTENT_RECORD_BYTES]) {
     for(unsigned i=0;i<INTENT_RECORD_BYTES;i++)out[i]=0;
-    out[0]='I';out[1]='N';out[2]='T';out[3]='1';out[4]=3;out[5]=profile;out[6]=c.enabled;
+    out[0]='I';out[1]='N';out[2]='T';out[3]='1';out[4]=4;out[5]=profile;out[6]=c.enabled;
     intent_put(out+8,c.deep_um,2);intent_put(out+10,c.speed,2);intent_put(out+12,c.key_mask,8);
     out[20]=c.lift_on;intent_put(out+21,c.lift_speed,2);           /* v2 (v0.21): Intent on lift */
     out[23]=c.glow;out[24]=c.glow_bright;                          /* v3 (v0.40): key press glow */
-    intent_put(out+28,intent_crc32(out,28),4);
+    intent_put(out+25,c.ultra,2);intent_put(out+28,c.ultra_mask,8); /* v4 (v0.45): Ultraclick point, its keys */
+    intent_put(out+44,intent_crc32(out,44),4);
 }
 /* Erased flash (all 0xff), a different profile, bad CRC or out-of-range
- * values are rejected; the caller then uses defaults. */
+ * values are rejected; the caller then uses defaults. v1..v3 are 32 bytes (CRC at 28), v4 48 (CRC at 44). */
 static inline bool intent_record_decode(const uint8_t *in,uint8_t profile,struct intent_config *c) {
-    if(!in||in[0]!='I'||in[1]!='N'||in[2]!='T'||in[3]!='1'||(in[4]<1||in[4]>3)||in[5]!=profile||in[7])return false;
-    for(unsigned i=in[4]==3?25u:in[4]==2?23u:20u;i<28;i++)if(in[i])return false;      /* v1 records: lift off */
-    if((uint32_t)intent_get(in+28,4)!=intent_crc32(in,28))return false;
-    struct intent_config v={in[6],(uint16_t)intent_get(in+8,2),(uint16_t)intent_get(in+10,2),intent_get(in+12,8),
-                            in[4]>=2?in[20]:0u,in[4]>=2?(uint16_t)intent_get(in+21,2):0u,in[4]==3?in[23]:1u,in[4]==3?in[24]:200u};
-    if(!intent_config_valid(v.enabled,v.deep_um,v.speed)||!intent_lift_valid(v.lift_on,v.lift_speed)||!intent_glow_valid(v.glow,v.glow_bright))return false;
-    *c=v;return true;
+    if(!in||in[0]!='I'||in[1]!='N'||in[2]!='T'||in[3]!='1'||(in[4]<1||in[4]>4)||in[5]!=profile||in[7])return false;
+    const unsigned v=in[4],crc_at=v==4u?44u:28u;
+    if(v==4u) { if(in[27])return false;for(unsigned i=36;i<44;i++)if(in[i])return false; }
+    else for(unsigned i=v==3?25u:v==2?23u:20u;i<28;i++)if(in[i])return false;      /* v1 records: lift off */
+    if((uint32_t)intent_get(in+crc_at,4)!=intent_crc32(in,crc_at))return false;
+    struct intent_config x={in[6],(uint16_t)intent_get(in+8,2),(uint16_t)intent_get(in+10,2),intent_get(in+12,8),
+                            v>=2?in[20]:0u,v>=2?(uint16_t)intent_get(in+21,2):0u,v>=3?in[23]:1u,v>=3?in[24]:200u,
+                            v==4?(uint16_t)intent_get(in+25,2):0u,v==4?intent_get(in+28,8):0u};
+    if(!intent_config_valid(x.enabled,x.deep_um,x.speed)||!intent_lift_valid(x.lift_on,x.lift_speed)||!intent_glow_valid(x.glow,x.glow_bright)||!intent_ultra_valid(x.ultra))return false;
+    *c=x;return true;
 }
 
 static inline void intent_clear(struct intent_state *s) {

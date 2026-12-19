@@ -85,6 +85,7 @@ static uint8_t main_rgb_loaded_profile;
 /* Intent Trigger state lives outside board_state: board_state is asserted
  * against the whole reservation and only ~144 B of it remain free. */
 static struct intent_state intent;
+static struct intent_ultra ultra;                   /* v0.45 Ultraclick */
 /* Intent on lift (v0.21): 24 B in the 32 B the board state's alignment leaves
  * at the start of the reservation (memory.ld places .bss.front first). */
 static struct intent_lift lift __attribute__((section(".bss.front")));
@@ -102,7 +103,7 @@ static struct { uint8_t seq,key,kind,age; uint16_t travel,speed; } intent_last;
  * (1/64 ms, wraps every second), what (1 scanner/processor state, 2 press call, 3 release call) and four bytes.
  * It changes nothing the keyboard does: it is how the native key pipeline gets measured before Intent takes
  * over the press decision. */
-#define TRACE_N 30u
+#define TRACE_N 16u                    /* v0.45: was 30; the app drains 9 per reply */
 static struct { uint8_t key,head,len,last9,last8,lastf,lost,pad; struct { uint16_t t;uint8_t what,a,b,c; } e[TRACE_N]; } trace;
 static uint16_t live_at;
 #define LIVE_TIMEOUT_MS 2500u
@@ -247,13 +248,15 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
     clear(r,64);copy(r,q,8);uint8_t status=GP_VENDOR_OK;
     if(q[2]!=1||q[3])status=GP_VENDOR_FORMAT;
     else if(q[1]==0x41) {
-        uint16_t deep=get16(q+10),speed=get16(q+12),lift_speed=get16(q+23);
+        uint16_t deep=get16(q+10),speed=get16(q+12),lift_speed=get16(q+23),upoint=get16(q+25);
         uint64_t mask=(uint64_t)get32(q+14)|(uint64_t)get32(q+18)<<32;
-        if(q[9]||!intent_config_valid(q[8],deep,speed)||!intent_lift_valid(q[22],lift_speed))status=GP_VENDOR_FORMAT;
+        uint64_t umask=(uint64_t)get32(q+27)|(uint64_t)get32(q+31)<<32;     /* v0.45: Ultraclick point and its keys */
+        if(q[9]||!intent_config_valid(q[8],deep,speed)||!intent_lift_valid(q[22],lift_speed)||!intent_ultra_valid(upoint))status=GP_VENDOR_FORMAT;
         else {
             uint32_t saved=irq_lock();
             intent.enabled=q[8];intent.deep_um=deep;intent.speed=speed;intent.key_mask=mask;
             lift.on=q[22];lift.speed=lift_speed;                 /* v0.21: [22] lift on, [23..24] lift speed (0 = press speed) */
+            ultra.point=upoint;ultra.mask=umask;                 /* v0.45: an early key stays held until it lets go */
             irq_unlock(saved);
         }
     } else if(q[1]==0x42) {
@@ -275,7 +278,7 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
     r[8]=status;
     if(!status) {
         unsigned pending=0;for(unsigned i=0;i<INTENT_SLOTS;i++)pending+=intent_slot_used(intent.slot[i]);
-        r[9]=24;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
+        r[9]=25;r[10]=intent.enabled;r[11]=intent.cycles_per_ms!=0;
         put16(r+12,intent.deep_um);put16(r+14,intent.speed);
         usb_put32(r+16,(uint32_t)intent.key_mask);usb_put32(r+20,(uint32_t)(intent.key_mask>>32));
         usb_put32(r+24,intent.cycles_per_ms);r[28]=(uint8_t)pending;
@@ -285,6 +288,9 @@ static bool intent_request(const uint8_t *q,uint8_t *r) {
         r[38]=lift.on;put16(r+39,lift.speed);put16(r+41,lift.last);r[43]=lift.seq;   /* v0.21: lift, last measured lift speed */
         unsigned parked=0;for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)parked+=lift.slot[i].key!=INTENT_NONE;r[44]=(uint8_t)parked;
         r[45]=intent_last.age;                                  /* v0.23: quarter-ms from the actuation point to firing (255 = n/a) */
+        put16(r+46,ultra.point);                                /* v0.45 (r[9] 25): Ultraclick point (0 off), its keys, keys held early */
+        usb_put32(r+48,(uint32_t)ultra.mask);usb_put32(r+52,(uint32_t)(ultra.mask>>32));
+        { unsigned n=0;for(unsigned k=0;k<64;k++)n+=(unsigned)((ultra.early>>k)&1u);r[56]=(uint8_t)n; }
     }
     return true;
 }
@@ -360,7 +366,7 @@ static bool live_request(const uint8_t *q,uint8_t *r,uint32_t now) {
         return true;
     }
     if(q[2]==1u)live_stop();                           /* 10 51 01: the app stopped, give the LEDs back now */
-    clear(r,64);copy(r,q,8);r[8]=0;r[9]=7;r[10]=live_at!=0;             /* 10 51: version 6 (stop + egg + side LEDs + frame mark + whole frames), live */
+    clear(r,64);copy(r,q,8);r[8]=0;r[9]=8;r[10]=live_at!=0;             /* 10 51: version 6 (stop + egg + side LEDs + frame mark + whole frames), live */
     put16(r+12,(uint16_t)LIVE_TIMEOUT_MS);
     return true;
 }
@@ -379,13 +385,15 @@ static uintptr_t intent_record_address(uint8_t profile) {
     return profile<4u?UINT32_C(0x800b2000)+(uintptr_t)profile*0x4000u+INTENT_RECORD_OFFSET:0;
 }
 static struct intent_config intent_config_now(void) {
-    struct intent_config c=intent_current(&intent);c.lift_on=lift.on;c.lift_speed=lift.speed;c.glow=glow.v;c.glow_bright=glow.bright;return c;
+    struct intent_config c=intent_current(&intent);c.lift_on=lift.on;c.lift_speed=lift.speed;c.glow=glow.v;c.glow_bright=glow.bright;
+    c.ultra=ultra.point;c.ultra_mask=ultra.mask;return c;
 }
 static bool intent_record_saved(uint8_t profile) {
     struct intent_config c,ram=intent_config_now();uintptr_t a=intent_record_address(profile);
     return a&&intent_record_decode(RAM(a),profile,&c)&&c.enabled==ram.enabled&&
            c.deep_um==ram.deep_um&&c.speed==ram.speed&&c.key_mask==ram.key_mask&&
-           c.lift_on==ram.lift_on&&c.lift_speed==ram.lift_speed&&c.glow==ram.glow&&c.glow_bright==ram.glow_bright;
+           c.lift_on==ram.lift_on&&c.lift_speed==ram.lift_speed&&c.glow==ram.glow&&c.glow_bright==ram.glow_bright&&
+           c.ultra==ram.ultra&&c.ultra_mask==ram.ultra_mask;
 }
 /* Called after the native erase, like the other trailers. Programs the
  * current RAM settings and verifies the mapped flash afterwards. */
@@ -400,7 +408,8 @@ static void intent_load_current(void) {
     uint8_t profile=load8(0x82ba8);uintptr_t a=intent_record_address(profile);
     struct intent_config c;
     if(!a||!intent_record_decode(RAM(a),profile,&c))c=intent_default_config();
-    uint32_t saved=irq_lock();intent_apply(&intent,c);lift.on=c.lift_on;lift.speed=c.lift_speed;glow.v=c.glow;glow.bright=c.glow_bright;irq_unlock(saved);
+    uint32_t saved=irq_lock();intent_apply(&intent,c);lift.on=c.lift_on;lift.speed=c.lift_speed;glow.v=c.glow;glow.bright=c.glow_bright;
+    ultra.point=c.ultra;ultra.mask=c.ultra_mask;irq_unlock(saved);
 }
 static bool save_active_trailers(const uint8_t *wire,uint32_t revision,bool enabled,uint32_t usb_revision,
                                  const uint8_t *new_rgb,uint32_t rgb_revision) {
@@ -893,7 +902,7 @@ const uint8_t *board_other_speed(uint8_t speed) {
 }
 int board_usb_initialize(uint8_t bus,uintptr_t base,void (*original_event)(uint8_t,uint8_t)) {
     clear(&state,sizeof(state));state.original_event=original_event;state.usb_base=base;
-    intent_defaults(&intent);intent_lift_defaults(&lift);
+    intent_defaults(&intent);intent_lift_defaults(&lift);intent_ultra_defaults(&ultra);
     live_at=0;egg=0;clear(&intent_last,sizeof(intent_last));   /* the reserved heap is not zeroed at boot */
     state.key_context=GP_NONE;
     state.usb_preference_enabled=true;
@@ -1022,7 +1031,7 @@ static void intent_gate(void) {
     }
     if(!on)return;
     /* new presses: the scanner's event 1, still pending, on a key Intent judges */
-    const uint64_t mask=intent.key_mask&~blocked&~shown;
+    const uint64_t mask=intent.key_mask&~blocked&~shown&~ultra.early;    /* v0.45: Ultraclick's own presses are decided */
     if(!mask)return;
     for(unsigned k=0;k<64;k++) {
         if(!(mask&(UINT64_C(1)<<k)))continue;
@@ -1041,6 +1050,36 @@ static void intent_gate(void) {
           if(ap==255u||(uint32_t)ap*4u>=intent.speed) {   /* 255: it left the top this very pass (or too many keys are down to time it) */ intent_note(k,t,1u,(uint16_t)ap*4u,0u);intent_disarm(&intent,k);continue; } }
         if(intent_defer(&intent,k,0,0,t))gate_hide(r);                          /* Intent waits: the processor doesn't see it */
         else intent_note(k,t,t>=intent.deep_um?3u:4u,0xffffu,255u);              /* past the deep point / no room: now */
+    }
+}
+/* ---------- v0.45 Ultraclick (see intent_trigger.h) ----------
+ * Runs every scan, before intent_gate. Keys it fired early are handled whatever the settings now are, so turning
+ * Ultraclick off, a profile switch or a recalibration never strands one. */
+static void ultra_pass(void) {
+    const bool on=intent_ultra_on(&intent,&ultra);
+    if(!on&&!ultra.early)return;
+    const uint64_t blocked=keyboard_suppression();
+    unsigned key=0;
+    for(unsigned row=1;row<=5;row++)for(unsigned slot=0;slot<row_lengths[row-1];slot++,key++) {
+        const uint64_t bit=UINT64_C(1)<<key;
+        const unsigned col=matrix_columns[row-1][slot];
+        const uintptr_t r=record(row,col);
+        const uint16_t flags=load16(r),travel=load16(r+0x1a);
+        const bool valid=(flags&1u)&&!(flags&8u)&&calibrated(performance(row,col)),pend=(flags&REC_PENDING)!=0;
+        const uint8_t e=load8(r+9);
+        if(ultra.early&bit) {
+            if(pend&&e==1u) { gate_hide(r);ultra.early&=~bit;continue; }        /* its own press: the PC already has it */
+            if((load8(r+8)&1u)||(pend&&e==11u)) { ultra.early&=~bit;continue; }  /* the native side owns it now */
+            if((blocked&bit)||intent_ultra_letgo(&ultra,travel,valid)) { ultra.early&=~bit;gate_show(r,11u); }   /* let go */
+            continue;
+        }
+        if(!on||!(intent.key_mask&ultra.mask&bit)||(blocked&bit)||!valid||!(intent.armed&bit))continue;
+        if(pend||(load8(r+8)&1u)) { intent_ultra_forget(&ultra,key);continue; }    /* its own press got there first */
+        uint16_t v=0;
+        if(intent_ultra_step(&intent,&ultra,key,travel,&v)) {
+            intent_disarm(&intent,key);ultra.early|=bit;
+            gate_show(r,1u);intent_note(key,travel,8u,v,0u);                     /* kind 8: Ultraclick, fired early */
+        }
     }
 }
 /* v0.38 stuck-key guard. Whatever the cause (an event the native processor never acted on, a lift that never
@@ -1065,6 +1104,7 @@ static void stuck_guard(void) {
         const uintptr_t r=key_record(k);
         const bool pend=(load16(r)&REC_PENDING)!=0;
         if((load8(r+8)&1u)||pend) { stuck_down_at[k]=now;continue; }
+        if((ultra.early&(UINT64_C(1)<<k))&&load16(r+0x1a)>=ultra.point) { stuck_down_at[k]=now;continue; }   /* v0.45: held early */
         if(blocked&(UINT64_C(1)<<k)||state.fn_origin[k])continue;
         uint8_t up=(uint8_t)(now-stuck_down_at[k]);
         if(up>=STUCK_LIFT_MS) { up=STUCK_LIFT_MS;stuck_down_at[k]=(uint8_t)(now-STUCK_LIFT_MS); }   /* keep the age from wrapping round */
@@ -1074,6 +1114,7 @@ static void stuck_guard(void) {
         if(parked&&up<STUCK_LIFT_MS)continue;
         for(unsigned i=0;i<INTENT_LIFT_SLOTS;i++)if(lift.slot[i].key==k)lift.slot[i].key=INTENT_NONE;
         for(unsigned i=0;i<INTENT_SLOTS;i++)if(intent.slot[i].key==k)intent.slot[i].key=INTENT_NONE;
+        ultra.early&=~(UINT64_C(1)<<k);
         for(uint32_t i=load32(0x8d1fc);i-->0;) {
             if(i>=KEYBOARD_POLICY_CAPACITY)break;
             if(ledger[i*2u+1u]==(uint8_t)(k+1u)) { uint8_t u=ledger[i*2u];stock_keyboard_release_original(u,k+1u);stuck_count++; }
@@ -1085,6 +1126,7 @@ void board_scan_hook(void) {
     if(!state.initialized)return;
     trace_state();
     intent_update();
+    ultra_pass();
     intent_gate();
     stuck_guard();
     trace_state();
@@ -1203,12 +1245,13 @@ void board_dispatch_hook(void) {
 void board_device_info(void) {
     /* Native 01:02 uses bytes 0–44 of its cleared 64-byte reply.
      * Keep the factory version and UID, then add a versioned tail marker. */
-    static const uint8_t identity[]={'A','E','6','4',1,0,44,0,0};
+    static const uint8_t identity[]={'A','E','6','4',1,0,45,0,0};
     stock_device_info();
     copy(RAM(GP+0x61c+48),identity,sizeof(identity));
 }
 #ifdef AE64_HOST_TEST
 struct intent_state *board_test_intent(void) { return &intent; }
+struct intent_ultra *board_test_ultra(void) { return &ultra; }
 void board_test_intent_last(uint8_t *kind,uint16_t *travel,uint16_t *speed,uint8_t *seq) { *kind=intent_last.kind;*travel=intent_last.travel;*speed=intent_last.speed;*seq=intent_last.seq; }
 const struct gp_report *board_test_report(void) { return &state.report; }
 bool board_test_install(const uint8_t *wire) {
