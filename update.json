@@ -1,37 +1,47 @@
 {
- "core": "1.1.94",
- "page": 131,
- "notes": "Intent 1.1.94: Ultraclick on the Everglide AE64 Pro (Intent firmware v0.45, install it on App & Updates). Same as on the MG75: every key shows 0.10 mm; a press on purpose fires just past 0.10 mm, slow pressure at your click point. Keys with depth-based advanced actions and Fn keep their own actuation; SOCD pairs keep Ultraclick. Also: the AE64's last-press readout now names taps and Ultraclick presses.",
+ "core": "1.1.95",
+ "page": 132,
+ "notes": "Intent 1.1.95 + firmware build 59: fewer USB drop-outs. The keyboard now plugs itself back in when the PC is on but doesn't set it up (the 'dead after boot, unplug and replug' case) or stops reading its keys. Key Health shows why the keyboard last restarted and logs every drop-out; both go into the diagnostics file.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "4f900577c4368c7af57b9e68e6ac6a3a67a36cdd6f6d24fec9270dd68051eb96",
+  "index.html": "9f532bfd2bd3c721b11982bc15d1e37a9aaeaabb6c388c7f4a45c0b3508a7718",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "deafbc976e716cf1c7926506888342da2fe0bc57fd6993fd362a78b6c826ce40"
+  "version.json": "22975c8cdb14a550aa50cec54193425d13c63ec903f89c27f8785cea9179409a"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1153298,
+  "index.html": 1157631,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
  },
  "firmware": {
-  "build": 58,
+  "build": 59,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "35a5150d89514219124ddf917aba1d86377660969b2c6f8c5945bf1e9a0427b4",
+  "sha256": "fdab8fcbb138a85a8eec468755c0c7fe002b39caa8148d05c38cc6030f273200",
   "size": 5323264,
-  "notes": "Build 58: Ultraclick as part of Intent. Presses on purpose fire at the Ultraclick point; your actuation, slow presses and special keys are left as they are."
+  "notes": "Build 59: the keyboard plugs itself back in when the PC is on but doesn't set it up, or stops reading its keys. Records why it last restarted (shown in Key Health)."
  },
  "firmwares": [
   {
+   "id": "intent-59",
+   "name": "Intent build 59 (newest)",
+   "kind": "intent",
+   "build": 59,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "fdab8fcbb138a85a8eec468755c0c7fe002b39caa8148d05c38cc6030f273200",
+   "size": 5323264,
+   "notes": "Build 59: the keyboard plugs itself back in when the PC is on but doesn't set it up, or stops reading its keys. Records why it last restarted (shown in Key Health)."
+  },
+  {
    "id": "intent-58",
-   "name": "Intent build 58 (newest)",
+   "name": "Intent build 58",
    "kind": "intent",
    "build": 58,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build58-updater.exe",
    "sha256": "35a5150d89514219124ddf917aba1d86377660969b2c6f8c5945bf1e9a0427b4",
    "size": 5323264,
    "notes": "Build 58: Ultraclick as part of Intent. Presses on purpose fire at the Ultraclick point; your actuation, slow presses and special keys are left as they are."
