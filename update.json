@@ -1,37 +1,47 @@
 {
- "core": "1.1.95",
- "page": 132,
- "notes": "Intent 1.1.95 + firmware build 59: fewer USB drop-outs. The keyboard now plugs itself back in when the PC is on but doesn't set it up (the 'dead after boot, unplug and replug' case) or stops reading its keys. Key Health shows why the keyboard last restarted and logs every drop-out; both go into the diagnostics file.",
+ "core": "1.1.96",
+ "page": 133,
+ "notes": "Intent 1.1.96 + firmware build 60: fixes double inputs with Ultraclick. A key you let go bounces off the top for a few ms; Ultraclick took that bounce for a new press. It now waits until the key has settled at the top (30 ms); a real re-press in that time still types at your actuation. Also: a keyboard fault now records the full details for the crash message and diagnostics file.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "9f532bfd2bd3c721b11982bc15d1e37a9aaeaabb6c388c7f4a45c0b3508a7718",
+  "index.html": "0703a428d7bcbab89abb796194d8f2e30f3a0a8b4fd4152c659701537b6933e4",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "22975c8cdb14a550aa50cec54193425d13c63ec903f89c27f8785cea9179409a"
+  "version.json": "95183955086f1b8ee3d99588df94d01d52ad0545ee9edd06bd110c441e5f338a"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1157631,
+  "index.html": 1158279,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
  },
  "firmware": {
-  "build": 59,
+  "build": 60,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "fdab8fcbb138a85a8eec468755c0c7fe002b39caa8148d05c38cc6030f273200",
+  "sha256": "a4ecd0a85956ec4485f6db87aac85c4671b7b7a52bf718be6932737fef8e5797",
   "size": 5323264,
-  "notes": "Build 59: the keyboard plugs itself back in when the PC is on but doesn't set it up, or stops reading its keys. Records why it last restarted (shown in Key Health)."
+  "notes": "Build 60: no more phantom Ultraclick presses when a released key bounces off the top (double inputs). Full fault record for crash reports."
  },
  "firmwares": [
   {
+   "id": "intent-60",
+   "name": "Intent build 60 (newest)",
+   "kind": "intent",
+   "build": 60,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "a4ecd0a85956ec4485f6db87aac85c4671b7b7a52bf718be6932737fef8e5797",
+   "size": 5323264,
+   "notes": "Build 60: no more phantom Ultraclick presses when a released key bounces off the top (double inputs). Full fault record for crash reports."
+  },
+  {
    "id": "intent-59",
-   "name": "Intent build 59 (newest)",
+   "name": "Intent build 59",
    "kind": "intent",
    "build": 59,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build59-updater.exe",
    "sha256": "fdab8fcbb138a85a8eec468755c0c7fe002b39caa8148d05c38cc6030f273200",
    "size": 5323264,
    "notes": "Build 59: the keyboard plugs itself back in when the PC is on but doesn't set it up, or stops reading its keys. Records why it last restarted (shown in Key Health)."

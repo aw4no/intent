@@ -6200,7 +6200,7 @@ function loadLife() { try { return JSON.parse(localStorage.getItem("mg75-health"
 function saveLife(h) { try { localStorage.setItem("mg75-health", JSON.stringify(h)); } catch (e) {} }
 const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? Math.round(v / 1e3) + "k" : v >= 1e3 ? (v / 1e3).toFixed(1) + "k" : String(v);
 // ---------- USB connection (build 59): reset cause + self re-plug record at 0x2001BD00, drop-outs logged in this browser
-const LINK_REC = 0x2001BD00;
+const LINK_REC = 0x2001BD00, FAULT_REC = 0x2001BD20 + 4 * 81;   // build 60: fault record after the Ultraclick guard
 const RST_WHY = [[29, "watchdog"], [30, "window watchdog"], [28, "software restart (a firmware update, a crash or an Xbox-mode trial)"], [31, "low-power reset"], [27, "power came on (plugged in, or the PC powered the port)"], [26, "reset pin"]];
 function rstText(f) { for (const [b, t] of RST_WHY) if (f & (1 << b)) return t; return f ? "unknown (" + (f >>> 24).toString(16) + ")" : "not recorded"; }
 function usbLog() { try { return JSON.parse(localStorage.getItem("mg75-usblog") || "[]"); } catch (e) { return []; } }
@@ -6705,6 +6705,7 @@ $("diag").onclick = async () => {
     out.drops = status & 32 ? await tryRead(0x2001B300 + 1526, 9) : null;
     out.guard = (kbBuild || 0) >= 53 ? await tryRead(0x2001B2F0, 16) : null;
     out.usb = (kbBuild || 0) >= 59 ? await tryRead(LINK_REC, 32) : null; out.usbLog = usbLog();
+    out.fault = (kbBuild || 0) >= 60 ? await tryRead(FAULT_REC, 32) : null;
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
@@ -9735,9 +9736,12 @@ async function readBuild() {                  // FILT+380 holds the build from b
   try { const r = status & 16 ? await readMem(FILT + 380, 4) : null, b = r ? u16(r, 0) : 0; kbBuild = b >= 44 && b < 1000 ? b : 0; if ($("stagebuild")) $("stagebuild").textContent = kbBuild ? "BUILD " + kbBuild : "";
     // build 49+: the keyboard restarted itself after an internal fault (instead of freezing with a key held): say so once
     const cr = r && kbBuild >= 49 ? u16(r, 2) : 0;
-    if (cr && readBuild.seen !== cr) { readBuild.seen = cr; const code = (0x08000000 + cr * 4).toString(16).toUpperCase();
+    if (cr && readBuild.seen !== cr) { readBuild.seen = cr; let code = (0x08000000 + cr * 4).toString(16).toUpperCase(), full = null;
+      if (kbBuild >= 60) try { const f = await readMem(FAULT_REC, 32), v = new DataView(f.buffer, f.byteOffset, 32);   // build 60: the whole record
+        if (v.getUint32(0, true) === 0x46524543) { const h = o => v.getUint32(o, true).toString(16).toUpperCase().padStart(8, "0");
+          full = {pc: h(4), lr: h(8), cfsr: h(12), hfsr: h(16), bfar: h(20), sp: h(24), build: v.getUint32(28, true)}; code = full.pc + "/" + full.lr + "/" + full.cfsr; } } catch (e) {}
       msg("cmsg", `The keyboard hit an internal error and restarted itself (code ${code}). Your settings are fine. Tell Claude this code so it can be fixed.`, "warn");
-      try { localStorage.setItem("mg75-crash", JSON.stringify({code, at: new Date().toISOString(), build: kbBuild})); } catch (e) {} } }
+      try { localStorage.setItem("mg75-crash", JSON.stringify({code, full, at: new Date().toISOString(), build: kbBuild})); } catch (e) {} } }
   catch (e) { kbBuild = 0; } upRender(); }
 // ================= Update center: one button to update the app, one to flash the keyboard =================
 // Both run full screen over the page with their own animation, driven by real progress from the app:
