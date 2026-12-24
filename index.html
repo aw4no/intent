@@ -6687,9 +6687,10 @@ async function liveKey() {
   if (!k) { $("mkey").textContent = "Select one key on the board."; return; }
   if (!depthOK(k)) { selUm = null; $("mkey").textContent = keyName(k) + " is read by the second chip, and its stream is not live right now: the live graph needs a left-half key until it is (see Calibration > Right half)."; return; }
   let dep = u16(await readMem(DEPTH + (k.r * 6 + k.c) * 2, 2), 0);
-  if (dep && status & ST_FILTER) { const a = u16(await readMem(FILT + 2 * k.map, 2), 0) & 0xfff; if (a) dep = a; }
-  const rf = u16(await readMem(INT_RAM + 172 + 2 * k.map, 2), 0), rest = rf & 0xfff;
-  const um = dep ? travelUm(dep - rest, k.range, k) : 0;
+  // (no FILT acc here: that is the reading the scan interrupt saw at the key's last press/release decision, not a live
+  // one; it froze Live Travel at the depth of the last press or release while the key had long come back up)
+  const rf = u16(await readMem(INT_RAM + 172 + 2 * k.map, 2), 0), rest = (rf & 0xfff) || k.top;   // no rest point yet: the calibrated top
+  const um = dep && rest ? travelUm(Math.max(0, dep - rest), k.range, k) : 0;
   selUm = um; stageRead();
   $("mdepth").textContent = (um / 1000).toFixed(2) + " mm"; $("mkey").textContent = keyName(k) + (dep ? "" : " (not reachable for live view)");
   const T = cfg.travel; $("mfill").style.width = Math.min(100, um / T * 100) + "%";
