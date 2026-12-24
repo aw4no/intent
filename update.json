@@ -1,37 +1,47 @@
 {
- "core": "1.1.98",
- "page": 135,
- "notes": "Intent 1.1.98 (page only, firmware stays build 61): Live Travel no longer freezes a key part-way down. It showed the reading from the key's last press or release instead of the live sensor, so a released key looked stuck in the middle. The keyboard itself was never affected.",
+ "core": "1.1.99",
+ "page": 136,
+ "notes": "Intent 1.1.99 + firmware build 62: the right half (F7/7/U/J/N and right) is taken at once. Its readings from the second chip used to wait for the keyboard's slow main loop (as slow as ~220 a second); they are now used the moment they arrive, and Ultraclick judges each new reading there. Also fixes a right-half Ultraclick key held lightly being released while still held. Performance shows the right half's frames per second.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "c3f3a950d30ab1992a84f063d868eda8439cdb554515ae7897565d685a33d5f1",
+  "index.html": "b57f8b223a9e2cd3e23c85ea17e8b6232d11f407fef7d80937858647dde718ca",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "5ed874324d5c7b5975a5a4802160936c9a8697ef7add7d50e857cde195cf652f"
+  "version.json": "4eb1b11a6b7a643ff2ad1a0736ca32224976c26749218249dd078121447b4941"
  },
  "sizes": {
   "core.js": 36880,
   "preload.js": 838,
-  "index.html": 1159062,
+  "index.html": 1159813,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 31
  },
  "firmware": {
-  "build": 61,
+  "build": 62,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "fa8719d31a45696fd11a7568e8871272dd041a0a9d48cbf75d4b7bef6ce420ee",
+  "sha256": "0ad18eeee861e906a0f26806df9691a00d0baca5bc7380e703553922c1a6321d",
   "size": 5323264,
-  "notes": "Build 61: Ultraclick runs in the sensor scan (left half fires right after 0.10 mm), exact speed, noise-proof, shorter top-out guard. Includes build 60's double-input fix."
+  "notes": "Build 62: right-half readings taken the moment they arrive (not the main loop), right-half Ultraclick on each reading, fix for a lightly held right-half Ultraclick key being released."
  },
  "firmwares": [
   {
+   "id": "intent-62",
+   "name": "Intent build 62 (newest)",
+   "kind": "intent",
+   "build": 62,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "0ad18eeee861e906a0f26806df9691a00d0baca5bc7380e703553922c1a6321d",
+   "size": 5323264,
+   "notes": "Build 62: right-half readings taken the moment they arrive (not the main loop), right-half Ultraclick on each reading, fix for a lightly held right-half Ultraclick key being released."
+  },
+  {
    "id": "intent-61",
-   "name": "Intent build 61 (newest)",
+   "name": "Intent build 61",
    "kind": "intent",
    "build": 61,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build61-updater.exe",
    "sha256": "fa8719d31a45696fd11a7568e8871272dd041a0a9d48cbf75d4b7bef6ce420ee",
    "size": 5323264,
    "notes": "Build 61: Ultraclick runs in the sensor scan (left half fires right after 0.10 mm), exact speed, noise-proof, shorter top-out guard. Includes build 60's double-input fix."

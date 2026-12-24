@@ -1311,6 +1311,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div><b id="pnoise">—</b><span>sensor noise at rest</span></div>
       <div><b id="pguard">—</b><span>noise guard</span></div>
       <div><b id="pol">—</b><span>right-half link (readings / s)</span></div>
+      <div><b id="prh">—</b><span>right-half frames / s, taken at once (build 62+)</span></div>
       <div class="hide"><b id="pspike">—</b><span id="pspiket"></span></div>
     </div>
     <p class="label" style="margin-top:12px">Noise is how much a key's reading wobbles while nobody touches it. A clean port stays well under 12. At 12 or more the noise guard switches on by itself: it checks a press is still there one scan later (adds at most 0.25 ms) so electrical spikes can't type or light keys.</p>
@@ -6203,6 +6204,7 @@ const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? Math.round(
 // ---------- USB connection (build 59): reset cause + self re-plug record at 0x2001BD00, drop-outs logged in this browser
 const LINK_REC = 0x2001BD00, FAULT_REC = 0x2001BD20 + 4 * 81;   // build 60: fault record after the Ultraclick guard
 const SWEEP_REC = FAULT_REC + 32 + 4 * 81 + 12;                    // build 61: scan-interrupt sweeps (cyc, n, rate)
+const RH_REC = 0x2001C000;                                          // build 62: right-half frames taken in the sweep
 const RST_WHY = [[29, "watchdog"], [30, "window watchdog"], [28, "software restart (a firmware update, a crash or an Xbox-mode trial)"], [31, "low-power reset"], [27, "power came on (plugged in, or the PC powered the port)"], [26, "reset pin"]];
 function rstText(f) { for (const [b, t] of RST_WHY) if (f & (1 << b)) return t; return f ? "unknown (" + (f >>> 24).toString(16) + ")" : "not recorded"; }
 function usbLog() { try { return JSON.parse(localStorage.getItem("mg75-usblog") || "[]"); } catch (e) { return []; } }
@@ -6631,6 +6633,10 @@ async function poll(gen) {
     if (currentTab === "cal") { await liveAll(); if (!calSess && calN++ % 30 === 0) await calQuick(); }   // (no slow full re-read while following a calibration)
     if (currentTab === "cal" && !calSess && status & 32 && (pollN % 4) === 0) await sensorInfo();
     if (currentTab === "perf") { showPerf(); const n = (await readMem(INT_RAM + 343, 1))[0];
+      if ((kbBuild || 0) >= 62) { try { const h = await readMem(RH_REC, 40), fr = u16(h, 30), mode = u16(h, 34), gap = u16(h, 32) / 10;
+        $("prh").textContent = fr ? `${fr.toLocaleString()} · ${["off", "full", "coarse", "full (moving keys)"][mode] || mode} · gap ${gap} ms` : "0";
+        $("prh").style.color = mode === 1 || mode === 3 ? "var(--ok)" : "var(--warn)"; } catch (e) { $("prh").textContent = "n/a"; } }
+      else $("prh").textContent = "—";
       if ((kbBuild || 0) >= 61) { try { const w = await readMem(SWEEP_REC, 12), r = u16(w, 8);
         $("pultra").textContent = r ? (r >= 1000 ? (r / 1000).toFixed(1) + "k" : r) : "0"; $("pultra").style.color = r >= 3000 ? "var(--ok)" : "var(--warn)"; } catch (e) {} }
       else $("pultra").textContent = "—";
@@ -6713,6 +6719,7 @@ $("diag").onclick = async () => {
     out.usb = (kbBuild || 0) >= 59 ? await tryRead(LINK_REC, 32) : null; out.usbLog = usbLog();
     out.fault = (kbBuild || 0) >= 60 ? await tryRead(FAULT_REC, 32) : null;
     out.sweep = (kbBuild || 0) >= 61 ? await tryRead(SWEEP_REC, 12) : null;
+    out.rh = (kbBuild || 0) >= 62 ? await tryRead(RH_REC, 40) : null;
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
