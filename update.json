@@ -1,7 +1,7 @@
 {
- "core": "1.1.99",
+ "core": "1.1.100",
  "page": 136,
- "notes": "Intent 1.1.99 + firmware build 62: the right half (F7/7/U/J/N and right) is taken at once. Its readings from the second chip used to wait for the keyboard's slow main loop (as slow as ~220 a second); they are now used the moment they arrive, and Ultraclick judges each new reading there. Also fixes a right-half Ultraclick key held lightly being released while still held. Performance shows the right half's frames per second.",
+ "notes": "Intent 1.1.100 + firmware build 63: presses Intent holds back (slow presses waiting for the deep point) now go out the moment they may, instead of waiting for the keyboard's slow main loop (up to ~4.5 ms). Includes build 62's right-half speed-up.",
  "files": {
   "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
@@ -19,19 +19,29 @@
   "version.json": 31
  },
  "firmware": {
-  "build": 62,
+  "build": 63,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "0ad18eeee861e906a0f26806df9691a00d0baca5bc7380e703553922c1a6321d",
+  "sha256": "ad1ea8516dfb63a71824ec97fec78d714628fbc2cef0fd4f8c663fc21516ad40",
   "size": 5323264,
-  "notes": "Build 62: right-half readings taken the moment they arrive (not the main loop), right-half Ultraclick on each reading, fix for a lightly held right-half Ultraclick key being released."
+  "notes": "Build 63: held Intent presses fire from the sensor scan (no main-loop wait). Includes build 62 (right half taken at once)."
  },
  "firmwares": [
   {
+   "id": "intent-63",
+   "name": "Intent build 63 (newest)",
+   "kind": "intent",
+   "build": 63,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "ad1ea8516dfb63a71824ec97fec78d714628fbc2cef0fd4f8c663fc21516ad40",
+   "size": 5323264,
+   "notes": "Build 63: held Intent presses fire from the sensor scan (no main-loop wait). Includes build 62 (right half taken at once)."
+  },
+  {
    "id": "intent-62",
-   "name": "Intent build 62 (newest)",
+   "name": "Intent build 62",
    "kind": "intent",
    "build": 62,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build62-updater.exe",
    "sha256": "0ad18eeee861e906a0f26806df9691a00d0baca5bc7380e703553922c1a6321d",
    "size": 5323264,
    "notes": "Build 62: right-half readings taken the moment they arrive (not the main loop), right-half Ultraclick on each reading, fix for a lightly held right-half Ultraclick key being released."
