@@ -1306,6 +1306,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div><b id="pspeed">—</b><span>USB link</span></div>
       <div><b id="ppoll">—</b><span>polling rate</span></div>
       <div><b id="pscan">—</b><span>key scans / s</span></div>
+      <div><b id="pultra">—</b><span>Ultraclick checks / s (build 61+)</span></div>
       <div><b id="plat">—</b><span>press → USB (last / best)</span></div>
       <div><b id="pnoise">—</b><span>sensor noise at rest</span></div>
       <div><b id="pguard">—</b><span>noise guard</span></div>
@@ -6201,6 +6202,7 @@ function saveLife(h) { try { localStorage.setItem("mg75-health", JSON.stringify(
 const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? Math.round(v / 1e3) + "k" : v >= 1e3 ? (v / 1e3).toFixed(1) + "k" : String(v);
 // ---------- USB connection (build 59): reset cause + self re-plug record at 0x2001BD00, drop-outs logged in this browser
 const LINK_REC = 0x2001BD00, FAULT_REC = 0x2001BD20 + 4 * 81;   // build 60: fault record after the Ultraclick guard
+const SWEEP_REC = FAULT_REC + 32 + 4 * 81 + 12;                    // build 61: scan-interrupt sweeps (cyc, n, rate)
 const RST_WHY = [[29, "watchdog"], [30, "window watchdog"], [28, "software restart (a firmware update, a crash or an Xbox-mode trial)"], [31, "low-power reset"], [27, "power came on (plugged in, or the PC powered the port)"], [26, "reset pin"]];
 function rstText(f) { for (const [b, t] of RST_WHY) if (f & (1 << b)) return t; return f ? "unknown (" + (f >>> 24).toString(16) + ")" : "not recorded"; }
 function usbLog() { try { return JSON.parse(localStorage.getItem("mg75-usblog") || "[]"); } catch (e) { return []; } }
@@ -6629,6 +6631,9 @@ async function poll(gen) {
     if (currentTab === "cal") { await liveAll(); if (!calSess && calN++ % 30 === 0) await calQuick(); }   // (no slow full re-read while following a calibration)
     if (currentTab === "cal" && !calSess && status & 32 && (pollN % 4) === 0) await sensorInfo();
     if (currentTab === "perf") { showPerf(); const n = (await readMem(INT_RAM + 343, 1))[0];
+      if ((kbBuild || 0) >= 61) { try { const w = await readMem(SWEEP_REC, 12), r = u16(w, 8);
+        $("pultra").textContent = r ? (r >= 1000 ? (r / 1000).toFixed(1) + "k" : r) : "0"; $("pultra").style.color = r >= 3000 ? "var(--ok)" : "var(--warn)"; } catch (e) {} }
+      else $("pultra").textContent = "—";
       $("pnoise").textContent = n; $("pnoise").style.color = n >= 12 ? "var(--bad)" : n >= 8 ? "var(--warn)" : "var(--ok)";
       $("pguard").textContent = n >= 12 ? "on" : "off";
       if (status & 32) { const nm = await readMem(0x2001B300 + 680, 162); noiseMap = Array.from({length: 81}, (_, i) => u16(nm, 2 * i)); drawKb();
@@ -6706,6 +6711,7 @@ $("diag").onclick = async () => {
     out.guard = (kbBuild || 0) >= 53 ? await tryRead(0x2001B2F0, 16) : null;
     out.usb = (kbBuild || 0) >= 59 ? await tryRead(LINK_REC, 32) : null; out.usbLog = usbLog();
     out.fault = (kbBuild || 0) >= 60 ? await tryRead(FAULT_REC, 32) : null;
+    out.sweep = (kbBuild || 0) >= 61 ? await tryRead(SWEEP_REC, 12) : null;
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
