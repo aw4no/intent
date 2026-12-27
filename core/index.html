@@ -7202,6 +7202,8 @@ async function keepSnapshot(say, tok) {         // tok: {cancel} set when the ca
   const p0 = profile, multi = !!(status & 32), slots = [null, null, null, null];
   try {
     say("Saving your settings");
+    // read this profile off the keyboard first: the page's copy can be behind it (the other profiles are read below)
+    parseStatus(await intReq(0)); showCfg(); await loadCal(); await reloadActions();
     slots[p0] = captureSetup(`Fn + ${p0 + 1}`);
     if (multi) for (let p = 0; p < 4; p++) if (p !== p0) { say(`Saving your settings: profile ${p + 1}`); await keepSwitchTo(p, tok); slots[p] = captureSetup(`Fn + ${p + 1}`); }
   } catch (e) {}
@@ -7219,7 +7221,7 @@ async function keepSnapshot(say, tok) {         // tok: {cancel} set when the ca
 }
 // is what the keyboard holds now (this profile) what was saved? Then the update kept it and nothing is written.
 function keepSame(slot) {
-  if (!slot) return true;
+  if (!slot) return false;                       // nothing saved for this profile: can't call it unchanged
   const now = captureSetup("now");
   if (JSON.stringify(now.cfg) !== JSON.stringify(slot.cfg)) return false;
   let n = 0, diff = 0;
@@ -7244,6 +7246,7 @@ async function keepRestore(say) {
   const done = {profiles: 0, cal: false, sw: false, kept: false};
   try {
     const p0 = k.profile || 0;
+    try { parseStatus(await intReq(0)); showCfg(); await loadCal(); await reloadActions(); } catch (e) {}   // the keyboard's own values now
     if (keepSame(k.slots[profile])) { done.kept = true; }
     else {
       // calibration is never loaded by itself: it is kept as a backup, and Restore on the Calibration page puts it back
@@ -10088,12 +10091,15 @@ async function upFlash(fw) {                    // fw: an entry of appUpd.firmwa
   ufxOpen("fw"); newFwShow(); UFX.stock = stock; UFX.text = "Getting ready"; UFX.sub = "Keep the keyboard plugged in until this says it's done.";
   const wasOn = LX.on; LX.on = false; lxStop(); await sleep(300); keepHold = true;
   // your settings, read off the keyboard before flashing wipes them (kept from an earlier, unfinished update otherwise)
-  const kp = keepGet();
-  if (!(kp && kp.pending) && dev && dev.opened && !XON()) {
+  // A pending snapshot is kept only when it is recent (an update that stopped halfway, being retried now: the keyboard
+  // may hold wiped settings). An old one is stale (1.1.103: one left from an earlier run blocked every new snapshot,
+  // and the update then "restored" from it or judged the keyboard unchanged: nothing came back).
+  const kp = keepGet(), kpFresh = kp && kp.pending && Date.now() - Date.parse(kp.saved || 0) < 30 * 60000;
+  if (!kpFresh && dev && dev.opened && !XON()) {
     UFX.text = "Saving your settings";
     // never wait for ever: a keyboard that stops answering half-way used to hold the update on this step for good
     const tok = {cancel: false};                 // per run (a global flag left set broke the restore afterwards: review)
-    const done = await Promise.race([keepSnapshot(t => { UFX.text = t; }, tok).then(() => true, () => true), sleep(30000).then(() => false)]);
+    const done = await Promise.race([keepSnapshot(t => { UFX.text = t; }, tok).then(() => true, () => true), sleep(120000).then(() => false)]);   // 4 profiles on a real keyboard: allow 2 minutes
     if (!done) tok.cancel = true;                // a snapshot cut short stops at its next step
     if (!done) UFX.sub = "Couldn't read all your settings first: if any are missing afterwards, load them from My setups.";
   }
