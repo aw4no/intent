@@ -178,6 +178,8 @@ module.exports = function start(ctx) {
   //   a message box (#32770)   -> its text: "...succeed!" = done, anything else = error; then OK is pressed
   // When the updater ends without us seeing its last message (closed by hand, gone in a blink) the driver says
   // "exited" with what it saw; the page then decides by the keyboard itself: it reconnects and reads the build.
+  // After "succeed" the driver waits until the updater has gone quiet (6 s at least, then 3 s with no CPU, progress or
+  // text change), then closes it with WM_CLOSE; "stuck" = it was still busy after 2 minutes and is left open.
   // Everything is logged to flash-driver.log next to the settings.
   const FLASH_PS = String.raw`param([string]$Exe, [string]$Log)
 $ErrorActionPreference = 'Continue'
@@ -217,6 +219,66 @@ public static class MgW {
 '@
 function Note($s) { try { Add-Content -LiteralPath $Log -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' ' + $s) } catch {} }
 function Say($o) { $j = ($o | ConvertTo-Json -Compress); [Console]::Out.WriteLine($j); [Console]::Out.Flush(); Note $j }
+# ---- hands-off finish (Intent 1.1.101). After "succeed" IROK's updater may still be talking to the keyboard (the USB
+# chip relays the update to the second chip). It is closed only once it has gone quiet: at least $MinAfter s after the
+# message, and no CPU use, progress or status change for $Quiet s in a row. Then it gets WM_CLOSE (the same as its X
+# button: never killed). Still busy after $MaxWait s, or still open $CloseWait s after WM_CLOSE: left alone and the
+# app asks you to close it.
+$MinAfter = 6; $Quiet = 3; $MaxWait = 120; $CloseWait = 15
+function Pids($nm) { $h = New-Object 'System.Collections.Generic.HashSet[uint32]'; foreach ($q in [System.Diagnostics.Process]::GetProcessesByName($nm)) { [void]$h.Add([uint32]$q.Id) }; return ,$h }
+function Cpu($nm) { $t = 0.0; foreach ($q in [System.Diagnostics.Process]::GetProcessesByName($nm)) { try { $t += $q.TotalProcessorTime.TotalMilliseconds } catch {} }; return $t }
+function Look($pids) {                                     # what the updater shows now: progress, status, any dialog
+  $o = ''
+  foreach ($w in [MgW]::Tops($pids)) {
+    if ([MgW]::IsHungAppWindow($w)) { $o += '|hung'; continue }
+    $cls = [MgW]::Cls($w)
+    foreach ($k in [MgW]::Kids($w)) {
+      $kc = [MgW]::Cls($k)
+      if ($kc -match 'msctls_progress32') { $o += '|p' + [MgW]::Msg($k, 0x0408, 0) }
+      elseif ($kc -match 'STATIC' -or ($cls -eq '#32770' -and $kc -eq 'Static')) { $o += '|' + [MgW]::Txt($k) }
+    }
+    if ($cls -eq '#32770') { $o += '|dialog' }
+  }
+  return $o
+}
+function Finish($nm, $dlg) {
+  Say @{stage='finishing'; text="Letting IROK's updater finish"}
+  $t1 = Get-Date; $quietFrom = $null; $lastCpu = Cpu $nm; $lastLook = $null; $said = ''
+  while ($true) {
+    Start-Sleep -Milliseconds 250
+    $pids = Pids $nm
+    if ($pids.Count -eq 0) { Say @{stage='closed'; text='The updater closed by itself'}; return }
+    $cpu = Cpu $nm; $busy = ($cpu - $lastCpu) -gt 20; $lastCpu = $cpu        # > 20 ms of CPU in 250 ms: working
+    $look = Look $pids
+    if ($look -match '\|dialog') {                           # another message box after "succeed": read it, then OK
+      foreach ($w in [MgW]::Tops($pids)) { if ([MgW]::Cls($w) -eq '#32770') {
+        $kids = [MgW]::Kids($w)
+        $txt = (($kids | Where-Object { [MgW]::Cls($_) -eq 'Static' } | ForEach-Object { [MgW]::Txt($_) }) -join ' ').Trim()
+        Note "dialog after succeed: $txt"
+        if ($txt -and $txt -notmatch 'succeed' -and $txt -ne $said) { $said = $txt; Say @{stage='after'; text=$txt} }   # logged; the keyboard itself has the final word
+        $b = $kids | Where-Object { [MgW]::Cls($_) -eq 'Button' } | Select-Object -First 1
+        if ($b) { [void][MgW]::PostMessage($b, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) } } }
+      $busy = $true
+    }
+    if ($look -ne $lastLook -or $look -match 'hung') { $busy = $true }; $lastLook = $look
+    if ($busy) { $quietFrom = $null } elseif (-not $quietFrom) { $quietFrom = Get-Date }
+    $since = ((Get-Date) - $t1).TotalSeconds
+    if ($since -ge $MinAfter -and $quietFrom -and ((Get-Date) - $quietFrom).TotalSeconds -ge $Quiet) { break }
+    if ($since -ge $MaxWait) { Say @{stage='stuck'; text="IROK's updater is still busy: close its window when it stops"}; return }
+  }
+  Say @{stage='closing'; text="Closing IROK's updater"}
+  foreach ($w in [MgW]::Tops((Pids $nm))) { [void][MgW]::PostMessage($w, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }   # WM_CLOSE
+  $t2 = Get-Date
+  while (((Get-Date) - $t2).TotalSeconds -lt $CloseWait) {
+    Start-Sleep -Milliseconds 200
+    $pids = Pids $nm
+    if ($pids.Count -eq 0) { Say @{stage='closed'; text="IROK's updater closed"}; return }
+    foreach ($w in [MgW]::Tops($pids)) { if ([MgW]::Cls($w) -eq '#32770') {   # "are you sure?" -> the first button (Yes/OK)
+      $b = [MgW]::Kids($w) | Where-Object { [MgW]::Cls($_) -eq 'Button' } | Select-Object -First 1
+      if ($b) { Note ('closing dialog: ' + [MgW]::Txt($w)); [void][MgW]::PostMessage($b, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) } } }
+  }
+  Say @{stage='stuck'; text="IROK's updater didn't close: close its window"}
+}
 Note "---- start $Exe"
 $p = $null
 try { $p = Start-Process -FilePath $Exe -PassThru } catch { Say @{stage='error'; text=('could not open the updater: ' + $_.Exception.Message)}; exit 2 }
@@ -249,8 +311,8 @@ while (((Get-Date) - $t0).TotalMinutes -lt 8) {
         $good = $txt -match 'succeed'
         if ($good) { Say @{stage='done'; text=$txt} } else { Say @{stage='error'; text=$txt} }
         if ($ok) { [void][MgW]::PostMessage($ok, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }
-        # IROK's updater is left open on purpose: it may still be finishing the second chip after its message, and
-        # closing it early could interrupt that. You close it yourself once it's idle.
+        if (-not $good) { exit 0 }                               # an error: the updater stays open, the page offers Try again
+        Finish $name $w
         exit 0
       }
       foreach ($k in $kids) {
@@ -277,7 +339,8 @@ while (((Get-Date) - $t0).TotalMinutes -lt 8) {
   } catch { Note ('poll: ' + $_.Exception.Message) }
   Start-Sleep -Milliseconds 50
 }
-Say @{stage='timeout'}`;
+Say @{stage='timeout'}
+`;
   async function flash(id) {
     const list = (upd.latest && upd.latest.firmwares) || [];
     const fwm = id ? list.find(f => f.id === id) : upd.latest && upd.latest.firmware;
@@ -331,6 +394,7 @@ Say @{stage='timeout'}`;
     progress({kind: "fw", phase: "status", text: "CRC Verify......."}); await step(300);
     progress({kind: "fw", phase: "status", text: "Jump to App......."}); await step(300);
     progress({kind: "fw", phase: "done", p: 1, text: "Download and CRC Verify succeed!"});
+    for (const [st, t] of [["finishing", "Letting IROK's updater finish"], ["closing", "Closing IROK's updater"], ["closed", "IROK's updater closed"]]) { progress({kind: "fw", phase: st, text: t}); await step(200); }
     return {ok: true};
   }
   function guarded(fn) { return async (...a) => { if (busy) return {ok: false, error: "an update is already running"}; busy = fn(...a).catch(e => { progress({kind: fn === flash ? "fw" : "app", phase: "error", text: e.message}); return {ok: false, error: e.message}; }).finally(() => { busy = null; }); return busy; }; }

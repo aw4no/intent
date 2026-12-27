@@ -1,37 +1,47 @@
 {
- "core": "1.1.100",
- "page": 136,
- "notes": "Intent 1.1.100 + firmware build 63: presses Intent holds back (slow presses waiting for the deep point) now go out the moment they may, instead of waiting for the keyboard's slow main loop (up to ~4.5 ms). Includes build 62's right-half speed-up.",
+ "core": "1.1.102",
+ "page": 138,
+ "notes": "Lighting Studio no longer flickers or blacks out; diagnostics record key events; fixes from the Gemini review.",
  "files": {
-  "core.js": "9b423f432c8093ee18a438a5d8cd1d70de86f101e651b4cb4771e9410f8e4e01",
+  "core.js": "1d48d216eefae8f147487b2fcd6068986d809319675116017114ce0deee4b67d",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "b57f8b223a9e2cd3e23c85ea17e8b6232d11f407fef7d80937858647dde718ca",
+  "index.html": "e20e8d0969cbf8ed5073ac007660bef60de583ad25ab564c5f5dcc7d287e7d1d",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "3346e8c215efecaff23eadde893f33039218f1e3ff9fcfdc19ff82b7bd246d0f"
+  "version.json": "612ef5ca6ac6eaf88eca8a24b8531578a39bc11f28acc659bdb0a4843d2d5bab"
  },
  "sizes": {
-  "core.js": 36880,
+  "core.js": 41385,
   "preload.js": 838,
-  "index.html": 1159813,
+  "index.html": 1166327,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
  },
  "firmware": {
-  "build": 63,
+  "build": 68,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "ad1ea8516dfb63a71824ec97fec78d714628fbc2cef0fd4f8c663fc21516ad40",
+  "sha256": "24e4d373452a205ac7b33ad275015daa842f462a3e7d3131f2ff33fa784b1776",
   "size": 5323264,
-  "notes": "Build 63: held Intent presses fire from the sensor scan (no main-loop wait). Includes build 62 (right half taken at once)."
+  "notes": "Build 68: Lighting Studio shows whole frames only and keeps them through a settings save; key event log for finding doubled letters; review fixes."
  },
  "firmwares": [
   {
+   "id": "intent-68",
+   "name": "Intent build 68 (newest)",
+   "kind": "intent",
+   "build": 68,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "24e4d373452a205ac7b33ad275015daa842f462a3e7d3131f2ff33fa784b1776",
+   "size": 5323264,
+   "notes": "Build 68: Lighting Studio shows whole frames only and keeps them through a settings save; key event log for finding doubled letters; review fixes."
+  },
+  {
    "id": "intent-63",
-   "name": "Intent build 63 (newest)",
+   "name": "Intent build 63",
    "kind": "intent",
    "build": 63,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build63-updater.exe",
    "sha256": "ad1ea8516dfb63a71824ec97fec78d714628fbc2cef0fd4f8c663fc21516ad40",
    "size": 5323264,
    "notes": "Build 63: held Intent presses fire from the sensor scan (no main-loop wait). Includes build 62 (right half taken at once)."
