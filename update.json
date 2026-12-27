@@ -19,19 +19,29 @@
   "version.json": 32
  },
  "firmware": {
-  "build": 68,
+  "build": 69,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "24e4d373452a205ac7b33ad275015daa842f462a3e7d3131f2ff33fa784b1776",
+  "sha256": "3c4937c2d209ca227d0bf2097f87811ff7b45035ffc748f0decc98d123c680da",
   "size": 5323264,
-  "notes": "Build 68: Lighting Studio shows whole frames only and keeps them through a settings save; key event log for finding doubled letters; review fixes."
+  "notes": "Build 69: flashing no longer breaks A, S, X, Win and Del (IROK's image had special actions on them in every profile)."
  },
  "firmwares": [
   {
+   "id": "intent-69",
+   "name": "Intent build 69 (newest)",
+   "kind": "intent",
+   "build": 69,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "3c4937c2d209ca227d0bf2097f87811ff7b45035ffc748f0decc98d123c680da",
+   "size": 5323264,
+   "notes": "Build 69: flashing no longer breaks A, S, X, Win and Del (IROK's image had special actions on them in every profile)."
+  },
+  {
    "id": "intent-68",
-   "name": "Intent build 68 (newest)",
+   "name": "Intent build 68",
    "kind": "intent",
    "build": 68,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build68-updater.exe",
    "sha256": "24e4d373452a205ac7b33ad275015daa842f462a3e7d3131f2ff33fa784b1776",
    "size": 5323264,
    "notes": "Build 68: Lighting Studio shows whole frames only and keeps them through a settings save; key event log for finding doubled letters; review fixes."
