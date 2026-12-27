@@ -1,19 +1,19 @@
 {
- "core": "1.1.103",
- "page": 139,
- "notes": "Your settings now really come back after a firmware update (Intent, Ultraclick, actuation, Rapid Trigger, every profile).",
+ "core": "1.1.104",
+ "page": 140,
+ "notes": "Updates finish by themselves (IROK's message boxes are answered even when not in front; waits if the keyboard isn't in update mode yet). Diagnostics keep a long key-event record for finding doubled or missed letters.",
  "files": {
-  "core.js": "1d48d216eefae8f147487b2fcd6068986d809319675116017114ce0deee4b67d",
+  "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "9cf5aed1a1160e553538f0d24a920e26fd9d1d5d8a1bc8e8529e9157246c8653",
+  "index.html": "ee0ebc9616112e59516a4c367ca6906111995bc2a37a6a027efce860e202c66c",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "358498818bf977be7d03b7adcbd6a89b4a1444c8a210ee13272bc71b444a505b"
+  "version.json": "93968701c153c4f0ebbae379f9c69085fa2857dd575d5edec19d0e021a96aead"
  },
  "sizes": {
-  "core.js": 41385,
+  "core.js": 42191,
   "preload.js": 838,
-  "index.html": 1167214,
+  "index.html": 1169450,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32

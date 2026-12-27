@@ -6715,6 +6715,32 @@ async function liveKey() {
   traceBuf.push(um); if (traceBuf.length > 300) traceBuf.shift(); drawTrace(T, k.act);
 }
 // build 67: the key event log. what: 0x10 = the stock code handed us an event, 0x20 = Intent sent it; bit 0 press, bit 1 passed on
+// a longer record than the keyboard's 48 entries (1.1.104): the page follows the event log in the background and keeps
+// the last 3000 events, with the PC's own key events next to them (repeat = Windows auto-repeat: a release that never
+// arrived). Diagnostics saves both, so a doubled or missed letter can be found after the fact, not only in the last 48.
+const EVT = {n: null, list: [], pc: [], busy: false, hz: 240e6, t0: performance.now()};
+async function evtPoll() {
+  if (EVT.busy || XON() || !dev || !dev.opened || (kbBuild || 0) < 67 || fwBusy() || linkDown) return;
+  EVT.busy = true;
+  try {
+    const h = await readMem(EV_REC, 8), dv = new DataView(h.buffer);
+    if (dv.getUint32(0, true) !== 0x45564C31) return;
+    const n = dv.getUint32(4, true);
+    if (EVT.n === null || n < EVT.n) { EVT.n = n; return; }      // first look, or the keyboard restarted
+    let from = Math.max(EVT.n, n - 48);
+    if (from > EVT.n) EVT.list.push({lost: from - EVT.n});        // more than 48 since the last look (busy queue)
+    while (from < n) {                                            // read the new entries, wrapping round the ring
+      const i = from % 48, cnt = Math.min(n - from, 48 - i, 4), b = await readMem(EV_REC + 8 + 12 * i, 12 * cnt), d = new DataView(b.buffer);
+      for (let j = 0; j < cnt; j++) { const o = 12 * j, w = d.getUint8(o + 9), key = d.getUint8(o + 8), km = keys.find(x => x.map === key);
+        EVT.list.push({t: d.getUint32(o, true), at: Math.round(performance.now() - EVT.t0), key: km ? keyName(km) : key, map: key, w, depth: d.getUint16(o + 10, true), from: d.getUint32(o + 4, true)}); }
+      from += cnt;
+    }
+    EVT.n = n; if (EVT.list.length > 3000) EVT.list.splice(0, EVT.list.length - 3000);
+  } catch (e) {} finally { EVT.busy = false; }
+}
+setInterval(evtPoll, 200);
+addEventListener("keydown", e => { EVT.pc.push({at: Math.round(performance.now() - EVT.t0), d: 1, code: e.code, rep: e.repeat ? 1 : 0}); if (EVT.pc.length > 3000) EVT.pc.shift(); }, true);
+addEventListener("keyup", e => { EVT.pc.push({at: Math.round(performance.now() - EVT.t0), d: 0, code: e.code}); if (EVT.pc.length > 3000) EVT.pc.shift(); }, true);
 async function readEvents() {
   const raw = [];
   for (let a = 0; a < 584; a += 48) { const b = await readMem(EV_REC + a, Math.min(48, 584 - a)); raw.push(...b); }
@@ -6747,7 +6773,7 @@ $("diag").onclick = async () => {
     out.fault = (kbBuild || 0) >= 60 ? await tryRead(FAULT_REC, 32) : null;
     out.sweep = (kbBuild || 0) >= 61 ? await tryRead(SWEEP_REC, 12) : null;
     out.rh = (kbBuild || 0) >= 62 ? await tryRead(RH_REC, 40) : null;
-    if ((kbBuild || 0) >= 67) out.events = await readEvents();
+    if ((kbBuild || 0) >= 67) { out.events = await readEvents(); out.eventTrace = EVT.list.slice(); out.pcKeys = EVT.pc.slice(); }
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));

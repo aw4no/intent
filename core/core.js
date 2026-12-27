@@ -194,6 +194,13 @@ public static class MgW {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+  public static void Press(IntPtr b) {                       // focus-independent button press: WM_COMMAND(BN_CLICKED, id) to its parent
+    int id = GetDlgCtrlID(b); IntPtr p = GetParent(b);
+    if (p != IntPtr.Zero) PostMessage(p, 0x0111, (IntPtr)(id & 0xFFFF), b);
+    else PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+  }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint t, out IntPtr r);
   [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
@@ -257,7 +264,7 @@ function Finish($nm, $dlg) {
         Note "dialog after succeed: $txt"
         if ($txt -and $txt -notmatch 'succeed' -and $txt -ne $said) { $said = $txt; Say @{stage='after'; text=$txt} }   # logged; the keyboard itself has the final word
         $b = $kids | Where-Object { [MgW]::Cls($_) -eq 'Button' } | Select-Object -First 1
-        if ($b) { [void][MgW]::PostMessage($b, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) } } }
+        if ($b) { [MgW]::Press($b) } } }
       $busy = $true
     }
     if ($look -ne $lastLook -or $look -match 'hung') { $busy = $true }; $lastLook = $look
@@ -275,7 +282,7 @@ function Finish($nm, $dlg) {
     if ($pids.Count -eq 0) { Say @{stage='closed'; text="IROK's updater closed"}; return }
     foreach ($w in [MgW]::Tops($pids)) { if ([MgW]::Cls($w) -eq '#32770') {   # "are you sure?" -> the first button (Yes/OK)
       $b = [MgW]::Kids($w) | Where-Object { [MgW]::Cls($_) -eq 'Button' } | Select-Object -First 1
-      if ($b) { Note ('closing dialog: ' + [MgW]::Txt($w)); [void][MgW]::PostMessage($b, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) } } }
+      if ($b) { Note ('closing dialog: ' + [MgW]::Txt($w)); [MgW]::Press($b) } } }
   }
   Say @{stage='stuck'; text="IROK's updater didn't close: close its window"}
 }
@@ -284,7 +291,7 @@ $p = $null
 try { $p = Start-Process -FilePath $Exe -PassThru } catch { Say @{stage='error'; text=('could not open the updater: ' + $_.Exception.Message)}; exit 2 }
 $name = $p.ProcessName
 Say @{stage='launch'}
-$clicked = $false; $seen = $false; $manual = $false; $lastV = -1; $lastS = ''; $maxV = 0; $jump = $false; $t0 = Get-Date; $gone = $null; $mainH = [IntPtr]::Zero
+$clicked = $false; $seen = $false; $manual = $false; $retries = 0; $lastV = -1; $lastS = ''; $maxV = 0; $jump = $false; $t0 = Get-Date; $gone = $null; $mainH = [IntPtr]::Zero
 $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'; $n = 0; $kidsOf = @{}
 while (((Get-Date) - $t0).TotalMinutes -lt 8) {
   try {
@@ -309,8 +316,14 @@ while (((Get-Date) - $t0).TotalMinutes -lt 8) {
         if (-not $txt) { continue }
         $ok = $kids | Where-Object { [MgW]::Cls($_) -eq 'Button' } | Select-Object -First 1
         $good = $txt -match 'succeed'
+        $early = -not $seen -and $txt -match 'No USB IAP device' -and $retries -lt 6
+        if ($early) {                                            # not in update mode yet: OK, wait, Download again
+          if ($ok) { [MgW]::Press($ok) }
+          $retries++; Note "no IAP device yet: retry $retries"; Say @{stage='status'; text='Waiting for the keyboard to enter update mode'}
+          Start-Sleep -Milliseconds 2000; $clicked = $false; $kidsOf = @{}; continue
+        }
         if ($good) { Say @{stage='done'; text=$txt} } else { Say @{stage='error'; text=$txt} }
-        if ($ok) { [void][MgW]::PostMessage($ok, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }
+        if ($ok) { [MgW]::Press($ok) }
         if (-not $good) { exit 0 }                               # an error: the updater stays open, the page offers Try again
         Finish $name $w
         exit 0
