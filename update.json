@@ -1,37 +1,47 @@
 {
- "core": "1.1.104",
- "page": 140,
- "notes": "Updates finish by themselves (IROK's message boxes are answered even when not in front; waits if the keyboard isn't in update mode yet). Diagnostics keep a long key-event record for finding doubled or missed letters.",
+ "core": "1.1.105",
+ "page": 141,
+ "notes": "Diagnostics show right-half key events that had to wait for USB, and stock key locks.",
  "files": {
   "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "ee0ebc9616112e59516a4c367ca6906111995bc2a37a6a027efce860e202c66c",
+  "index.html": "e1534b847f70f8557b4d81845f627d908258dfe736ee9338f94251be1ea9eb5c",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "93968701c153c4f0ebbae379f9c69085fa2857dd575d5edec19d0e021a96aead"
+  "version.json": "ed76833bfd917e4212fa89ea26139dace9146c6a0bdc42d487426f678d9b0bc1"
  },
  "sizes": {
   "core.js": 42191,
   "preload.js": 838,
-  "index.html": 1169450,
+  "index.html": 1170654,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
  },
  "firmware": {
-  "build": 69,
+  "build": 70,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "3c4937c2d209ca227d0bf2097f87811ff7b45035ffc748f0decc98d123c680da",
+  "sha256": "a4151997d91690933566527c9b335f046cbe0171b96ae80210dd529895878fe3",
   "size": 5323264,
-  "notes": "Build 69: flashing no longer breaks A, S, X, Win and Del (IROK's image had special actions on them in every profile)."
+  "notes": "Build 70: right-half keys no longer miss presses or get stuck repeating. The stock firmware dropped a right-half key event whenever a USB report was still on its way; such events now wait and go out in order. Keys resting slightly above their calibrated top no longer get locked by the stock part-way lock."
  },
  "firmwares": [
   {
+   "id": "intent-70",
+   "name": "Intent build 70 (newest)",
+   "kind": "intent",
+   "build": 70,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "a4151997d91690933566527c9b335f046cbe0171b96ae80210dd529895878fe3",
+   "size": 5323264,
+   "notes": "Build 70: right-half keys no longer miss presses or get stuck repeating. The stock firmware dropped a right-half key event whenever a USB report was still on its way; such events now wait and go out in order. Keys resting slightly above their calibrated top no longer get locked by the stock part-way lock."
+  },
+  {
    "id": "intent-69",
-   "name": "Intent build 69 (newest)",
+   "name": "Intent build 69",
    "kind": "intent",
    "build": 69,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build69-updater.exe",
    "sha256": "3c4937c2d209ca227d0bf2097f87811ff7b45035ffc748f0decc98d123c680da",
    "size": 5323264,
    "notes": "Build 69: flashing no longer breaks A, S, X, Win and Del (IROK's image had special actions on them in every profile)."

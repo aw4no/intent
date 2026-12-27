@@ -6741,6 +6741,9 @@ async function evtPoll() {
 setInterval(evtPoll, 200);
 addEventListener("keydown", e => { EVT.pc.push({at: Math.round(performance.now() - EVT.t0), d: 1, code: e.code, rep: e.repeat ? 1 : 0}); if (EVT.pc.length > 3000) EVT.pc.shift(); }, true);
 addEventListener("keyup", e => { EVT.pc.push({at: Math.round(performance.now() - EVT.t0), d: 0, code: e.code}); if (EVT.pc.length > 3000) EVT.pc.shift(); }, true);
+// what: 0x10 the stock code handed us an event (bit 1: passed on), 0x20 Intent sent it, 0x40 a right-half event the
+// stock code would have dropped (USB still busy) was queued (build 70), 0x08 delivered from that queue; bit 0 press
+const evKind = w => (w & 0x40 ? "queued (USB busy) " : w & 0x08 ? "delivered from queue: " : w & 0x20 ? "sent " : "stock ") + (w & 1 ? "press" : "release") + (w & 0x10 && !(w & 2) ? " (held back)" : "");
 async function readEvents() {
   const raw = [];
   for (let a = 0; a < 584; a += 48) { const b = await readMem(EV_REC + a, Math.min(48, 584 - a)); raw.push(...b); }
@@ -6751,7 +6754,7 @@ async function readEvents() {
   for (let k = Math.max(0, n - 48); k < n; k++) {
     const o = 8 + 12 * (k % 48), w = dv.getUint8(o + 9), key = dv.getUint8(o + 8), km = keys.find(x => x.map === key);
     list.push({t: dv.getUint32(o, true), from: "0x" + dv.getUint32(o + 4, true).toString(16), key: km ? keyName(km) : key,
-      kind: (w & 0x20 ? "sent " : "stock ") + (w & 1 ? "press" : "release") + (w & 0x10 && !(w & 2) ? " (held back)" : ""), depth: dv.getUint16(o + 10, true)});
+      kind: evKind(w), depth: dv.getUint16(o + 10, true)});
   }
   for (let i = list.length - 1; i > 0; i--) list[i].ms = +(((list[i].t - list[i - 1].t) >>> 0) / hz * 1000).toFixed(2);
   return {count: n, list};
@@ -6773,7 +6776,12 @@ $("diag").onclick = async () => {
     out.fault = (kbBuild || 0) >= 60 ? await tryRead(FAULT_REC, 32) : null;
     out.sweep = (kbBuild || 0) >= 61 ? await tryRead(SWEEP_REC, 12) : null;
     out.rh = (kbBuild || 0) >= 62 ? await tryRead(RH_REC, 40) : null;
-    if ((kbBuild || 0) >= 67) { out.events = await readEvents(); out.eventTrace = EVT.list.slice(); out.pcKeys = EVT.pc.slice(); }
+    if ((kbBuild || 0) >= 67) { out.events = await readEvents(); out.eventTrace = EVT.list.slice().map(e => e.w != null ? Object.assign({kind: evKind(e.w)}, e) : e); out.pcKeys = EVT.pc.slice(); }
+    // the stock "held part-way" lock per key (engine + 0x6C: anchor, still count, lock): a locked key's events are ignored
+    out.locks = []; for (const k of keys) { if (!k.idx || k.map < 0) continue; const b = await tryRead(0x20007758 + k.r * 696 + k.c * 116 + 0x6c, 6);
+      if (b && (b[4] || (b[2] | b[3] << 8) > 500)) out.locks.push({key: keyName(k), anchor: b[0] | b[1] << 8, still: b[2] | b[3] << 8, locked: b[4]}); }
+    if ((kbBuild || 0) >= 70) { const q = await tryRead(0x2001C7A0 + 104, 12); if (q) { const d = new DataView(Uint8Array.from(q).buffer);
+      out.rightQueue = {deferred: d.getUint16(0, true), delivered: d.getUint16(2, true), full: d.getUint16(4, true), locked: d.getUint16(6, true), maxWaitUs: Math.round(d.getUint32(8, true) / ((link && link.clk) || 240e6) * 1e6)}; } }
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
