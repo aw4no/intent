@@ -1,14 +1,14 @@
 {
- "core": "1.1.106",
- "page": 142,
- "notes": "Right-half speed setting and readout on the Performance tab; diagnostics show the right chip's averaging and per-key noise.",
+ "core": "1.1.107",
+ "page": 143,
+ "notes": "Keeps the right-half speed setting; diagnostics unchanged.",
  "files": {
   "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
   "index.html": "f45e17712df6b94604fab86446eb261b1edb80e420b98610f098b046f4919cfd",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "65301ad84883dc513f84e5e0d1a483b2eb39c93558abd691e5d075c61038a16f"
+  "version.json": "64e010e388afe8989f29e431136a1c5c0065b46a0e8d0e2e527d07b814468c4a"
  },
  "sizes": {
   "core.js": 42191,
@@ -19,19 +19,29 @@
   "version.json": 32
  },
  "firmware": {
-  "build": 71,
+  "build": 72,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "ffd2f8b6a9328e209fb87529deade98a263b3c5bffc65cf36195c15ab6d1fd55",
+  "sha256": "bfec407bbb810e96a2de37e8a3ff4144ac90be48e333f008b11ce408d78f8a0b",
   "size": 5323264,
-  "notes": "Build 71: the right half reads every scan instead of an average of 4 (fast right-side presses fire about 0.5-0.75 ms sooner). Each right key learns its own noise so this doesn't cause false presses. A right-side key change that had to wait for USB now goes out the moment USB is free."
+  "notes": "Build 72: a full re-check of build 71. The right half's extra work is spread over scans so the keyboard stays responsive; its noise no longer raises the left half's noise guard; heavy typing no longer makes right keys' noise estimate grow; a key held down or rested on part-way recovers correctly. Same speed as 71."
  },
  "firmwares": [
   {
+   "id": "intent-72",
+   "name": "Intent build 72 (newest)",
+   "kind": "intent",
+   "build": 72,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "bfec407bbb810e96a2de37e8a3ff4144ac90be48e333f008b11ce408d78f8a0b",
+   "size": 5323264,
+   "notes": "Build 72: a full re-check of build 71. The right half's extra work is spread over scans so the keyboard stays responsive; its noise no longer raises the left half's noise guard; heavy typing no longer makes right keys' noise estimate grow; a key held down or rested on part-way recovers correctly. Same speed as 71."
+  },
+  {
    "id": "intent-71",
-   "name": "Intent build 71 (newest)",
+   "name": "Intent build 71",
    "kind": "intent",
    "build": 71,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build71-updater.exe",
    "sha256": "ffd2f8b6a9328e209fb87529deade98a263b3c5bffc65cf36195c15ab6d1fd55",
    "size": 5323264,
    "notes": "Build 71: the right half reads every scan instead of an average of 4 (fast right-side presses fire about 0.5-0.75 ms sooner). Each right key learns its own noise so this doesn't cause false presses. A right-side key change that had to wait for USB now goes out the moment USB is free."
