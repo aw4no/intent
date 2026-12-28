@@ -1,37 +1,47 @@
 {
- "core": "1.1.107",
- "page": 143,
- "notes": "Keeps the right-half speed setting; diagnostics unchanged.",
+ "core": "1.1.108",
+ "page": 144,
+ "notes": "The right-half speed setting only shows when the firmware has it.",
  "files": {
   "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "f45e17712df6b94604fab86446eb261b1edb80e420b98610f098b046f4919cfd",
+  "index.html": "4bb68633b39d32a4c4ca161bd59b3bceecbbdcd0cf7c01b5255a472fd7f7adb6",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "64e010e388afe8989f29e431136a1c5c0065b46a0e8d0e2e527d07b814468c4a"
+  "version.json": "53d51871493ac78c693088a446c4a39c8a33c552555409c077b243dc752ead27"
  },
  "sizes": {
   "core.js": 42191,
   "preload.js": 838,
-  "index.html": 1173771,
+  "index.html": 1174203,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
  },
  "firmware": {
-  "build": 72,
+  "build": 73,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "bfec407bbb810e96a2de37e8a3ff4144ac90be48e333f008b11ce408d78f8a0b",
+  "sha256": "de37feced44049eb4ab1ac2f83388fc0fed0577a8daf826ced1799a880919884",
   "size": 5323264,
-  "notes": "Build 72: a full re-check of build 71. The right half's extra work is spread over scans so the keyboard stays responsive; its noise no longer raises the left half's noise guard; heavy typing no longer makes right keys' noise estimate grow; a key held down or rested on part-way recovers correctly. Same speed as 71."
+  "notes": "Build 73: back to build 70's firmware. Build 71/72's every-scan right half made right-side keys dead on the keyboard; this undoes it. Keeps everything up to build 70 (right-half keys no longer lost while USB is busy)."
  },
  "firmwares": [
   {
+   "id": "intent-73",
+   "name": "Intent build 73 (newest)",
+   "kind": "intent",
+   "build": 73,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "de37feced44049eb4ab1ac2f83388fc0fed0577a8daf826ced1799a880919884",
+   "size": 5323264,
+   "notes": "Build 73: back to build 70's firmware. Build 71/72's every-scan right half made right-side keys dead on the keyboard; this undoes it. Keeps everything up to build 70 (right-half keys no longer lost while USB is busy)."
+  },
+  {
    "id": "intent-72",
-   "name": "Intent build 72 (newest)",
+   "name": "Intent build 72",
    "kind": "intent",
    "build": 72,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build72-updater.exe",
    "sha256": "bfec407bbb810e96a2de37e8a3ff4144ac90be48e333f008b11ce408d78f8a0b",
    "size": 5323264,
    "notes": "Build 72: a full re-check of build 71. The right half's extra work is spread over scans so the keyboard stays responsive; its noise no longer raises the left half's noise guard; heavy typing no longer makes right keys' noise estimate grow; a key held down or rested on part-way recovers correctly. Same speed as 71."
