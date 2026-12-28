@@ -6762,7 +6762,7 @@ addEventListener("keydown", e => { EVT.pc.push({at: Math.round(performance.now()
 addEventListener("keyup", e => { EVT.pc.push({at: Math.round(performance.now() - EVT.t0), d: 0, code: e.code}); if (EVT.pc.length > 3000) EVT.pc.shift(); }, true);
 // what: 0x10 the stock code handed us an event (bit 1: passed on), 0x20 Intent sent it, 0x40 a right-half event the
 // stock code would have dropped (USB still busy) was queued (build 70), 0x08 delivered from that queue; bit 0 press
-const evKind = w => (w & 0x80 ? (w & 4 ? "right chip's message ignored (decided from depth): " : "decided from depth: ") + (w & 1 ? "press" : "release") : w & 0x40 ? "queued (USB busy) " : w & 0x08 ? "delivered from queue: " : w & 0x20 ? "sent " : "stock ") + (w & 1 ? "press" : "release") + (w & 0x10 && !(w & 2) ? " (held back)" : "");
+const evKind = w => (w & 0x80 ? (w & 4 ? "right chip's message ignored (decided from depth): " : "decided from depth: ") : w & 0x40 ? "queued (USB busy) " : w & 0x08 ? "delivered from queue: " : w & 0x20 ? "sent " : "stock ") + (w & 1 ? "press" : "release") + (w & 0x10 && !(w & 2) ? " (held back)" : "");
 async function readEvents() {
   const raw = [];
   for (let a = 0; a < 584; a += 48) { const b = await readMem(EV_REC + a, Math.min(48, 584 - a)); raw.push(...b); }
@@ -6799,8 +6799,9 @@ $("diag").onclick = async () => {
     // the stock "held part-way" lock per key (engine + 0x6C: anchor, still count, lock): a locked key's events are ignored
     out.locks = []; for (const k of keys) { if (!k.idx || k.map < 0) continue; const b = await tryRead(0x20007758 + k.r * 696 + k.c * 116 + 0x6c, 6);
       if (b && (b[4] || (b[2] | b[3] << 8) > 500)) out.locks.push({key: keyName(k), anchor: b[0] | b[1] << 8, still: b[2] | b[3] << 8, locked: b[4]}); }
-    if ((kbBuild || 0) >= 70) { const q = await tryRead(0x2001C7A0 + 104, 12); if (q) { const d = new DataView(Uint8Array.from(q).buffer);
-      out.rightQueue = {deferred: d.getUint16(0, true), delivered: d.getUint16(2, true), full: d.getUint16(4, true), locked: d.getUint16(6, true), maxWaitUs: Math.round(d.getUint32(8, true) / ((link && link.clk) || 240e6) * 1e6)}; } }
+    if ((kbBuild || 0) >= 70) { const q = await tryRead(0x2001C7A0 + 104, (kbBuild || 0) >= 74 ? 16 : 12); if (q) { const d = new DataView(Uint8Array.from(q).buffer);
+      out.rightQueue = {deferred: d.getUint16(0, true), delivered: d.getUint16(2, true), full: d.getUint16(4, true), locked: d.getUint16(6, true), maxWaitUs: Math.round(d.getUint32(8, true) / ((link && link.clk) || 240e6) * 1e6)};
+      if (q.length >= 16) { out.rightQueue.fromDepth = d.getUint16(12, true); out.rightQueue.messagesIgnored = d.getUint16(14, true); } } }
     if (await rbCap()) { const a = await tryRead(RB_REC, 48), b = await tryRead(RB_REC + 48, 48), c = await tryRead(RB_REC + 96, 48), e = await tryRead(RB_REC + 144, 48), f = await tryRead(RB_REC + 192, 8);
       if (a && b && c && e && f) { const x = Uint8Array.from([...a, ...b, ...c, ...e, ...f]), d = new DataView(x.buffer);
         if (d.getUint32(0, true) === 0x52424631) {
