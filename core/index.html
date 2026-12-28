@@ -1313,6 +1313,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
       <div><b id="pguard">—</b><span>noise guard</span></div>
       <div><b id="pol">—</b><span>right-half link (readings / s)</span></div>
       <div><b id="prh">—</b><span>right-half frames / s, taken at once (build 62+)</span></div>
+      <div><b id="prhn">—</b><span>right chip: scans per reading (build 71+)</span></div>
       <div class="hide"><b id="pspike">—</b><span id="pspiket"></span></div>
     </div>
     <p class="label" style="margin-top:12px">Noise is how much a key's reading wobbles while nobody touches it. A clean port stays well under 12. At 12 or more the noise guard switches on by itself: it checks a press is still there one scan later (adds at most 0.25 ms) so electrical spikes can't type or light keys.</p>
@@ -1327,6 +1328,15 @@ body.ae64 #advtype option[value=turbo]{display:none}
       </div>
       <p class="label">Takes effect after you unplug and replug the keyboard.</p>
       <p class="msg" id="pmsg"></p>
+    </div>
+    <div class="panel" id="rhpanel">
+      <h3>Right-half speed</h3>
+      <div class="row" style="justify-content:flex-start;margin-top:8px">
+        <select id="rhavg"><option value="0">Every scan (fastest)</option><option value="1">Average of 2 scans</option><option value="2">Average of 4 scans (IROK)</option></select>
+        <button class="small" id="rhsave">Save and apply</button>
+      </div>
+      <p class="label">The right half's chip sends a reading every so many scans, averaged. IROK uses 4. Fewer is faster (a right-half press fires up to about 1 ms sooner) and each reading is a little noisier; the firmware learns each key's noise and allows for it. The right chip picks it up by itself after a short pause in typing (up to about 20 seconds), or straight away when you replug. Needs firmware build 71.</p>
+      <p class="msg" id="rhmsg"></p>
     </div>
     <div class="panel">
       <h3>Red USB port (Z790)</h3>
@@ -2293,7 +2303,7 @@ async function afterConnect(auto) {
   try {
     await loadAll();
     if (AE.intentFw) parseStatus(await AE.intReq(0));
-    else { cfg = {enabled: 0, ver: 2, speed: 25, deep: 1000, arm: 40, travel: 3340, span0: 1200, light: 0, bright: 200, spread: 0, curve: 0, mask: new Array(11).fill(0), poll: 1}; status = 0; }
+    else { cfg = {enabled: 0, ver: 2, speed: 25, deep: 1000, arm: 40, travel: 3340, span0: 1200, light: 0, bright: 200, spread: 0, curve: 0, mask: new Array(11).fill(0), poll: 1, rhavg: 0}; status = 0; }
     showCfg(); renderState(); readCfgInputs(); savedCfg = JSON.parse(JSON.stringify(cfg)); savePending();
     msg("cmsg", AE.ready ? "Connected: AE64 Pro" : "AE64 Pro connected. Install the Intent firmware on App & Updates.", AE.ready ? "good" : "warn");
   } catch (e) { msg("cmsg", "Couldn't read the AE64 Pro: " + e.message, "bad"); }
@@ -3845,7 +3855,7 @@ function parseStatus(b, keepCfg) {
   status = b[6];
   const c = b.slice(8, 36);
   if (!keepCfg || !cfg) cfg = {enabled: c[0], ver: c[1], speed: u16(c, 2), deep: u16(c, 4), arm: u16(c, 6), travel: u16(c, 8), span0: u16(c, 10),
-         light: c[12], bright: c[13], spread: c[14], curve: c[15], mask: Array.from(c.slice(16, 27)), poll: c[27] || 1};
+         light: c[12], bright: c[13], spread: c[14], curve: c[15], mask: Array.from(c.slice(16, 27)), poll: (c[27] & 15) || 1, rhavg: (c[27] >> 4) & 3};
   if (!savedCfg && cfg) savedCfg = JSON.parse(JSON.stringify(cfg));    // what the keyboard had when we found it
   const d = b.slice(36, 48);
   if (b[56] !== profile && keys.length) { profile = b[56]; reloadActions().then(loadCal).catch(() => {}); }
@@ -3858,7 +3868,8 @@ function cfgBytes() {
   const c = new Uint8Array(28);
   c[0] = cfg.enabled; c[1] = 2;
   [[2, cfg.speed], [4, cfg.deep], [6, cfg.arm], [8, cfg.travel], [10, cfg.span0]].forEach(([o, v]) => { c[o] = v & 255; c[o + 1] = v >> 8; });
-  c[12] = cfg.light; c[13] = cfg.bright; c[14] = cfg.spread; c[15] = cfg.curve; c.set(cfg.mask.slice(0, 11), 16); c[27] = cfg.poll;
+  c[12] = cfg.light; c[13] = cfg.bright; c[14] = cfg.spread; c[15] = cfg.curve; c.set(cfg.mask.slice(0, 11), 16);
+  c[27] = (cfg.poll & 15) | ((kbBuild || 0) >= 71 ? ((cfg.rhavg || 0) & 3) << 4 : 0);   // build 71: bits 4-5 = right chip averaging
   return c;
 }
 
@@ -3979,7 +3990,7 @@ function showCfg() {
   $("enabled").checked = !!cfg.enabled; $("curve").checked = !!(cfg.curve & 1); $("kfon").checked = !(cfg.curve & 2); $("drifton").checked = !(cfg.curve & 4); $("lifton").checked = !!(cfg.curve & 8); $("liftspeed").value = liftGet(cfg); $("light").checked = !!(cfg.light & 1); $("righton").checked = !(cfg.light & 2);
   $("ultra").checked = !!(cfg.light >> 4);
   for (const k of ["speed", "deep", "arm", "travel", "span0", "bright"]) $(k).value = cfg[k];
-  $("spread").value = cfg.spread; $("poll").value = cfg.poll || 1; labels(); liftLbl(); drawGauge();
+  $("spread").value = cfg.spread; $("poll").value = cfg.poll || 1; if ($("rhavg")) $("rhavg").value = String(cfg.rhavg || 0); labels(); liftLbl(); drawGauge();
   { const c = document.querySelector("[data-glow]"); if (c) c.checked = $("light").checked; }
 }
 function labels() {
@@ -6216,6 +6227,7 @@ const LINK_REC = 0x2001BD00, FAULT_REC = 0x2001BD20 + 4 * 81;   // build 60: fau
 const SWEEP_REC = FAULT_REC + 32 + 4 * 81 + 12;                    // build 61: scan-interrupt sweeps (cyc, n, rate)
 const EV_REC = 0x2001C240;                                          // build 67: the last 48 key events (stock in / Intent out)
 const RH_REC = 0x2001C000;                                          // build 62: right-half frames taken in the sweep
+const RB_REC = 0x2001C820;                                          // build 71: right chip averaging, per-key noise (200 B)
 const RST_WHY = [[29, "watchdog"], [30, "window watchdog"], [28, "software restart (a firmware update, a crash or an Xbox-mode trial)"], [31, "low-power reset"], [27, "power came on (plugged in, or the PC powered the port)"], [26, "reset pin"]];
 function rstText(f) { for (const [b, t] of RST_WHY) if (f & (1 << b)) return t; return f ? "unknown (" + (f >>> 24).toString(16) + ")" : "not recorded"; }
 function usbLog() { try { return JSON.parse(localStorage.getItem("mg75-usblog") || "[]"); } catch (e) { return []; } }
@@ -6648,6 +6660,10 @@ async function poll(gen) {
         $("prh").textContent = fr ? `${fr.toLocaleString()} · ${["off", "full", "coarse", "full (moving keys)"][mode] || mode} · gap ${gap} ms` : "0";
         $("prh").style.color = mode === 1 || mode === 3 ? "var(--ok)" : "var(--warn)"; } catch (e) { $("prh").textContent = "n/a"; } }
       else $("prh").textContent = "—";
+      if ((kbBuild || 0) >= 71) { try { const h = await readMem(RB_REC, 16), ne = u16(h, 4), ns = u16(h, 6);
+        $("prhn").textContent = ne ? (ne === ns ? String(ne) : `${ne} (asked for ${ns}: it switches after a pause in typing)`) : (ns ? `asked for ${ns}` : "—");
+        $("prhn").style.color = ne && ne === ns ? "var(--ok)" : "var(--warn)"; } catch (e) { $("prhn").textContent = "n/a"; } }
+      else $("prhn").textContent = "—";
       if ((kbBuild || 0) >= 61) { try { const w = await readMem(SWEEP_REC, 12), r = u16(w, 8);
         $("pultra").textContent = r ? (r >= 1000 ? (r / 1000).toFixed(1) + "k" : r) : "0"; $("pultra").style.color = r >= 3000 ? "var(--ok)" : "var(--warn)"; } catch (e) {} }
       else $("pultra").textContent = "—";
@@ -6782,6 +6798,12 @@ $("diag").onclick = async () => {
       if (b && (b[4] || (b[2] | b[3] << 8) > 500)) out.locks.push({key: keyName(k), anchor: b[0] | b[1] << 8, still: b[2] | b[3] << 8, locked: b[4]}); }
     if ((kbBuild || 0) >= 70) { const q = await tryRead(0x2001C7A0 + 104, 12); if (q) { const d = new DataView(Uint8Array.from(q).buffer);
       out.rightQueue = {deferred: d.getUint16(0, true), delivered: d.getUint16(2, true), full: d.getUint16(4, true), locked: d.getUint16(6, true), maxWaitUs: Math.round(d.getUint32(8, true) / ((link && link.clk) || 240e6) * 1e6)}; } }
+    if ((kbBuild || 0) >= 71) { const a = await tryRead(RB_REC, 48), b = await tryRead(RB_REC + 48, 48), c = await tryRead(RB_REC + 96, 48), e = await tryRead(RB_REC + 144, 48), f = await tryRead(RB_REC + 192, 8);
+      if (a && b && c && e && f) { const x = Uint8Array.from([...a, ...b, ...c, ...e, ...f]), d = new DataView(x.buffer);
+        if (d.getUint32(0, true) === 0x52424631) {
+          const rk = []; for (let j = 0; j < 44; j++) { rk.push({j, noiseSd: +(d.getUint16(16 + 2 * j, true) / 256 / 1.128).toFixed(2), restMean: +(d.getUint16(112 + 2 * j, true) / 16).toFixed(1)}); }
+          out.rightChip = {scansPerReading: d.getUint16(4, true), askedFor: d.getUint16(6, true), a0Frames: d.getUint32(8, true), deliveryIrqs: d.getUint32(12, true),
+            judgedDense: d.getUint32(104, true), judgedSparse: d.getUint32(108, true), keys: rk}; } } }
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
@@ -6964,6 +6986,13 @@ function showPerf() {
   $("plat").textContent = link.lat ? `${link.lat} / ${link.latMin === 0xffff ? "—" : link.latMin} µs` : "press a key";
   if (link.speed !== 0) msg("pmsg", "This port connected the keyboard at full speed, which caps it at 1000 Hz. Use another port or cable.", "bad");
 }
+$("rhsave").onclick = async () => {
+  if ((kbBuild || 0) < 71) { msg("rhmsg", "Needs firmware build 71 or newer.", "bad"); return; }
+  cfg.rhavg = +$("rhavg").value;
+  try { await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);
+    msg("rhmsg", r[5] === 0 ? "Saved. The right half switches after a short pause in typing (or replug); \"right chip: scans per reading\" above shows when it has." : "Saving failed.", r[5] === 0 ? "good" : "bad"); }
+  catch (e) { msg("rhmsg", e.message, "bad"); }
+};
 $("pollsave").onclick = async () => {
   cfg.poll = +$("poll").value;
   try { await intReq(1, cfgBytes()); const r = await intReq(2, null, 3000);

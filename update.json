@@ -1,37 +1,47 @@
 {
- "core": "1.1.105",
- "page": 141,
- "notes": "Diagnostics show right-half key events that had to wait for USB, and stock key locks.",
+ "core": "1.1.106",
+ "page": 142,
+ "notes": "Right-half speed setting and readout on the Performance tab; diagnostics show the right chip's averaging and per-key noise.",
  "files": {
   "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "e1534b847f70f8557b4d81845f627d908258dfe736ee9338f94251be1ea9eb5c",
+  "index.html": "f45e17712df6b94604fab86446eb261b1edb80e420b98610f098b046f4919cfd",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "ed76833bfd917e4212fa89ea26139dace9146c6a0bdc42d487426f678d9b0bc1"
+  "version.json": "65301ad84883dc513f84e5e0d1a483b2eb39c93558abd691e5d075c61038a16f"
  },
  "sizes": {
   "core.js": 42191,
   "preload.js": 838,
-  "index.html": 1170654,
+  "index.html": 1173771,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
  },
  "firmware": {
-  "build": 70,
+  "build": 71,
   "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "a4151997d91690933566527c9b335f046cbe0171b96ae80210dd529895878fe3",
+  "sha256": "ffd2f8b6a9328e209fb87529deade98a263b3c5bffc65cf36195c15ab6d1fd55",
   "size": 5323264,
-  "notes": "Build 70: right-half keys no longer miss presses or get stuck repeating. The stock firmware dropped a right-half key event whenever a USB report was still on its way; such events now wait and go out in order. Keys resting slightly above their calibrated top no longer get locked by the stock part-way lock."
+  "notes": "Build 71: the right half reads every scan instead of an average of 4 (fast right-side presses fire about 0.5-0.75 ms sooner). Each right key learns its own noise so this doesn't cause false presses. A right-side key change that had to wait for USB now goes out the moment USB is free."
  },
  "firmwares": [
   {
+   "id": "intent-71",
+   "name": "Intent build 71 (newest)",
+   "kind": "intent",
+   "build": 71,
+   "file": "firmware/Intent-firmware-updater.exe",
+   "sha256": "ffd2f8b6a9328e209fb87529deade98a263b3c5bffc65cf36195c15ab6d1fd55",
+   "size": 5323264,
+   "notes": "Build 71: the right half reads every scan instead of an average of 4 (fast right-side presses fire about 0.5-0.75 ms sooner). Each right key learns its own noise so this doesn't cause false presses. A right-side key change that had to wait for USB now goes out the moment USB is free."
+  },
+  {
    "id": "intent-70",
-   "name": "Intent build 70 (newest)",
+   "name": "Intent build 70",
    "kind": "intent",
    "build": 70,
-   "file": "firmware/Intent-firmware-updater.exe",
+   "file": "firmware/Intent-build70-updater.exe",
    "sha256": "a4151997d91690933566527c9b335f046cbe0171b96ae80210dd529895878fe3",
    "size": 5323264,
    "notes": "Build 70: right-half keys no longer miss presses or get stuck repeating. The stock firmware dropped a right-half key event whenever a USB report was still on its way; such events now wait and go out in order. Keys resting slightly above their calibrated top no longer get locked by the stock part-way lock."
