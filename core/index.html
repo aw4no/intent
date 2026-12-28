@@ -6762,7 +6762,7 @@ addEventListener("keydown", e => { EVT.pc.push({at: Math.round(performance.now()
 addEventListener("keyup", e => { EVT.pc.push({at: Math.round(performance.now() - EVT.t0), d: 0, code: e.code}); if (EVT.pc.length > 3000) EVT.pc.shift(); }, true);
 // what: 0x10 the stock code handed us an event (bit 1: passed on), 0x20 Intent sent it, 0x40 a right-half event the
 // stock code would have dropped (USB still busy) was queued (build 70), 0x08 delivered from that queue; bit 0 press
-const evKind = w => (w & 0x40 ? "queued (USB busy) " : w & 0x08 ? "delivered from queue: " : w & 0x20 ? "sent " : "stock ") + (w & 1 ? "press" : "release") + (w & 0x10 && !(w & 2) ? " (held back)" : "");
+const evKind = w => (w & 0x80 ? (w & 4 ? "right chip's message ignored (decided from depth): " : "decided from depth: ") + (w & 1 ? "press" : "release") : w & 0x40 ? "queued (USB busy) " : w & 0x08 ? "delivered from queue: " : w & 0x20 ? "sent " : "stock ") + (w & 1 ? "press" : "release") + (w & 0x10 && !(w & 2) ? " (held back)" : "");
 async function readEvents() {
   const raw = [];
   for (let a = 0; a < 584; a += 48) { const b = await readMem(EV_REC + a, Math.min(48, 584 - a)); raw.push(...b); }
