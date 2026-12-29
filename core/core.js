@@ -1,6 +1,6 @@
 // Intent core (updatable): window, tray, start with Windows, keyboard / screen / sound permissions,
 // self-update from github.com/aw4no/intent, and the focused-app watcher for Auto Switch.
-const { app, BrowserWindow, Tray, Menu, session, desktopCapturer, screen, nativeImage, ipcMain, net, powerMonitor } = require("electron");
+const { app, BrowserWindow, Tray, Menu, session, desktopCapturer, screen, nativeImage, ipcMain, net, powerMonitor, shell } = require("electron");
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 
 module.exports = function start(ctx) {
@@ -35,8 +35,10 @@ module.exports = function start(ctx) {
     win.removeMenu();
     win.loadFile(file("index.html"));
     // the lighting lives in this page: if it dies (a GPU driver reset, out of memory) or hangs, it comes back by itself
+    win.webContents.on("render-process-gone", (e, d) => flEv("page-gone", {reason: d && d.reason, code: d && d.exitCode}));
     win.webContents.on("render-process-gone", (e, d) => { if (d && d.reason !== "clean-exit") setTimeout(() => revive(d.reason), 1000); });
     let hang = null;
+    win.on("unresponsive", () => flEv("page-hang", {}));
     win.on("unresponsive", () => { clearTimeout(hang); hang = setTimeout(() => revive("not responding"), 15000); });
     win.on("responsive", () => clearTimeout(hang));
     win.once("ready-to-show", () => { if (!startHidden) win.show(); });
@@ -45,14 +47,56 @@ module.exports = function start(ctx) {
   // at most 3 times in 10 minutes, so a page that can't start doesn't keep the PC busy reloading it
   const revives = [], logFile = path.join(ud, "intent-log.txt");
   const log = m => { try { fs.appendFileSync(logFile, new Date().toISOString() + " " + m + "\n"); if (fs.statSync(logFile).size > 200000) fs.renameSync(logFile, logFile + ".old"); } catch (e) {} };
+  // flight recorder (1.1.112): the page's log, a file a day in <userData>/flight, kept 14 days and 60 MB at most
+  const flDir = path.join(ud, "flight");
+  const flDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  function flAppend(items) {
+    try {
+      if (!Array.isArray(items) || !items.length) return;
+      fs.mkdirSync(flDir, {recursive: true});
+      let out = "";
+      for (const x of items.slice(0, 5000)) { let j; try { j = JSON.stringify(x); } catch (e) { continue; } if (j && j.length < 20000) out += j + "\n"; }
+      if (out) fs.appendFileSync(path.join(flDir, `flight-${flDay()}.jsonl`), out);
+    } catch (e) {}
+  }
+  function flPrune() {
+    try {
+      if (!fs.existsSync(flDir)) return;
+      const names = fs.readdirSync(flDir).filter(n => /^flight-\d{4}-\d\d-\d\d\.jsonl$/.test(n)).sort();
+      const cut = Date.now() - 14 * 86400000;
+      const info = names.map(n => { const st = fs.statSync(path.join(flDir, n)); return {n, size: st.size, t: st.mtimeMs}; });
+      const left = [];
+      for (const f of info) { if (f.t < cut) { try { fs.unlinkSync(path.join(flDir, f.n)); } catch (e) {} } else left.push(f); }
+      let total = left.reduce((a, f) => a + f.size, 0);
+      while (total > 60e6 && left.length > 1) { const f = left.shift(); total -= f.size; try { fs.unlinkSync(path.join(flDir, f.n)); } catch (e) {} }
+    } catch (e) {}
+  }
+  const flEv = (e, o) => flAppend([Object.assign({t: Date.now(), e, src: "app"}, o || {})]);
+  // the last 3 days of the log plus the app's own log, in one file in Downloads (shown in Explorer)
+  function flExport() {
+    try {
+      const names = fs.existsSync(flDir) ? fs.readdirSync(flDir).filter(n => /^flight-.*\.jsonl$/.test(n)).sort().slice(-3) : [];
+      if (!names.length) return "";
+      const parts = [JSON.stringify({e: "export", t: Date.now(), core: upd.core, page: upd.page, os: process.platform + " " + require("os").release(), files: names})];
+      let size = 0; const body = [];
+      for (const n of names.slice().reverse()) { const b = fs.readFileSync(path.join(flDir, n), "utf8"); if (size + b.length > 15e6) break; size += b.length; body.unshift(b.trimEnd()); }
+      parts.push(...body);
+      for (const f of [logFile + ".old", logFile]) { try { parts.push(JSON.stringify({e: "applog", file: path.basename(f), text: fs.readFileSync(f, "utf8").slice(-100000)})); } catch (e) {} }
+      const d = new Date(), stamp = `${flDay()}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
+      const out = path.join(app.getPath("downloads"), `Intent-flight-log-${stamp}.jsonl`);
+      fs.writeFileSync(out, parts.join("\n") + "\n");
+      try { shell.showItemInFolder(out); } catch (e) {}
+      return out;
+    } catch (e) { log("flight export failed: " + e.message); return ""; }
+  }
   function revive(why) {
     const now = Date.now(); while (revives.length && now - revives[0] > 600000) revives.shift();
     if (revives.length >= 3 || quitting || !win || win.isDestroyed()) return;
-    revives.push(now); log("page restarted: " + why);
+    revives.push(now); log("page restarted: " + why); flEv("page-restart", {why});
     try { win.webContents.reload(); } catch (e) { log("reload failed: " + e.message); }
   }
   // a fault in this process is written down, not shown as an error box in the middle of a game
-  process.on("uncaughtException", e => log("error: " + (e && e.stack || e)));
+  process.on("uncaughtException", e => { log("error: " + (e && e.stack || e)); flEv("app-error", {msg: String(e && e.message || e).slice(0, 500)}); });
   process.on("unhandledRejection", e => log("error: " + (e && e.stack || e)));
   const displays = () => screen.getAllDisplays().map((d, i) => ({id: String(d.id), label: `Screen ${i + 1}: ${d.size.width} x ${d.size.height}${d.id === screen.getPrimaryDisplay().id ? " (main)" : ""}`}));
   function buildTray() {
@@ -67,6 +111,7 @@ module.exports = function start(ctx) {
         click: () => { settings.display = d.id; saveSettings(); if (win) win.webContents.executeJavaScript("window.lxRecapture && lxRecapture()").catch(() => {}); buildTray(); }}))},
       {label: "Start with Windows", type: "checkbox", checked: login, click: m => { app.setLoginItemSettings({openAtLogin: m.checked, args: ["--hidden"]}); buildTray(); }},
       {label: "Check for updates", click: () => check(true)},
+      {label: "Save log for Claude", click: () => { flExport(); }},
       {type: "separator"},
       {label: `Version ${upd.core}`, enabled: false},
       {label: "Quit (lighting goes back to the keyboard's own)", click: () => { quitting = true; app.quit(); }},
@@ -513,6 +558,10 @@ while ($true) {
     ipcMain.handle("upd:flash", (e, id) => doFlash(typeof id === "string" ? id : undefined));
     ipcMain.handle("app:restart", () => { quitting = true; app.relaunch(); app.exit(0); });
     ipcMain.handle("focus:now", () => focus);
+    ipcMain.handle("flight:append", (e, items) => { flAppend(items); return true; });
+    ipcMain.handle("flight:export", () => flExport());
+    flPrune(); flEv("app-start", {core: upd.core, page: upd.page, hidden: startHidden});
+    try { for (const ev of ["suspend", "resume", "lock-screen", "unlock-screen", "shutdown", "on-battery", "on-ac"]) powerMonitor.on(ev, () => flEv("power", {what: ev})); } catch (e) {}
     if (settings.firstRun) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); settings.firstRun = false; saveSettings(); }
     const relogin = path.join(ud, "relogin");                 // moved over from "MG75 Studio": start with Windows under the new name
     if (fs.existsSync(relogin)) { app.setLoginItemSettings({openAtLogin: true, args: ["--hidden"]}); try { fs.unlinkSync(relogin); } catch (e) {} }
@@ -526,7 +575,7 @@ while ($true) {
     if (win) win.on("show", () => { if (Date.now() - (upd.checked || 0) > 600000) check(false); });
     if (process.env.MG75_SELFTEST) selftest();
   });
-  app.on("before-quit", () => { quitting = true; if (fw) try { fw.kill(); } catch (e) {} });
+  app.on("before-quit", () => { flEv("app-quit", {}); quitting = true; if (fw) try { fw.kill(); } catch (e) {} });
   app.on("window-all-closed", () => {});
 
   // build-machine self test: MG75_SELFTEST=1 (and MG75_UPDATE_SOURCE for a local update server)

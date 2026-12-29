@@ -1,19 +1,19 @@
 {
- "core": "1.1.111",
- "page": 147,
- "notes": "Diagnostics now record every key's internal state, so a frozen key can be traced to the exact cause.",
+ "core": "1.1.112",
+ "page": 148,
+ "notes": "Flight recorder: always on while Intent runs. It logs key events, frozen or stuck keys, ghost presses, disconnects, sleep and crashes. Tray menu or Health tab: Save log for Claude.",
  "files": {
-  "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
-  "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "f0b78cdbaba70ee2a772a081ffae60be12fd2850d86664100ef996e6c4f8af30",
+  "core.js": "bb66e7f4af9bdb0bd3fcf575447ee53fa394d5206444fcec240f82a76593a0b6",
+  "preload.js": "a8108230aa4ba29f14c7cc904c9697a47a716b2fae29a21ceeb555d1a3821804",
+  "index.html": "e27c1351a542e41549c6cd4b3085a84e7c99fbcbc0b445bdde30944da8bc4ed3",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "6c79ce2378730329b35ec54e60888fee5a7cce1b9a33585dbe20bd938b9e4eaa"
+  "version.json": "aa851667d80857f8bf0cc4cbfa9c36376ed2187a23fc478434b04be8c268bbfd"
  },
  "sizes": {
-  "core.js": 42191,
-  "preload.js": 838,
-  "index.html": 1175466,
+  "core.js": 45898,
+  "preload.js": 966,
+  "index.html": 1182951,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32
