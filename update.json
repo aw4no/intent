@@ -1,19 +1,19 @@
 {
- "core": "1.1.110",
- "page": 146,
- "notes": "Fixes random right-side presses (0, 9, F12, Fn and others): a bad reading from the right chip was read as a press. A ghost Fn could switch the keyboard to the Fn layer or another profile. Diagnostics now show how many right-side presses were decided from depth.",
+ "core": "1.1.111",
+ "page": 147,
+ "notes": "Diagnostics now record every key's internal state, so a frozen key can be traced to the exact cause.",
  "files": {
   "core.js": "afe7dacaa06f1dc58c0009889030fdbcd3adfcef822ae8c19bc91fb215b0c0b5",
   "preload.js": "23960b9e1c9498ce5c3f9f18fc4ef3376a83873b518b36522cffa9898bc84f83",
-  "index.html": "3819c4fb6bc22b72c0d45f47a2164318cd473e21d94e7ff5fbb60f80995b9b95",
+  "index.html": "f0b78cdbaba70ee2a772a081ffae60be12fd2850d86664100ef996e6c4f8af30",
   "icon.png": "8bfd7049d4795bc77cc176467e9af259da6f896b2775f70b32cce1b8576752cd",
   "tray.png": "d367ee53c31bd04d1a4f7b0e3e1a8ec69498635cb81ac9c35f915b9053b5be43",
-  "version.json": "b17aa3fa5107ef4d395f72b2c7bdd32ff6f6f9320cc62c044038380d91847804"
+  "version.json": "6c79ce2378730329b35ec54e60888fee5a7cce1b9a33585dbe20bd938b9e4eaa"
  },
  "sizes": {
   "core.js": 42191,
   "preload.js": 838,
-  "index.html": 1174469,
+  "index.html": 1175466,
   "icon.png": 16493,
   "tray.png": 1599,
   "version.json": 32

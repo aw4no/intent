@@ -6809,6 +6809,18 @@ $("diag").onclick = async () => {
           out.rightChip = {scansPerReading: d.getUint16(4, true), askedFor: d.getUint16(6, true), a0Frames: d.getUint32(8, true), deliveryIrqs: d.getUint32(12, true),
             judgedDense: d.getUint32(104, true), judgedSparse: d.getUint32(108, true), keys: rk}; } } }
     try { out.crash = localStorage.getItem("mg75-crash"); } catch (e) {}
+    // page 147: every key's stuck-relevant state in one pass (a frozen key: which flag holds it)
+    try {
+      const sh = [...(await tryRead(0x200076FE, 45) || []), ...(await tryRead(0x200076FE + 45, 45) || [])];
+      const pb = await tryRead(PRESSED_BITS, 15), dp = [];
+      for (let a = 0; a < 180; a += 48) dp.push(...(await tryRead(0x20004264 + a, Math.min(48, 180 - a)) || []));
+      out.keyState = [];
+      for (const k of keys) { if (!k.idx || k.map < 0) continue; const cell = k.r * 6 + k.c, e = 0x20007758 + k.r * 696 + k.c * 116;
+        const a = await tryRead(e, 8), b = await tryRead(e + 0x6c, 6);
+        out.keyState.push({key: keyName(k), depth: dp.length > 2 * cell + 1 ? dp[2 * cell] | dp[2 * cell + 1] << 8 : null, top: k.top,
+          down: pb ? (pb[k.r] >> k.c) & 1 : null, socdHold: sh.length > cell ? sh[cell] : null,
+          engine: a ? a[0] : null, engineRef: a ? a[4] | a[5] << 8 : null, lock: b ? b[4] : null}); }
+    } catch (e) { out.keyState = String(e); }
     out.latch = {}; for (const nm of ["A", "S", "D", "W"]) { const k = keys.find(x => x.idx && keyName(x) === nm); if (k) out.latch[nm] = await tryRead(0x20007758 + k.r * 696 + k.c * 116, 48); }
     if (status & ST_FILTER) out.filter = Array.from(await readMem(FILT + 162, 10));
     const t0 = performance.now();
