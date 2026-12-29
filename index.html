@@ -1245,7 +1245,7 @@ body.ae64 #advtype option[value=turbo]{display:none}
   </div>
   <div class="panel" data-only="mg75">
     <div class="row"><h3>Press log</h3><button class="ghost small" id="diag">Save diagnostics file</button></div>
-    <div class="row"><div><b>Flight recorder</b><div class="label" id="frst">Always on while Intent runs: records key events, frozen or stuck keys, ghost presses, disconnects, sleep, crashes and link drops.</div></div><button class="ghost small" id="frsave">Save log for Claude</button></div>
+    <div class="row"><div><b>Flight recorder</b><div class="label" id="frst">Always on while Intent runs: records key events, ghost presses, disconnects, sleep, crashes and link drops.</div></div><button class="ghost small" id="frsave">Save log for Claude</button></div>
     <p class="label">If something still looks wrong: hold the key that misbehaves, press Save diagnostics file, keep holding for 3 seconds, and send me the file.</p>
     <p class="msg" id="dmsg"></p>
     <table><thead><tr><th>Key</th><th>Verdict</th><th>Speed</th><th>Travel</th><th>Time from top</th></tr></thead><tbody id="hist"></tbody></table>
@@ -6840,7 +6840,10 @@ const FR = {q: [], n: 0, probs: 0, cal: null, calAt: 0, busy: false, st: {}, las
 };
 window.FR = FR;
 FR.add("start", {ua: navigator.userAgent});
-setInterval(() => FR.watch(), 250);
+// page 149: the depth watcher is off. Its ~20 extra requests a second came with the keyboard typing badly and dropping
+// its link to Intent right after page 148 (the user's flight log: link drops 10 s after start). What stays is free:
+// the key events Intent already follows, ghosts, unplugs, link drops, crashes, sleep / wake.
+FR.watchOn = false;
 setInterval(() => { FR.flush(); FR.show(); }, 2000);
 setInterval(() => FR.add("hb", {conn: !!dev, linkDown, build: kbBuild}), 60000);
 addEventListener("beforeunload", () => { FR.add("page-close", {}); FR.flush(); });
