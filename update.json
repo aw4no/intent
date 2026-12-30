@@ -19,16 +19,26 @@
   "version.json": 32
  },
  "firmware": {
-  "build": 76,
-  "file": "firmware/Intent-firmware-updater.exe",
-  "sha256": "91255ab0c5e40545274fd21a79d8f6d3f7d6c682c5b11df938c7cd47e17b28d3",
+  "build": 78,
+  "file": "firmware/Intent-build78-updater.exe",
+  "sha256": "bdec2dc9fe15b152d8137ac073b877debc79a9877f9db95fa53c66bb48a11753",
   "size": 5323264,
-  "notes": "Build 76: bad right-half readings (raw 0) are dropped before anything uses them, including Rapid Trigger keys; fixes ghost taps on the right half."
+  "notes": "Build 78: brings a dead right half back by itself. Repairs right-half calibration that was saved as zero (the cause of missed, stuck and spamming right-half keys), restarts the right chip when it goes silent, and starts it again when it is stuck in its bootloader. No ST-Link needed."
  },
  "firmwares": [
   {
+   "id": "intent-78",
+   "name": "Intent build 78 (newest)",
+   "kind": "intent",
+   "build": 78,
+   "file": "firmware/Intent-build78-updater.exe",
+   "sha256": "bdec2dc9fe15b152d8137ac073b877debc79a9877f9db95fa53c66bb48a11753",
+   "size": 5323264,
+   "notes": "Build 78: brings a dead right half back by itself. Repairs right-half calibration that was saved as zero (the cause of missed, stuck and spamming right-half keys), restarts the right chip when it goes silent, and starts it again when it is stuck in its bootloader. No ST-Link needed."
+  },
+  {
    "id": "intent-76",
-   "name": "Intent build 76 (newest)",
+   "name": "Intent build 76",
    "kind": "intent",
    "build": 76,
    "file": "firmware/Intent-firmware-updater.exe",
