@@ -19,16 +19,26 @@
   "version.json": 32
  },
  "firmware": {
-  "build": 78,
-  "file": "firmware/Intent-build78-updater.exe",
-  "sha256": "bdec2dc9fe15b152d8137ac073b877debc79a9877f9db95fa53c66bb48a11753",
+  "build": 79,
+  "file": "firmware/Intent-build79-updater.exe",
+  "sha256": "48e3817329c61a2198ae4f2ff5747c43e2cd34f7644e2805f3fd4fea0ff32745",
   "size": 5323264,
-  "notes": "Build 78: brings a dead right half back by itself. Repairs right-half calibration that was saved as zero (the cause of missed, stuck and spamming right-half keys), restarts the right chip when it goes silent, and starts it again when it is stuck in its bootloader. No ST-Link needed."
+  "notes": "Build 79: left-half taps go out as fast as the right half (they waited for the main loop, about 15-25 ms, and very short taps could be lost). A held key is no longer wiped from the report by the original firmware's clean-up. Right-half keys no longer double when let go: the drift offsets left over from the bad calibration are cleared."
  },
  "firmwares": [
   {
+   "id": "intent-79",
+   "name": "Intent build 79 (newest)",
+   "kind": "intent",
+   "build": 79,
+   "file": "firmware/Intent-build79-updater.exe",
+   "sha256": "48e3817329c61a2198ae4f2ff5747c43e2cd34f7644e2805f3fd4fea0ff32745",
+   "size": 5323264,
+   "notes": "Build 79: left-half taps go out as fast as the right half (they waited for the main loop, about 15-25 ms, and very short taps could be lost). A held key is no longer wiped from the report by the original firmware's clean-up. Right-half keys no longer double when let go: the drift offsets left over from the bad calibration are cleared."
+  },
+  {
    "id": "intent-78",
-   "name": "Intent build 78 (newest)",
+   "name": "Intent build 78",
    "kind": "intent",
    "build": 78,
    "file": "firmware/Intent-build78-updater.exe",
